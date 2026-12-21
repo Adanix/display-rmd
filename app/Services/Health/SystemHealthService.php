@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Services\Health;
+
+use App\Enums\DeviceStatus;
+use App\Models\IntegrationSyncLog;
+use App\Models\Mosque;
+use App\Models\PrayerSchedule;
+use App\Models\TvDevice;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+class SystemHealthService
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function report(Mosque $mosque): array
+    {
+        $dbHealthy = true;
+        try {
+            DB::select('SELECT 1');
+        } catch (Throwable) {
+            $dbHealthy = false;
+        }
+
+        $cacheHealthy = true;
+        try {
+            Cache::put('mdis_health_probe', 'ok', 10);
+            $cacheHealthy = Cache::get('mdis_health_probe') === 'ok';
+        } catch (Throwable) {
+            $cacheHealthy = false;
+        }
+
+        $storageHealthy = true;
+        try {
+            $disk = (string) config('masjid.media.disk', 'local');
+            Storage::disk($disk)->exists('.health_check');
+        } catch (Throwable) {
+            $storageHealthy = false;
+        }
+
+        $failedJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
+        $pendingJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
+
+        $lastSuccessSync = IntegrationSyncLog::query()
+            ->forMosque($mosque->id)
+            ->where('provider', 'khgt')
+            ->where('status', 'success')
+            ->orderByDesc('completed_at')
+            ->first();
+
+        $lastFailedSync = IntegrationSyncLog::query()
+            ->forMosque($mosque->id)
+            ->where('provider', 'khgt')
+            ->where('status', 'failed')
+            ->orderByDesc('started_at')
+            ->first();
+
+        $tz = $mosque->prayerRule?->timezone ?: $mosque->timezone;
+        $todayLocal = now($tz)->format('Y-m-d');
+
+        $todayVerified = PrayerSchedule::query()
+            ->forMosque($mosque->id)
+            ->whereDate('local_date', $todayLocal)
+            ->currentVerified()
+            ->exists();
+
+        $coverageEnd = PrayerSchedule::query()
+            ->forMosque($mosque->id)
+            ->currentVerified()
+            ->whereDate('local_date', '>=', $todayLocal)
+            ->max('local_date');
+
+        $activeOverrides = PrayerSchedule::query()
+            ->forMosque($mosque->id)
+            ->where('is_current', true)
+            ->where('is_manual_override', true)
+            ->whereDate('local_date', '>=', $todayLocal)
+            ->count();
+
+        $devices = TvDevice::query()->forMosque($mosque->id)->get();
+        $deviceCounts = [
+            'online' => 0,
+            'degraded' => 0,
+            'offline' => 0,
+            'revoked' => 0,
+            'total' => $devices->count(),
+        ];
+
+        foreach ($devices as $device) {
+            $computed = $device->computedStatus();
+            match ($computed) {
+                DeviceStatus::Online => $deviceCounts['online']++,
+                DeviceStatus::Degraded => $deviceCounts['degraded']++,
+                DeviceStatus::Offline, DeviceStatus::PairingPending => $deviceCounts['offline']++,
+                DeviceStatus::Revoked => $deviceCounts['revoked']++,
+            };
+        }
+
+        $issues = [];
+        if (! $dbHealthy) {
+            $issues[] = 'Koneksi basis data bermasalah.';
+        }
+        if (! $cacheHealthy) {
+            $issues[] = 'Layanan cache tidak merespons.';
+        }
+        if (! $storageHealthy) {
+            $issues[] = 'Penyimpanan media tidak dapat diakses.';
+        }
+        if (! $todayVerified) {
+            $issues[] = __('masjid.messages.stale_schedule');
+        }
+        if ($failedJobs > 0) {
+            $issues[] = "Terdapat {$failedJobs} antrean pekerjaan gagal.";
+        }
+        if ($deviceCounts['total'] > 0 && $deviceCounts['online'] === 0 && $deviceCounts['degraded'] === 0) {
+            $issues[] = 'Semua perangkat TV sedang offline.';
+        }
+
+        return [
+            'overall' => $issues === [] ? 'healthy' : 'warning',
+            'issues' => $issues,
+            'app_version' => (string) config('masjid.app_version', '1.0.0'),
+            'php_version' => PHP_VERSION,
+            'laravel_version' => app()->version(),
+            'services' => [
+                'database' => $dbHealthy,
+                'cache' => $cacheHealthy,
+                'storage' => $storageHealthy,
+                'pending_jobs' => $pendingJobs,
+                'failed_jobs' => $failedJobs,
+            ],
+            'khgt' => [
+                'last_success_at' => $lastSuccessSync?->completed_at,
+                'last_failure_at' => $lastFailedSync?->started_at,
+                'last_error_code' => $lastFailedSync?->error_code,
+                'today_verified' => $todayVerified,
+                'coverage_until' => $coverageEnd,
+                'active_overrides' => $activeOverrides,
+            ],
+            'devices' => $deviceCounts,
+        ];
+    }
+}

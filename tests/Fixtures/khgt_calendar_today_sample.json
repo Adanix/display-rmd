@@ -1,0 +1,17 @@
+{
+    "success": true,
+    "data": {
+        "query_date": "2026-12-16",
+        "hijri_formatted": "7 Rajab 1448 H KHGT",
+        "masehi_formatted": "RAB, 16 DES 2026",
+        "hijri_date": {
+            "day": 7,
+            "month": "Rajab",
+            "year": 1448
+        }
+    },
+    "meta": {
+        "calendar_mode": "khgt_default",
+        "source": "official_database"
+    }
+}

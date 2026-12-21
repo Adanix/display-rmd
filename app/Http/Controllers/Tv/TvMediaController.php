@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers\Tv;
+
+use App\Http\Controllers\Controller;
+use App\Models\MediaAsset;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class TvMediaController extends Controller
+{
+    public function show(Request $request, MediaAsset $media, string $variant = 'tv'): StreamedResponse
+    {
+        // Never allow public/TV access to private finance receipts
+        if ($media->kind === 'receipt') {
+            $user = $request->user();
+            if ($user === null || ! $user->hasPermission('finance.manage', $media->mosque_id)) {
+                abort(403);
+            }
+        } elseif (! $request->hasValidSignature()) {
+            $user = $request->user();
+            if ($user === null || $user->activeMosque()?->id !== $media->mosque_id) {
+                abort(403);
+            }
+        }
+
+        $key = match ($variant) {
+            'thumb' => $media->derivative_thumb_key ?: $media->derivative_tv_key ?: $media->object_key,
+            'original' => $request->user() !== null ? $media->object_key : ($media->derivative_tv_key ?: $media->object_key),
+            default => $media->derivative_tv_key ?: $media->object_key,
+        };
+
+        $disk = Storage::disk($media->storage_disk);
+
+        if (! $disk->exists($key)) {
+            abort(404);
+        }
+
+        $mime = match (pathinfo($key, PATHINFO_EXTENSION)) {
+            'webp' => 'image/webp',
+            'png' => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'svg' => 'image/svg+xml',
+            'mp4' => 'video/mp4',
+            default => $media->mime_type,
+        };
+
+        return $disk->response($key, basename($key), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}

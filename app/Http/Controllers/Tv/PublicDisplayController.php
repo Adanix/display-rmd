@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Tv;
+
+use App\Http\Controllers\Controller;
+use App\Models\Mosque;
+use App\Services\Display\DisplaySnapshotService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class PublicDisplayController extends Controller
+{
+    public function __construct(private readonly DisplaySnapshotService $snapshotService) {}
+
+    public function show(): View
+    {
+        $mosque = $this->activeMosque();
+
+        if ($mosque === null) {
+            return view('tv.unconfigured');
+        }
+
+        $initialPayload = $this->snapshotService->currentLivePayload($mosque);
+
+        return view('tv.player', [
+            'device' => null,
+            'mosque' => $mosque,
+            'initialSnapshot' => $initialPayload,
+            'isPreview' => false,
+            'displayMode' => 'public',
+        ]);
+    }
+
+    public function version(): JsonResponse
+    {
+        $mosque = $this->activeMosque();
+
+        if ($mosque === null) {
+            return response()->json(['configured' => false], 404, [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            ]);
+        }
+
+        $meta = $this->snapshotService->currentVersionMeta($mosque);
+
+        return response()->json($meta, 200, [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    public function snapshot(Request $request): JsonResponse
+    {
+        $mosque = $this->activeMosque();
+
+        if ($mosque === null) {
+            return response()->json(['message' => 'Profil masjid aktif belum dikonfigurasi.'], 404, [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            ]);
+        }
+
+        $payload = $this->snapshotService->currentLivePayload($mosque);
+        $etagSource = implode('|', [
+            (string) ($payload['snapshot_version'] ?? ''),
+            (string) ($payload['checksum'] ?? ''),
+            (string) ($payload['prayer_schedule']['local_date'] ?? ''),
+            (string) ($payload['prayer_state']['state'] ?? ''),
+            (string) ($payload['emergency_override']['id'] ?? ''),
+            (string) ($payload['display_settings']['skip_nonce'] ?? 0),
+        ]);
+        $etag = '"'.substr(hash('sha256', $etagSource), 0, 24).'"';
+
+        if ($request->headers->get('If-None-Match') === $etag) {
+            return response()->json(null, 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-cache, must-revalidate',
+            ]);
+        }
+
+        return response()->json($payload, 200, [
+            'ETag' => $etag,
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    private function activeMosque(): ?Mosque
+    {
+        return Mosque::query()->where('is_active', true)->orderBy('created_at')->first();
+    }
+}

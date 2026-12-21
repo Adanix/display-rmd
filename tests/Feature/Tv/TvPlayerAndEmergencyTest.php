@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Feature\Tv;
+
+use App\Models\DisplayOverride;
+use App\Models\Mosque;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Display\DisplaySnapshotService;
+use App\Services\Tv\TvDeviceService;
+use Database\Seeders\RbacSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TvPlayerAndEmergencyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_tv_web_pairing_player_diagnostics_and_emergency_override_flow(): void
+    {
+        $this->seed(RbacSeeder::class);
+
+        $mosque = Mosque::factory()->create(['name' => 'Masjid Raya Baiturrahman']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        // Unpaired TV redirected to /tv/pair
+        $this->get(route('tv.player'))->assertRedirect(route('tv.pair'));
+        $this->get(route('tv.pair'))->assertOk()->assertSee('Pemasangan Layar TV');
+
+        // Pair via web form -> receives HttpOnly device cookie
+        $generated = app(TvDeviceService::class)->generatePairingCode($mosque, 'TV Utama 55"', $admin);
+        $pairRes = $this->post(route('tv.pair.store'), [
+            'pairing_code' => $generated['code'],
+            'resolution' => '1920x1080',
+        ]);
+        $pairRes->assertRedirect(route('tv.player'));
+
+        $cookieName = (string) config('masjid.security.tv_cookie_name', 'mdis_tv_device_token');
+        $rawToken = (string) collect($pairRes->headers->getCookies())
+            ->firstWhere(fn ($c) => $c->getName() === $cookieName)
+            ?->getValue();
+
+        $this->assertNotSame('', $rawToken);
+
+        // Paired TV renders player & diagnostics cleanly without admin CSS/JS
+        $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
+        $playerRes->assertOk()
+            ->assertSee('Masjid Raya Baiturrahman')
+            ->assertSee('tvPlayerRoot')
+            ->assertSee('Imsak')
+            ->assertSee('Subuh')
+            ->assertSee('Syuruq')
+            ->assertSee('Dhuha')
+            ->assertSee('Dzuhur')
+            ->assertSee('Ashar')
+            ->assertSee('Maghrib')
+            ->assertSee('Isya');
+
+        $diagRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.diagnostics'));
+        $diagRes->assertOk()
+            ->assertSee('DIAGNOSTIK PERANGKAT TV')
+            ->assertDontSee($rawToken);
+
+        // Super Admin activates critical emergency override -> visible in snapshot, then ends it
+        $this->actingAs($admin)
+            ->post(route('admin.emergency-overrides.store'), [
+                'category' => 'safety',
+                'title' => 'Evakuasi Darurat',
+                'body' => 'Mohon jamaah menuju titik kumpul halaman timur dengan tenang.',
+                'duration_minutes' => 15,
+                'reason' => 'Latihan keselamatan resmi takmir',
+                'confirm_critical' => '1',
+            ])
+            ->assertRedirect();
+
+        $liveWithEmergency = app(DisplaySnapshotService::class)->currentLivePayload($mosque);
+        $this->assertNotNull($liveWithEmergency['emergency_override']);
+        $this->assertSame('Evakuasi Darurat', $liveWithEmergency['emergency_override']['title']);
+
+        $override = DisplayOverride::query()->firstOrFail();
+        $this->actingAs($admin)
+            ->delete(route('admin.emergency-overrides.destroy', $override))
+            ->assertRedirect();
+
+        $liveAfterEnd = app(DisplaySnapshotService::class)->currentLivePayload($mosque);
+        $this->assertNull($liveAfterEnd['emergency_override']);
+    }
+}

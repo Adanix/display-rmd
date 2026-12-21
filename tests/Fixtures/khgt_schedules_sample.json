@@ -1,0 +1,59 @@
+{
+    "success": true,
+    "data": [
+        {
+            "timezone": "+7",
+            "tanggal": "2026-12-17",
+            "jadwal": {
+                "imsak": "03:52",
+                "shubuh": "04:02",
+                "terbit": "05:15",
+                "dhuha": "05:42",
+                "dhuhur": "11:36",
+                "ashar": "15:04",
+                "sunset": "17:55",
+                "magrib": "17:55",
+                "isya": "19:10"
+            }
+        },
+        {
+            "timezone": "+7",
+            "tanggal": "2026-12-18",
+            "jadwal": {
+                "imsak": "03:52",
+                "shubuh": "04:02",
+                "terbit": "05:16",
+                "dhuha": "05:43",
+                "dhuhur": "11:37",
+                "ashar": "15:04",
+                "sunset": "17:55",
+                "magrib": "17:55",
+                "isya": "19:11"
+            }
+        },
+        {
+            "timezone": "+7",
+            "tanggal": "2026-12-19",
+            "jadwal": {
+                "imsak": "03:53",
+                "shubuh": "04:03",
+                "terbit": "05:16",
+                "dhuha": "05:43",
+                "dhuhur": "11:37",
+                "ashar": "15:05",
+                "sunset": "17:56",
+                "magrib": "17:56",
+                "isya": "19:11"
+            }
+        }
+    ],
+    "meta": {
+        "lat": -7.7956,
+        "lng": 110.3695,
+        "elevation": 106,
+        "engine": "default",
+        "start_date": "2026-12-17",
+        "end_date": "2026-12-19",
+        "total_days": 3
+    }
+}
