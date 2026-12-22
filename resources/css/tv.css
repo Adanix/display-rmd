@@ -49,457 +49,378 @@
 }
 
 @layer components {
+/* Minimal native CSS only for viewport-unit scale tokens (--tv-u),
+ * state overrides, media queries, and rules Tailwind utilities cannot express cleanly. */
 .tv-kiosk-cursor-hidden {
     cursor: none;
 }
 
-.tv-shell {
-    box-sizing: border-box;
-    width: 100%;
-    height: 100dvh;
-    min-height: 100svh;
-    display: grid;
-    grid-template-rows: minmax(5.5rem, 11vh) minmax(0, 1fr) auto minmax(3.25rem, 6.2vh);
-    gap: clamp(0.55rem, 1.05vh, 1.15rem);
-    padding: clamp(0.75rem, 1.35vw, 1.65rem);
-    overflow: hidden;
-    background-color: var(--color-canvas);
-}
-
-.tv-shell.tv-no-ticker {
-    grid-template-rows: minmax(5.5rem, 11.2vh) minmax(0, 1fr) auto;
+.tv-shell,
+.tv-overlay {
+    --tv-u: min(1vw, 1.7777778dvh);
+    --tv-hairline: max(1px, calc(0.1 * var(--tv-u)));
+    --tv-radius-lg: calc(1.65 * var(--tv-u));
+    --tv-radius-md: calc(0.85 * var(--tv-u));
+    --tv-radius-sm: calc(0.55 * var(--tv-u));
 }
 
 .tv-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: clamp(1rem, 1.8vw, 2rem);
-    background-color: var(--color-surface);
-    border: 2px solid var(--color-border-subtle);
-    border-radius: 1rem;
-    padding: clamp(0.55rem, 0.95vh, 1rem) clamp(1rem, 1.8vw, 1.85rem);
-    min-height: 0;
+    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+    border-radius: 0 0 var(--tv-radius-lg) var(--tv-radius-lg);
 }
 
-.tv-main {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
+.tv-header-clock {
+    padding: calc(0.45 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-border-strong);
 }
 
-.tv-main > * {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
+.tv-header-brand {
+    gap: calc(0.95 * var(--tv-u));
+    padding: calc(0.35 * var(--tv-u)) calc(1.5 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-border-strong);
 }
 
-.tv-mosque-name {
-    font-size: clamp(1.4rem, 2vw, 2.55rem);
-    line-height: 1.15;
-    font-weight: 700;
-    color: var(--color-ink-primary);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+.tv-header-date {
+    gap: calc(0.22 * var(--tv-u));
+    padding: calc(0.45 * var(--tv-u)) calc(1.25 * var(--tv-u));
 }
 
-.tv-mosque-sub {
-    font-size: clamp(0.95rem, 1.15vw, 1.45rem);
-    line-height: 1.25;
-    color: var(--color-ink-secondary);
-    font-weight: 500;
+.tv-logo-wrap {
+    width: calc(4.2 * var(--tv-u));
+    height: calc(4.2 * var(--tv-u));
+    padding: calc(0.25 * var(--tv-u));
+    border-radius: calc(0.75 * var(--tv-u));
+    border: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
 .tv-clock {
-    font-size: clamp(2.4rem, 3.8vw, 4.75rem);
-    line-height: 1;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-size: calc(4.6 * var(--tv-u));
     letter-spacing: 0.02em;
-    color: var(--color-ink-primary);
+}
+
+.tv-mosque-name {
+    font-size: calc(2.15 * var(--tv-u));
+    line-height: 1.12;
+}
+
+.tv-mosque-sub {
+    font-size: calc(1.15 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-mosque-contact {
+    font-size: calc(0.9 * var(--tv-u));
+    line-height: 1.18;
 }
 
 .tv-date {
-    font-size: clamp(1rem, 1.25vw, 1.65rem);
-    line-height: 1.2;
-    font-weight: 700;
-    color: var(--color-ink-secondary);
+    font-size: calc(1.52 * var(--tv-u));
+    line-height: 1.18;
 }
 
 .tv-hijri {
-    font-size: clamp(1rem, 1.2vw, 1.55rem);
+    font-size: calc(1.2 * var(--tv-u));
     line-height: 1.2;
-    font-weight: 700;
-    color: var(--color-brand-primary);
 }
 
-/* Option A: Elderly-Friendly Horizontal 5+3 Prayer Strip (Modern Civic / Wayfinding) */
+.tv-countdown-badge {
+    top: calc(0.85 * var(--tv-u));
+    right: calc(1.5 * var(--tv-u));
+    padding: calc(0.42 * var(--tv-u)) calc(1.3 * var(--tv-u));
+    border: var(--tv-hairline) solid var(--color-brand-primary);
+    font-size: calc(1.35 * var(--tv-u));
+    line-height: 1.15;
+}
+
 .tv-prayer-strip {
-    background-color: var(--color-surface);
-    border: 2px solid var(--color-border-subtle);
-    border-radius: 1rem;
-    padding: clamp(0.55rem, 0.95vh, 1rem) clamp(0.85rem, 1.25vw, 1.4rem);
-    display: flex;
-    flex-direction: column;
-    gap: clamp(0.45rem, 0.85vh, 0.85rem);
-    min-height: 0;
-}
-
-.tv-prayer-strip-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.65rem 1.25rem;
-}
-
-.tv-supp-list {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: clamp(0.5rem, 0.85vw, 1rem);
-}
-
-.tv-supp-chip {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.55rem;
-    padding: clamp(0.28rem, 0.45vh, 0.45rem) clamp(0.7rem, 1vw, 1.05rem);
-    border-radius: 9999px;
-    background-color: var(--color-surface-subtle);
-    border: 1px solid var(--color-border-subtle);
-}
-
-.tv-supp-name {
-    font-size: clamp(0.95rem, 1.15vw, 1.4rem);
-    font-weight: 700;
-    color: var(--color-ink-secondary);
-}
-
-.tv-supp-time {
-    font-size: clamp(1.05rem, 1.3vw, 1.65rem);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-ink-primary);
-}
-
-.tv-next-pill {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    padding: clamp(0.28rem, 0.45vh, 0.45rem) clamp(0.85rem, 1.2vw, 1.25rem);
-    border-radius: 9999px;
-    background-color: var(--color-surface-subtle);
-    border: 2px solid var(--color-brand-primary);
-}
-
-.tv-next-pill-label {
-    font-size: clamp(0.95rem, 1.1vw, 1.35rem);
-    font-weight: 700;
-    color: var(--color-ink-secondary);
-}
-
-.tv-next-pill-name {
-    font-size: clamp(1.1rem, 1.45vw, 1.8rem);
-    font-weight: 700;
-    color: var(--color-ink-primary);
-}
-
-.tv-next-pill-sep {
-    font-size: clamp(1rem, 1.25vw, 1.55rem);
-    font-weight: 700;
-    color: var(--color-ink-secondary);
-}
-
-.tv-next-pill-countdown {
-    font-size: clamp(1.15rem, 1.55vw, 1.95rem);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-brand-primary);
-}
-
-.tv-prayer-grid-5 {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: clamp(0.55rem, 0.95vw, 1.15rem);
+    border-radius: var(--tv-radius-lg) var(--tv-radius-lg) 0 0;
 }
 
 .tv-prayer-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: clamp(0.18rem, 0.35vh, 0.35rem);
-    padding: clamp(0.6rem, 1.15vh, 1.2rem) clamp(0.5rem, 0.8vw, 1rem);
-    border-radius: 0.95rem;
-    background-color: var(--color-surface-subtle);
-    border: 2px solid var(--color-border-strong);
-    color: var(--color-ink-primary);
-    min-width: 0;
-    transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
+    gap: calc(0.18 * var(--tv-u));
+    padding: calc(0.5 * var(--tv-u)) calc(0.5 * var(--tv-u)) calc(0.95 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-border-strong);
+}
+
+.tv-prayer-card:last-child {
+    border-right: 0;
 }
 
 .tv-prayer-card-name {
-    font-size: clamp(1.1rem, 1.55vw, 2.05rem);
+    font-size: calc(1.5 * var(--tv-u));
     line-height: 1.15;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: inherit;
 }
 
 .tv-prayer-card-time {
-    font-size: clamp(1.85rem, 3.2vw, 4.1rem);
-    line-height: 1.02;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.01em;
-    color: inherit;
+    font-size: calc(2.8 * var(--tv-u));
+    line-height: 1.04;
 }
 
-.tv-prayer-card-badge {
-    margin-top: 0.1rem;
-    padding: 0.15rem 0.7rem;
-    border-radius: 9999px;
-    font-size: clamp(0.78rem, 0.95vw, 1.18rem);
-    line-height: 1.2;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    white-space: nowrap;
+.tv-prayer-card-slot {
+    font-size: calc(1.02 * var(--tv-u));
+    line-height: 1.15;
+    min-height: 1.2em;
+}
+
+.tv-prayer-card-accent {
+    height: calc(0.52 * var(--tv-u));
+    border-radius: calc(0.32 * var(--tv-u)) calc(0.32 * var(--tv-u)) 0 0;
 }
 
 .tv-prayer-card-passed {
     background-color: var(--color-brand-deep);
-    border-color: var(--color-border-subtle);
     color: var(--color-ink-secondary);
 }
 
-.tv-prayer-card-passed .tv-prayer-card-badge {
-    background-color: var(--color-surface-subtle);
-    color: var(--color-ink-secondary);
+.tv-prayer-card-passed .tv-prayer-card-accent {
+    background-color: var(--color-border-strong);
 }
 
 .tv-prayer-card-active {
     background-color: var(--color-brand-primary);
-    border-color: var(--color-brand-primary);
     color: var(--color-brand-on-primary);
-    box-shadow: 0 0 0 3px var(--color-brand-primary);
 }
 
-.tv-prayer-card-active .tv-prayer-card-badge {
-    background-color: var(--color-brand-on-primary);
-    color: var(--color-brand-primary);
+.tv-prayer-card-active .tv-prayer-card-accent {
+    display: none;
 }
 
-.tv-slide-footer {
-    padding: clamp(0.45rem, 0.75vh, 0.8rem) clamp(1rem, 1.5vw, 1.75rem);
-    border-top: 1px solid var(--color-border-subtle);
-    background-color: var(--color-brand-deep);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-}
-
-.tv-slide-category {
-    font-size: clamp(0.95rem, 1.1vw, 1.35rem);
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--color-ink-secondary);
-}
-
-.tv-slide-counter {
-    font-size: clamp(0.95rem, 1.1vw, 1.35rem);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-ink-primary);
-}
-
-.tv-slide-stage {
-    position: relative;
-    background-color: var(--color-surface);
-    border: 2px solid var(--color-border-subtle);
-    border-radius: 1rem;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+.tv-prayer-card-active .tv-prayer-card-countdown {
+    color: var(--color-brand-on-primary);
 }
 
 .tv-slide-content {
-    flex: 1 1 0;
-    min-height: 0;
-    padding: clamp(1.25rem, 2.2vw, 2.5rem);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: opacity 400ms ease-in-out;
+    padding: calc(1.4 * var(--tv-u)) calc(2.2 * var(--tv-u)) calc(0.9 * var(--tv-u));
+}
+
+.tv-main.tv-has-countdown .tv-slide-content {
+    padding-top: calc(3.8 * var(--tv-u));
+}
+
+.tv-slide-footer {
+    padding: calc(0.45 * var(--tv-u)) calc(2.2 * var(--tv-u));
+    gap: calc(1 * var(--tv-u));
+}
+
+.tv-slide-footer-meta {
+    gap: calc(1 * var(--tv-u));
+}
+
+.tv-slide-dots {
+    gap: calc(0.5 * var(--tv-u));
+}
+
+.tv-slide-dot {
+    height: calc(0.55 * var(--tv-u));
+    width: calc(0.55 * var(--tv-u));
+}
+
+.tv-slide-dot-active {
+    width: calc(1.65 * var(--tv-u));
+    background-color: var(--color-brand-primary);
+}
+
+.tv-is-gallery .tv-slide-category,
+.tv-is-gallery .tv-slide-counter {
+    background-color: var(--color-surface);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+    border-radius: 9999px;
+    padding: calc(0.25 * var(--tv-u)) calc(0.9 * var(--tv-u));
+}
+
+.tv-is-gallery .tv-slide-content {
+    padding: 0;
+}
+
+.tv-slide-category,
+.tv-slide-counter {
+    font-size: calc(1.05 * var(--tv-u));
 }
 
 .tv-slide-heading {
-    font-size: clamp(1.75rem, 2.6vw, 3.5rem);
+    font-size: calc(2.45 * var(--tv-u));
     line-height: 1.12;
-    font-weight: 700;
-    color: var(--color-ink-primary);
 }
 
 .tv-slide-body {
-    font-size: clamp(1.2rem, 1.55vw, 2.05rem);
+    font-size: calc(1.45 * var(--tv-u));
     line-height: 1.38;
-    font-weight: 500;
-    color: var(--color-ink-secondary);
 }
 
 .tv-slide-meta {
-    font-size: clamp(1rem, 1.2vw, 1.55rem);
+    font-size: calc(1.18 * var(--tv-u));
     line-height: 1.25;
-    font-weight: 700;
-    color: var(--color-ink-primary);
 }
 
 .tv-arabic {
     font-family: var(--font-arabic);
-    direction: rtl;
-    line-height: 1.85;
-    font-size: clamp(1.6rem, 2.4vw, 3.1rem);
-    color: var(--color-ink-primary);
+    line-height: 1.8;
+    font-size: calc(2.15 * var(--tv-u));
+}
+
+.tv-arabic-box {
+    padding: calc(1.15 * var(--tv-u)) calc(1.5 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-gap-lg {
+    gap: calc(1.8 * var(--tv-u));
+}
+
+.tv-gap-md {
+    gap: calc(1.1 * var(--tv-u));
+}
+
+.tv-gap-sm {
+    gap: calc(0.8 * var(--tv-u));
+}
+
+.tv-card-pad {
+    padding: calc(1.05 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-card-pad-accent {
+    border-color: var(--color-brand-primary);
+}
+
+.tv-row-pad {
+    padding: calc(0.9 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    border-radius: var(--tv-radius-sm);
+    gap: calc(1.2 * var(--tv-u));
+}
+
+.tv-account-row {
+    padding-block: calc(0.45 * var(--tv-u));
+    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+    font-size: calc(1.3 * var(--tv-u));
+    gap: calc(1 * var(--tv-u));
+}
+
+.tv-divider-top {
+    padding-top: calc(0.8 * var(--tv-u));
+    border-top: var(--tv-hairline) solid var(--color-border-subtle);
+    gap: calc(0.75 * var(--tv-u)) calc(1.6 * var(--tv-u));
+}
+
+.tv-text-label {
+    font-size: calc(1 * var(--tv-u));
+    line-height: 1.25;
+}
+
+.tv-text-kicker {
+    font-size: calc(1.55 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-text-md {
+    font-size: calc(1.35 * var(--tv-u));
+    line-height: 1.22;
+}
+
+.tv-text-lg {
+    font-size: calc(1.65 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-text-xl {
+    font-size: calc(3.2 * var(--tv-u));
+    line-height: 1.08;
+}
+
+.tv-text-2xl {
+    font-size: calc(3.8 * var(--tv-u));
+    line-height: 1.06;
+}
+
+.tv-slide-pill {
+    padding: calc(0.65 * var(--tv-u)) calc(1.35 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    font-size: calc(1.65 * var(--tv-u));
+}
+
+.tv-slide-poster {
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
 .tv-qris-box {
-    width: clamp(14rem, 16.5vw, 20rem);
-    height: clamp(14rem, 16.5vw, 20rem);
-    aspect-ratio: 1 / 1;
-    background-color: #FFFFFF;
-    border: 2px solid var(--color-border-strong);
-    border-radius: 0.85rem;
-    padding: 0.65rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.tv-qris-box img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    width: calc(15.5 * var(--tv-u));
+    height: calc(15.5 * var(--tv-u));
+    padding: calc(0.65 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-strong);
 }
 
 .tv-footer {
-    background-color: var(--color-brand-deep);
-    border: 1px solid var(--color-border-subtle);
-    color: var(--color-ink-primary);
-    border-radius: 0.85rem;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-    padding-inline: 1.25rem;
-    font-size: clamp(1.15rem, 1.45vw, 1.85rem);
+    padding-inline: calc(2 * var(--tv-u));
+    border-top: var(--tv-hairline) solid var(--color-border-subtle);
+    font-size: calc(1.4 * var(--tv-u));
     line-height: 1.2;
-    font-weight: 700;
 }
 
-.tv-ticker-track {
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-    will-change: transform;
+.tv-quote-bar {
+    padding-inline: calc(2.4 * var(--tv-u));
+    border-top: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-quote-text {
+    font-size: calc(1.35 * var(--tv-u));
+    line-height: 1.2;
 }
 
 .tv-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: clamp(2rem, 4vw, 4.5rem);
-    transition: opacity 400ms ease-in-out;
+    padding: calc(3.2 * var(--tv-u));
 }
 
-.tv-overlay.hidden {
-    display: none;
+.tv-overlay-subtitle {
+    font-size: calc(1.65 * var(--tv-u));
+    line-height: 1.2;
+    margin-bottom: calc(0.8 * var(--tv-u));
 }
 
-.tv-overlay-worship {
-    background-color: var(--color-surface);
-    color: var(--color-ink-primary);
+.tv-overlay-meta {
+    margin-top: calc(1.8 * var(--tv-u));
+    font-size: calc(1.25 * var(--tv-u));
+    line-height: 1.25;
 }
 
-.tv-overlay-dim {
-    background-color: var(--color-dim-black);
-    color: var(--color-dim-ink);
+.tv-overlay-emergency-badge {
+    padding: calc(0.5 * var(--tv-u)) calc(1.4 * var(--tv-u));
+    font-size: calc(1.25 * var(--tv-u));
+    margin-bottom: calc(1.3 * var(--tv-u));
 }
 
-.tv-overlay-emergency {
-    background-color: var(--color-danger-bg);
-    color: #FFFFFF;
+.tv-overlay-emergency-expiry {
+    font-size: calc(1.25 * var(--tv-u));
+}
+
+.tv-dim-clock {
+    font-size: calc(3.6 * var(--tv-u));
 }
 
 .tv-iqamah-countdown {
-    font-size: clamp(4.5rem, 6.2vw, 7.5rem);
-    line-height: 1;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-size: calc(6.2 * var(--tv-u));
     letter-spacing: 0.04em;
+    margin-bottom: calc(1.5 * var(--tv-u));
 }
 
 .tv-mode-title {
-    font-size: clamp(2.5rem, 3.4vw, 4.25rem);
+    font-size: calc(3.4 * var(--tv-u));
     line-height: 1.15;
-    font-weight: 700;
+    margin-bottom: calc(1.3 * var(--tv-u));
 }
 
 .tv-mode-instruction {
-    font-size: clamp(1.5rem, 2.1vw, 2.75rem);
+    font-size: calc(2.1 * var(--tv-u));
     line-height: 1.35;
-    font-weight: 700;
     max-width: 46ch;
 }
 
-/* Compact height adaptation <= 760px */
-@media (max-height: 760px) {
-    .tv-shell {
-        grid-template-rows: minmax(4.5rem, 11.5vh) minmax(0, 1fr) auto minmax(2.75rem, 6.5vh);
-        gap: 0.45rem;
-        padding: 0.6rem;
-    }
-
-    .tv-shell.tv-no-ticker {
-        grid-template-rows: minmax(4.5rem, 11.5vh) minmax(0, 1fr) auto;
-    }
-
-    .tv-clock {
-        font-size: clamp(1.9rem, 3.1vw, 3.2rem);
-    }
-
-    .tv-prayer-strip {
-        padding: 0.45rem 0.75rem;
-        gap: 0.35rem;
-    }
-
-    .tv-prayer-card {
-        padding: 0.4rem 0.45rem;
-    }
-
-    .tv-prayer-card-name {
-        font-size: clamp(0.95rem, 1.3vw, 1.35rem);
-    }
-
-    .tv-prayer-card-time {
-        font-size: clamp(1.5rem, 2.6vw, 2.8rem);
-    }
-
-    .tv-prayer-card-badge {
-        font-size: 0.75rem;
-        padding: 0.1rem 0.55rem;
-    }
+.tv-mode-instruction-spaced {
+    margin-bottom: calc(1.8 * var(--tv-u));
 }
 
 /* Unsupported portrait orientation notice */

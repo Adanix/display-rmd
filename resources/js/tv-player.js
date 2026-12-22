@@ -157,8 +157,14 @@ async function initTvPlayer() {
     let tickerOffset = 0;
     let tickerStaticIdx = 0;
     let lastTickerSwapMs = performance.now();
+    let lastTickerFrameMs = null;
+    let quoteIdx = 0;
+    let lastQuoteSwapMs = performance.now();
 
     const els = {
+        stageBackdrop: document.getElementById('tvStageBackdrop'),
+        main: document.getElementById('tvMain'),
+        countdownBadge: document.getElementById('tvCountdownBadge'),
         logoWrap: document.getElementById('tvLogoWrap'),
         logoImg: document.getElementById('tvLogoImg'),
         mosqueName: document.getElementById('tvMosqueName'),
@@ -175,6 +181,8 @@ async function initTvPlayer() {
         slideDots: document.getElementById('tvSlideProgressDots'),
         footer: document.getElementById('tvFooter'),
         tickerTrack: document.getElementById('tvTickerTrack'),
+        quoteBar: document.getElementById('tvQuoteBar'),
+        quoteText: document.getElementById('tvQuoteText'),
         worshipOverlay: document.getElementById('tvWorshipOverlay'),
         overlaySubtitle: document.getElementById('tvOverlaySubtitle'),
         overlayTitle: document.getElementById('tvOverlayTitle'),
@@ -232,20 +240,100 @@ async function initTvPlayer() {
 
         if (m.logo_url) {
             els.logoImg.src = m.logo_url;
-            els.logoImg.onerror = () => els.logoWrap.classList.add('hidden');
+            els.logoImg.onerror = () => {
+                els.logoWrap.classList.add('hidden');
+                els.logoWrap.classList.remove('flex');
+            };
             els.logoWrap.classList.remove('hidden');
             els.logoWrap.classList.add('flex');
         } else {
             els.logoWrap.classList.add('hidden');
+            els.logoWrap.classList.remove('flex');
         }
 
         const showTicker = snapshot.display_settings?.show_ticker !== false;
         els.footer.classList.toggle('hidden', !showTicker);
-        root.classList.toggle('tv-no-ticker', !showTicker);
+        els.footer.classList.toggle('flex', showTicker);
 
         const nextLabelEl = document.getElementById('tvNextPrayerLabel');
         if (nextLabelEl) {
             nextLabelEl.textContent = tvLabel('next_prayer');
+        }
+
+        updateCountdownBadge();
+        updateQuoteBar(true);
+    }
+
+    function updateCountdownBadge() {
+        if (!els.countdownBadge || !els.main) {
+            return;
+        }
+        const slides = snapshot.playlist || [];
+        const isEn = (snapshot.display_settings?.display_language || 'id') === 'en';
+        const dayWord = isEn ? 'Days' : 'Hari';
+
+        const phbiSlides = slides.filter(
+            (s) => s.type === 'phbi_countdown' && typeof s.data?.days_remaining === 'number' && s.data.days_remaining >= 0
+        );
+        const ramadanSlide = phbiSlides.find((s) => /ramadhan|ramadan/i.test(String(s.title || '')));
+        const chosenPhbi = ramadanSlide || phbiSlides[0] || null;
+        const qurbanSlide = !chosenPhbi
+            ? slides.find((s) => s.type === 'qurban' && typeof s.data?.days_until_eid === 'number' && s.data.days_until_eid >= 0)
+            : null;
+
+        let badgeText = '';
+        if (chosenPhbi) {
+            const rawTitle = String(chosenPhbi.title || '').trim();
+            const days = chosenPhbi.data.days_remaining;
+            badgeText = days === 0
+                ? `${rawTitle} · ${tvLabel('today')}`
+                : `${rawTitle} -${days} ${dayWord}`;
+        } else if (qurbanSlide) {
+            const days = qurbanSlide.data.days_until_eid;
+            badgeText = days === 0
+                ? `Idul Adha · ${tvLabel('today')}`
+                : `Idul Adha -${days} ${dayWord}`;
+        }
+
+        if (badgeText) {
+            els.countdownBadge.textContent = badgeText;
+            els.countdownBadge.classList.remove('hidden');
+            els.main.classList.add('tv-has-countdown');
+        } else {
+            els.countdownBadge.textContent = '';
+            els.countdownBadge.classList.add('hidden');
+            els.main.classList.remove('tv-has-countdown');
+        }
+    }
+
+    function updateQuoteBar(force = false) {
+        if (!els.quoteBar || !els.quoteText) {
+            return;
+        }
+        const eduSlides = (snapshot.playlist || [])
+            .filter((s) => s.type === 'education' && String(s.data?.translation || '').trim() !== '')
+            .map((s) => {
+                const tr = String(s.data.translation).trim();
+                const ref = String(s.data.reference || s.data.source_name || '').trim();
+                return ref ? `“${tr}” (${ref})` : `“${tr}”`;
+            })
+            .sort((a, b) => a.length - b.length);
+
+        if (eduSlides.length === 0) {
+            els.quoteText.textContent = '';
+            els.quoteBar.classList.add('hidden');
+            els.quoteBar.classList.remove('flex');
+            return;
+        }
+
+        els.quoteBar.classList.remove('hidden');
+        els.quoteBar.classList.add('flex');
+        const nowPerf = performance.now();
+        if (force || els.quoteText.textContent === '' || nowPerf - lastQuoteSwapMs >= 20000) {
+            quoteIdx = quoteIdx % eduSlides.length;
+            els.quoteText.textContent = eduSlides[quoteIdx];
+            quoteIdx = (quoteIdx + 1) % eduSlides.length;
+            lastQuoteSwapMs = nowPerf;
         }
     }
 
@@ -261,6 +349,7 @@ async function initTvPlayer() {
             const row = document.querySelector(`[data-prayer-row="${key}"]`);
             const timeEl = document.querySelector(`[data-prayer-time="${key}"]`);
             const badgeEl = document.querySelector(`[data-prayer-badge="${key}"]`);
+            const countdownEl = document.querySelector(`[data-prayer-countdown="${key}"]`);
             if (!row || !timeEl || !badgeEl) continue;
 
             timeEl.textContent = verified && times[key] ? times[key] : '--:--';
@@ -277,6 +366,19 @@ async function initTvPlayer() {
 
             row.classList.toggle('tv-prayer-card-active', isActive);
             row.classList.toggle('tv-prayer-card-passed', isPassed);
+
+            if (countdownEl) {
+                if (isActive && verified) {
+                    const sec = isCurrent && resolvedState.remainingSeconds > 0
+                        ? resolvedState.remainingSeconds
+                        : (resolvedState.nextPrayerAtMs ? Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000)) : 0);
+                    countdownEl.textContent = `-${formatCountdown(sec, true)}`;
+                    countdownEl.classList.remove('invisible');
+                } else {
+                    countdownEl.textContent = '--:--:--';
+                    countdownEl.classList.add('invisible');
+                }
+            }
 
             if (isCurrent) {
                 badgeEl.textContent = tvLabel('current_badge');
@@ -310,18 +412,18 @@ async function initTvPlayer() {
         const d = slide.data || {};
         const pinned = snapshot.pinned_qris;
         const pinnedBlock = pinned && pinned.qris_url && slide.type !== 'donation_instruction'
-            ? `<div class="tv-qris-box"><img src="${escapeHtml(pinned.qris_url)}" alt="QRIS ${escapeHtml(pinned.recipient_name)}"></div>`
+            ? `<div class="tv-qris-box flex aspect-square shrink-0 items-center justify-center bg-white"><img src="${escapeHtml(pinned.qris_url)}" alt="QRIS ${escapeHtml(pinned.recipient_name)}" class="h-full w-full object-contain"></div>`
             : '';
 
         if (slide.type === 'education') {
             return `
-                <div class="flex flex-col justify-between h-full gap-5">
-                    <div class="space-y-4">
-                        <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                        ${d.arabic_text ? `<p class="tv-arabic text-right bg-[var(--color-surface-subtle)] p-6 rounded-2xl border border-[var(--color-border-subtle)]" dir="rtl" lang="ar">${escapeHtml(d.arabic_text)}</p>` : ''}
-                        <p class="tv-slide-body">"${escapeHtml(d.translation)}"</p>
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <div class="flex min-h-0 flex-col tv-gap-sm">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        ${d.arabic_text ? `<p class="tv-arabic tv-arabic-box bg-[var(--color-surface-subtle)] text-right text-[var(--color-ink-primary)]" dir="rtl" lang="ar">${escapeHtml(d.arabic_text)}</p>` : ''}
+                        <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">"${escapeHtml(d.translation)}"</p>
                     </div>
-                    <div class="tv-slide-meta pt-4 border-t border-[var(--color-border-subtle)] flex flex-wrap justify-between gap-2">
+                    <div class="tv-slide-meta tv-divider-top flex flex-wrap justify-between font-bold text-[var(--color-ink-primary)]">
                         <span>${escapeHtml(d.source_name)} — ${escapeHtml(d.reference)}</span>
                         ${d.grade ? `<span>${escapeHtml(tvLabel('grade_label'))}: ${escapeHtml(d.grade)}</span>` : ''}
                     </div>
@@ -331,40 +433,40 @@ async function initTvPlayer() {
 
         if (slide.type === 'friday_schedule') {
             return `
-                <div class="flex flex-col justify-between h-full gap-5">
-                    <div>
-                        <h2 class="tv-slide-heading mb-2">${escapeHtml(slide.title)}</h2>
-                        <p class="tv-slide-meta text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(d.friday_date, activeLocaleTag()))} ${d.khutbah_time ? `· ${escapeHtml(tvLabel('khutbah_short'))} ${escapeHtml(d.khutbah_time)}` : ''}</p>
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <div class="flex min-h-0 flex-col tv-gap-sm">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(d.friday_date, activeLocaleTag()))} ${d.khutbah_time ? `· ${escapeHtml(tvLabel('khutbah_short'))} ${escapeHtml(d.khutbah_time)}` : ''}</p>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="p-5 rounded-2xl bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_khatib'))}</p><p class="text-3xl font-bold">${escapeHtml(d.khatib_name)}</p></div>
-                        <div class="p-5 rounded-2xl bg-[var(--color-surface-subtle)] border border-[var(--color-border-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_imam'))}</p><p class="text-3xl font-bold">${escapeHtml(d.imam_name)}</p></div>
-                        <div class="p-5 rounded-2xl bg-[var(--color-canvas)] border border-[var(--color-border-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_muadzin'))}</p><p class="text-2xl font-bold">${escapeHtml(d.muadzin_name)}</p></div>
-                        ${d.bilal_name ? `<div class="p-5 rounded-2xl bg-[var(--color-canvas)] border border-[var(--color-border-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_bilal'))}</p><p class="text-2xl font-bold">${escapeHtml(d.bilal_name)}</p></div>` : ''}
+                    <div class="grid grid-cols-2 tv-gap-sm">
+                        <div class="tv-card-pad min-w-0 bg-[var(--color-surface-subtle)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_khatib'))}</p><p class="tv-text-lg font-bold">${escapeHtml(d.khatib_name)}</p></div>
+                        <div class="tv-card-pad min-w-0 bg-[var(--color-surface-subtle)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_imam'))}</p><p class="tv-text-lg font-bold">${escapeHtml(d.imam_name)}</p></div>
+                        <div class="tv-card-pad min-w-0 bg-[var(--color-canvas)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_muadzin'))}</p><p class="tv-text-md font-bold">${escapeHtml(d.muadzin_name)}</p></div>
+                        ${d.bilal_name ? `<div class="tv-card-pad min-w-0 bg-[var(--color-canvas)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_bilal'))}</p><p class="tv-text-md font-bold">${escapeHtml(d.bilal_name)}</p></div>` : ''}
                     </div>
-                    <p class="tv-slide-body font-bold">${escapeHtml(tvLabel('friday_theme'))}: ${escapeHtml(d.khutbah_theme)}</p>
+                    <p class="tv-slide-body font-bold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_theme'))}: ${escapeHtml(d.khutbah_theme)}</p>
                 </div>
             `;
         }
 
         if (slide.type === 'finance_summary') {
             const accRows = (d.accounts || []).slice(0, 4).map((a) => `
-                <div class="flex items-center justify-between py-2 border-b border-[var(--color-border-subtle)] text-2xl">
-                    <span class="font-bold">${escapeHtml(a.name)}</span>
-                    <span class="font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(a.formatted?.closing_balance || '')}</span>
+                <div class="tv-account-row flex items-center justify-between">
+                    <span class="min-w-0 truncate font-bold">${escapeHtml(a.name)}</span>
+                    <span class="shrink-0 font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(a.formatted?.closing_balance || '')}</span>
                 </div>
             `).join('');
 
             return `
-                <div class="flex flex-col justify-between h-full gap-4">
-                    <div>
-                        <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                        <p class="tv-slide-meta text-[var(--color-brand-primary)]">${escapeHtml(d.period_label)}</p>
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <div class="flex min-h-0 flex-col tv-gap-sm">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.period_label)}</p>
                     </div>
-                    <div class="grid grid-cols-3 gap-4">
-                        <div class="p-5 rounded-2xl bg-[var(--color-surface-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('income'))}</p><p class="text-3xl font-bold tabular-nums text-[var(--color-success-fg)]">${escapeHtml(d.total_income)}</p></div>
-                        <div class="p-5 rounded-2xl bg-[var(--color-canvas)] border border-[var(--color-border-subtle)]"><p class="text-lg font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('expense'))}</p><p class="text-3xl font-bold tabular-nums text-[var(--color-danger-fg)]">${escapeHtml(d.total_expense)}</p></div>
-                        <div class="p-5 rounded-2xl bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)]"><p class="text-lg font-bold text-[var(--color-brand-on-primary)]/80">${escapeHtml(tvLabel('closing_balance'))}</p><p class="text-3xl font-bold tabular-nums">${escapeHtml(d.closing_balance)}</p></div>
+                    <div class="grid grid-cols-3 tv-gap-sm">
+                        <div class="tv-card-pad min-w-0 bg-[var(--color-surface-subtle)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('income'))}</p><p class="tv-text-lg font-bold tabular-nums text-[var(--color-success-fg)]">${escapeHtml(d.total_income)}</p></div>
+                        <div class="tv-card-pad min-w-0 bg-[var(--color-canvas)]"><p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('expense'))}</p><p class="tv-text-lg font-bold tabular-nums text-[var(--color-danger-fg)]">${escapeHtml(d.total_expense)}</p></div>
+                        <div class="tv-card-pad tv-card-pad-accent min-w-0 bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)]"><p class="tv-text-label font-bold text-[var(--color-brand-on-primary)]/80">${escapeHtml(tvLabel('closing_balance'))}</p><p class="tv-text-lg font-bold tabular-nums">${escapeHtml(d.closing_balance)}</p></div>
                     </div>
                     <div>${accRows}</div>
                 </div>
@@ -373,37 +475,37 @@ async function initTvPlayer() {
 
         if (slide.type === 'donation_instruction') {
             return `
-                <div class="flex items-center justify-between gap-8 h-full">
-                    <div class="space-y-4 min-w-0 flex-1">
-                        <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                        <p class="text-3xl font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.recipient_name)}</p>
-                        ${d.bank_name ? `<p class="tv-slide-body font-bold">${escapeHtml(d.bank_name)} — <span class="tabular-nums">${escapeHtml(d.account_number)}</span></p>` : ''}
-                        ${d.account_holder ? `<p class="tv-slide-meta">${escapeHtml(tvLabel('account_holder_prefix'))} ${escapeHtml(d.account_holder)}</p>` : ''}
-                        <p class="tv-slide-body">${escapeHtml(d.instruction_text)}</p>
+                <div class="flex h-full min-h-0 items-center justify-between tv-gap-lg">
+                    <div class="flex min-w-0 flex-1 flex-col tv-gap-sm">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <p class="tv-text-kicker font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.recipient_name)}</p>
+                        ${d.bank_name ? `<p class="tv-slide-body font-bold text-[var(--color-ink-secondary)]">${escapeHtml(d.bank_name)} — <span class="tabular-nums">${escapeHtml(d.account_number)}</span></p>` : ''}
+                        ${d.account_holder ? `<p class="tv-slide-meta font-bold text-[var(--color-ink-primary)]">${escapeHtml(tvLabel('account_holder_prefix'))} ${escapeHtml(d.account_holder)}</p>` : ''}
+                        <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(d.instruction_text)}</p>
                     </div>
-                    ${d.qris_url ? `<div class="tv-qris-box"><img src="${escapeHtml(d.qris_url)}" alt="QRIS ${escapeHtml(d.recipient_name)}"></div>` : ''}
+                    ${d.qris_url ? `<div class="tv-qris-box flex aspect-square shrink-0 items-center justify-center bg-white"><img src="${escapeHtml(d.qris_url)}" alt="QRIS ${escapeHtml(d.recipient_name)}" class="h-full w-full object-contain"></div>` : ''}
                 </div>
             `;
         }
 
         if (slide.type === 'qurban') {
             return `
-                <div class="flex flex-col justify-between h-full gap-5">
-                    <div class="flex items-center justify-between gap-4">
-                        <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                        ${d.days_until_eid !== null ? `<span class="px-6 py-3 rounded-2xl bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)] text-3xl font-bold tabular-nums">${d.days_until_eid === 0 ? escapeHtml(tvLabel('today')) : `H-${d.days_until_eid}`}</span>` : ''}
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <div class="flex items-center justify-between tv-gap-md">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        ${d.days_until_eid !== null ? `<span class="tv-slide-pill whitespace-nowrap bg-[var(--color-brand-primary)] font-bold tabular-nums text-[var(--color-brand-on-primary)]">${d.days_until_eid === 0 ? escapeHtml(tvLabel('today')) : `H-${d.days_until_eid}`}</span>` : ''}
                     </div>
-                    <div class="grid grid-cols-2 gap-5">
-                        <div class="p-6 rounded-2xl bg-[var(--color-surface-subtle)] border-2 border-[var(--color-brand-primary)]">
-                            <p class="text-xl font-bold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('received_cows'))}</p>
-                            <p class="text-6xl font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(d.received_cows)} ${escapeHtml(tvLabel('cows_unit'))}</p>
-                            ${d.target_cows ? `<p class="text-lg font-bold text-[var(--color-ink-muted)] mt-2">${escapeHtml(tvLabel('target_label'))}: ${escapeHtml(d.target_cows)} ${escapeHtml(tvLabel('cows_unit').toLowerCase())}</p>` : ''}
+                    <div class="grid grid-cols-2 tv-gap-sm">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col bg-[var(--color-surface-subtle)] tv-gap-sm">
+                            <p class="tv-text-label font-bold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('received_cows'))}</p>
+                            <p class="tv-text-xl font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(d.received_cows)} ${escapeHtml(tvLabel('cows_unit'))}</p>
+                            ${d.target_cows ? `<p class="tv-text-label font-bold text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('target_label'))}: ${escapeHtml(d.target_cows)} ${escapeHtml(tvLabel('cows_unit').toLowerCase())}</p>` : ''}
                         </div>
-                        <div class="p-6 rounded-2xl bg-[var(--color-canvas)] border border-[var(--color-border-subtle)] space-y-2">
-                            ${d.slaughter_starts_at ? `<p class="text-2xl font-bold">${escapeHtml(tvLabel('slaughter_label'))}: ${escapeHtml(d.slaughter_starts_at)}</p>` : ''}
-                            ${d.venue ? `<p class="text-xl">${escapeHtml(d.venue)}</p>` : ''}
-                            ${d.distribution_starts_at ? `<p class="text-2xl font-bold pt-2">${escapeHtml(tvLabel('distribution_label'))}: ${escapeHtml(d.distribution_starts_at)}</p>` : ''}
-                            ${d.distribution_info ? `<p class="text-xl text-[var(--color-ink-secondary)]">${escapeHtml(d.distribution_info)}</p>` : ''}
+                        <div class="tv-card-pad flex min-w-0 flex-col bg-[var(--color-canvas)] tv-gap-sm">
+                            ${d.slaughter_starts_at ? `<p class="tv-text-md font-bold">${escapeHtml(tvLabel('slaughter_label'))}: ${escapeHtml(d.slaughter_starts_at)}</p>` : ''}
+                            ${d.venue ? `<p class="tv-slide-meta font-bold">${escapeHtml(d.venue)}</p>` : ''}
+                            ${d.distribution_starts_at ? `<p class="tv-text-md font-bold">${escapeHtml(tvLabel('distribution_label'))}: ${escapeHtml(d.distribution_starts_at)}</p>` : ''}
+                            ${d.distribution_info ? `<p class="tv-slide-meta font-bold text-[var(--color-ink-secondary)]">${escapeHtml(d.distribution_info)}</p>` : ''}
                         </div>
                     </div>
                 </div>
@@ -413,43 +515,43 @@ async function initTvPlayer() {
         if (slide.type === 'ramadan_activity' || slide.type === 'ramadan_finance') {
             const itemsHtml = slide.type === 'ramadan_activity'
                 ? (d.activities || []).slice(0, 4).map((a) => `
-                    <div class="p-4 rounded-xl bg-[var(--color-surface-subtle)] flex items-center justify-between gap-4">
-                        <div><p class="text-2xl font-bold">${escapeHtml(a.title)}</p><p class="text-xl text-[var(--color-ink-secondary)]">${escapeHtml(a.speaker_name || '')}</p></div>
-                        <span class="text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(a.date, activeLocaleTag()))} · ${escapeHtml(a.time)}</span>
+                    <div class="tv-row-pad flex min-w-0 items-center justify-between bg-[var(--color-surface-subtle)]">
+                        <div class="min-w-0"><p class="tv-text-md font-bold">${escapeHtml(a.title)}</p><p class="tv-slide-meta font-bold text-[var(--color-ink-secondary)]">${escapeHtml(a.speaker_name || '')}</p></div>
+                        <span class="tv-text-md shrink-0 font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(a.date, activeLocaleTag()))} · ${escapeHtml(a.time)}</span>
                     </div>`).join('')
                 : (d.categories || []).map((c) => `
-                    <div class="p-4 rounded-xl bg-[var(--color-surface-subtle)] flex items-center justify-between gap-4">
-                        <span class="text-2xl font-bold">${escapeHtml(c.name)}</span>
-                        <span class="text-3xl font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(c.formatted_total)}</span>
+                    <div class="tv-row-pad flex min-w-0 items-center justify-between bg-[var(--color-surface-subtle)]">
+                        <span class="tv-text-md min-w-0 font-bold">${escapeHtml(c.name)}</span>
+                        <span class="tv-text-lg shrink-0 font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(c.formatted_total)}</span>
                     </div>`).join('');
 
             return `
-                <div class="flex flex-col justify-between h-full gap-4">
-                    <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                    <div class="space-y-3">${itemsHtml}</div>
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                    <div class="flex min-h-0 flex-col tv-gap-sm">${itemsHtml}</div>
                 </div>
             `;
         }
 
         if (slide.type === 'phbi_countdown') {
             return `
-                <div class="flex flex-col items-center justify-center text-center h-full gap-5">
-                    <p class="text-2xl font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('phbi_label'))}</p>
-                    <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                    <p class="text-7xl font-bold tabular-nums text-[var(--color-brand-primary)]">${d.is_today ? escapeHtml(tvLabel('today')) : `${d.days_remaining} ${escapeHtml(tvLabel('days_remaining'))}`}</p>
-                    <p class="tv-slide-meta">${escapeHtml(formatIsoDateForLocale(d.event_date, activeLocaleTag()))} ${d.hijri_reference ? `· ${escapeHtml(d.hijri_reference)}` : ''}</p>
+                <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
+                    <p class="tv-text-kicker font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('phbi_label'))}</p>
+                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                    <p class="tv-text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">${d.is_today ? escapeHtml(tvLabel('today')) : `${d.days_remaining} ${escapeHtml(tvLabel('days_remaining'))}`}</p>
+                    <p class="tv-slide-meta font-bold text-[var(--color-ink-primary)]">${escapeHtml(formatIsoDateForLocale(d.event_date, activeLocaleTag()))} ${d.hijri_reference ? `· ${escapeHtml(d.hijri_reference)}` : ''}</p>
                 </div>
             `;
         }
 
         if (slide.type === 'gallery' && d.media_url) {
             return `
-                <div class="flex flex-col h-full gap-3">
-                    <h2 class="text-3xl font-bold">${escapeHtml(slide.title)}</h2>
-                    <div class="flex-1 min-h-0 rounded-2xl overflow-hidden bg-[var(--color-canvas)] flex items-center justify-center">
+                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
+                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                    <div class="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[var(--color-canvas)]">
                         ${d.kind === 'video'
-                            ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline class="w-full h-full object-contain"></video>`
-                            : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="w-full h-full ${d.crop_mode === 'cover' ? 'object-cover' : 'object-contain'}">`}
+                            ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline class="h-full w-full object-contain"></video>`
+                            : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="h-full w-full ${d.crop_mode === 'cover' ? 'object-cover' : 'object-contain'}">`}
                     </div>
                 </div>
             `;
@@ -457,21 +559,21 @@ async function initTvPlayer() {
 
         // Default structured card: Event, Announcement, Lelayu
         return `
-            <div class="flex items-stretch justify-between gap-6 h-full min-h-0">
-                <div class="flex-1 min-w-0 flex flex-col justify-between gap-4">
-                    <div class="space-y-3">
-                        <h2 class="tv-slide-heading">${escapeHtml(slide.title)}</h2>
-                        ${d.speaker_name ? `<p class="text-3xl font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.speaker_name)}</p>` : ''}
-                        ${d.theme ? `<p class="tv-slide-body font-bold">${escapeHtml(d.theme)}</p>` : ''}
-                        ${d.body || d.description ? `<p class="tv-slide-body line-clamp-5">${escapeHtml((d.body || d.description).replace(/<[^>]+>/g, ''))}</p>` : ''}
+            <div class="flex h-full min-h-0 min-w-0 items-stretch justify-between tv-gap-lg">
+                <div class="flex min-h-0 min-w-0 flex-1 flex-col justify-between tv-gap-md">
+                    <div class="flex min-h-0 flex-col tv-gap-sm">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        ${d.speaker_name ? `<p class="tv-text-kicker font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.speaker_name)}</p>` : ''}
+                        ${d.theme ? `<p class="tv-slide-body font-bold text-[var(--color-ink-secondary)]">${escapeHtml(d.theme)}</p>` : ''}
+                        ${d.body || d.description ? `<p class="tv-slide-body line-clamp-5 font-medium text-[var(--color-ink-secondary)]">${escapeHtml((d.body || d.description).replace(/<[^>]+>/g, ''))}</p>` : ''}
                     </div>
-                    <div class="tv-slide-meta pt-3 border-t border-[var(--color-border-subtle)] flex flex-wrap gap-6">
+                    <div class="tv-slide-meta tv-divider-top flex flex-wrap justify-start font-bold text-[var(--color-ink-primary)]">
                         ${d.starts_at_local ? `<span>${escapeHtml(tvLabel('time_label'))}: ${escapeHtml(d.starts_at_local)}</span>` : ''}
                         ${d.venue ? `<span>${escapeHtml(tvLabel('location_label'))}: ${escapeHtml(d.venue)}</span>` : ''}
                         ${d.public_contact ? `<span>${escapeHtml(tvLabel('contact_label'))}: ${escapeHtml(d.public_contact)}</span>` : ''}
                     </div>
                 </div>
-                ${d.poster_url ? `<div class="w-[38%] min-h-0 rounded-2xl overflow-hidden border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] flex items-center justify-center"><img src="${escapeHtml(d.poster_url)}" alt="${escapeHtml(slide.title)}" class="max-w-full max-h-full ${d.crop_mode === 'cover' ? 'object-cover w-full h-full' : 'object-contain'}"></div>` : pinnedBlock}
+                ${d.poster_url ? `<div class="tv-slide-poster flex w-[38%] min-h-0 shrink-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]"><img src="${escapeHtml(d.poster_url)}" alt="${escapeHtml(slide.title)}" class="max-h-full max-w-full ${d.crop_mode === 'cover' ? 'h-full w-full object-cover' : 'object-contain'}"></div>` : pinnedBlock}
             </div>
         `;
     }
@@ -479,13 +581,15 @@ async function initTvPlayer() {
     function renderCurrentSlide() {
         const slides = snapshot.playlist || [];
         if (slides.length === 0) {
+            if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
+            root.classList.remove('tv-is-gallery');
             els.slideCategory.textContent = tvLabel('mosque_identity');
             els.slideCounter.textContent = '';
             els.slideDots.innerHTML = '';
             els.slideContent.innerHTML = `
-                <div class="my-auto text-center space-y-4">
-                    <h2 class="tv-slide-heading">${escapeHtml(snapshot.mosque?.name || 'Masjid')}</h2>
-                    <p class="tv-slide-body">${escapeHtml(snapshot.mosque?.short_address || '')}</p>
+                <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
+                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(snapshot.mosque?.name || 'Masjid')}</h2>
+                    <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(snapshot.mosque?.short_address || '')}</p>
                 </div>
             `;
             return;
@@ -499,11 +603,34 @@ async function initTvPlayer() {
         els.slideContent.style.opacity = '0';
 
         window.setTimeout(() => {
-            els.slideContent.innerHTML = renderSlideHtml(slide);
-            els.slideCategory.textContent = slideTypeLabel(slide.type);
+            const isGallery = slide.type === 'gallery' && Boolean(slide.data?.media_url);
+            if (isGallery && els.stageBackdrop) {
+                const d = slide.data;
+                const fitClass = d.crop_mode === 'contain' ? 'object-contain' : 'object-cover';
+                els.stageBackdrop.innerHTML = d.kind === 'video'
+                    ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline class="w-full h-full ${fitClass}"></video>`
+                    : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="w-full h-full ${fitClass}">`;
+                els.slideContent.innerHTML = '';
+                root.classList.add('tv-is-gallery');
+                els.slideCategory.textContent = slide.title || slideTypeLabel(slide.type);
+
+                const bgImgs = els.stageBackdrop.querySelectorAll('img');
+                bgImgs.forEach((img) => {
+                    img.addEventListener('error', () => {
+                        img.style.display = 'none';
+                        client.sendAck('asset_failed', snapshot.snapshot_version, null, img.src.slice(0, 180));
+                    });
+                });
+            } else {
+                if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
+                root.classList.remove('tv-is-gallery');
+                els.slideContent.innerHTML = renderSlideHtml(slide);
+                els.slideCategory.textContent = slideTypeLabel(slide.type);
+            }
+
             els.slideCounter.textContent = `${currentSlideIdx + 1} / ${slides.length}`;
             els.slideDots.innerHTML = slides.slice(0, 12).map((_, idx) =>
-                `<span class="h-2.5 rounded-full transition-all ${idx === currentSlideIdx ? 'w-7 bg-[var(--color-brand-primary)]' : 'w-2.5 bg-[var(--color-border-strong)]'}"></span>`
+                `<span class="tv-slide-dot rounded-full bg-[var(--color-border-strong)] transition-all duration-200 ${idx === currentSlideIdx ? 'tv-slide-dot-active' : ''}"></span>`
             ).join('');
 
             const imgs = els.slideContent.querySelectorAll('img');
@@ -567,21 +694,27 @@ async function initTvPlayer() {
         }
     }
 
+    function setOverlayVisible(el, visible) {
+        if (!el) return;
+        el.classList.toggle('hidden', !visible);
+        el.classList.toggle('flex', visible);
+    }
+
     function applyModeOverlays(state) {
-        els.worshipOverlay.classList.add('hidden');
-        els.dimOverlay.classList.add('hidden');
-        els.emergencyOverlay.classList.add('hidden');
+        setOverlayVisible(els.worshipOverlay, false);
+        setOverlayVisible(els.dimOverlay, false);
+        setOverlayVisible(els.emergencyOverlay, false);
 
         if (state.mode === 'EMERGENCY' && state.emergency) {
             els.emergencyTitle.textContent = state.emergency.title;
             els.emergencyBody.textContent = state.emergency.body;
             els.emergencyExpiry.textContent = `${tvLabel('active_until')} ${new Date(state.emergency.ends_at).toLocaleTimeString(activeLocaleTag(), { hour: '2-digit', minute: '2-digit' })}`;
-            els.emergencyOverlay.classList.remove('hidden');
+            setOverlayVisible(els.emergencyOverlay, true);
             if (lastMode !== 'EMERGENCY') {
                 client.sendAck('emergency_displayed', snapshot.snapshot_version, state.emergency.id);
             }
         } else if (state.mode === 'SALAH_DIM' || state.mode === 'JUMUAH_DIM') {
-            els.dimOverlay.classList.remove('hidden');
+            setOverlayVisible(els.dimOverlay, true);
             const showDimClock = Boolean(snapshot.prayer_schedule?.rules?.show_dim_clock);
             els.dimClock.classList.toggle('hidden', !showDimClock);
             if (showDimClock) {
@@ -595,7 +728,7 @@ async function initTvPlayer() {
             els.overlayCountdown.classList.remove('hidden');
             els.overlayInstruction.textContent = tvLabel('pre_adhan_instruction');
             els.overlayMeta.textContent = snapshot.mosque?.name || '';
-            els.worshipOverlay.classList.remove('hidden');
+            setOverlayVisible(els.worshipOverlay, true);
         } else if (state.mode === 'ADHAN') {
             const pName = prayerNameLabel(state.activePrayer);
             els.overlaySubtitle.textContent = tvLabel('adhan_subtitle');
@@ -603,7 +736,7 @@ async function initTvPlayer() {
             els.overlayCountdown.classList.add('hidden');
             els.overlayInstruction.textContent = tvLabel('adhan_instruction');
             els.overlayMeta.textContent = snapshot.mosque?.name || '';
-            els.worshipOverlay.classList.remove('hidden');
+            setOverlayVisible(els.worshipOverlay, true);
             if (lastMode !== 'ADHAN' && state.stateEventKey) {
                 maybePlayAdhanAudio(state.stateEventKey);
             }
@@ -615,14 +748,14 @@ async function initTvPlayer() {
             els.overlayCountdown.classList.remove('hidden');
             els.overlayInstruction.textContent = tvLabel('iqamah_instruction');
             els.overlayMeta.textContent = snapshot.mosque?.name || '';
-            els.worshipOverlay.classList.remove('hidden');
+            setOverlayVisible(els.worshipOverlay, true);
         } else if (state.mode === 'JUMUAH_KHUTBAH') {
             els.overlaySubtitle.textContent = tvLabel('khutbah_subtitle');
             els.overlayTitle.textContent = tvLabel('khutbah_title');
             els.overlayCountdown.classList.add('hidden');
             els.overlayInstruction.textContent = tvLabel('khutbah_instruction');
             els.overlayMeta.textContent = snapshot.mosque?.name || '';
-            els.worshipOverlay.classList.remove('hidden');
+            setOverlayVisible(els.worshipOverlay, true);
         }
 
         lastMode = state.mode;
@@ -639,7 +772,6 @@ async function initTvPlayer() {
                 timeZone: tz,
                 hour: '2-digit',
                 minute: '2-digit',
-                second: '2-digit',
                 hour12: false,
             }).format(dateObj);
 
@@ -651,7 +783,7 @@ async function initTvPlayer() {
                 year: 'numeric',
             }).format(dateObj);
         } catch {
-            els.clock.textContent = dateObj.toTimeString().slice(0, 8);
+            els.clock.textContent = dateObj.toTimeString().slice(0, 5);
         }
 
         els.hijriDate.textContent = snapshot.calendar?.hijri_date || '';
@@ -659,9 +791,13 @@ async function initTvPlayer() {
         const resolved = resolveClientPrayerState(snapshot, nowMs);
         renderPrayerRows(resolved);
         applyModeOverlays(resolved);
+        updateQuoteBar(false);
     }
 
     function stepTicker(nowPerf) {
+        const dtSec = lastTickerFrameMs === null ? 0 : Math.min(0.1, Math.max(0, (nowPerf - lastTickerFrameMs) / 1000));
+        lastTickerFrameMs = nowPerf;
+
         const items = snapshot.running_text || [];
         if (items.length === 0 || lastMode !== 'NORMAL') {
             els.tickerTrack.textContent = '';
@@ -683,15 +819,17 @@ async function initTvPlayer() {
                 lastTickerSwapMs = nowPerf;
             }
         } else {
-            const fullText = items.map((i) => i.text).join('   |   ');
+            const fullText = items.map((i) => i.text).join('   -   ');
             if (els.tickerTrack.dataset.renderedText !== fullText) {
+                const isFirstRender = !els.tickerTrack.dataset.renderedText;
                 els.tickerTrack.dataset.renderedText = fullText;
                 els.tickerTrack.textContent = fullText;
-                tickerOffset = els.footer.clientWidth;
+                tickerOffset = isFirstRender ? 0 : els.footer.clientWidth;
             }
             const speedPxPerSec = Math.max(18, Math.min(36, Number(snapshot.display_settings?.ticker_speed_px_per_sec || 28)));
-            tickerOffset -= speedPxPerSec / 60;
-            if (tickerOffset < -els.tickerTrack.scrollWidth - 40) {
+            const widthScale = Math.max(0.25, (els.footer.clientWidth || 1920) / 1920);
+            tickerOffset -= speedPxPerSec * widthScale * dtSec;
+            if (tickerOffset < -els.tickerTrack.scrollWidth - 40 * widthScale) {
                 tickerOffset = els.footer.clientWidth;
             }
             els.tickerTrack.style.transform = `translateX(${tickerOffset}px)`;

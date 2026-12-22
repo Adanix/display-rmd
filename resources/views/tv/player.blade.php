@@ -11,7 +11,7 @@
 
     <div
         id="tvPlayerRoot"
-        class="tv-shell"
+        class="tv-shell relative box-border grid h-dvh w-full max-w-full grid-cols-[minmax(0,1fr)] grid-rows-[15dvh_minmax(0,1fr)_15.5dvh_auto] gap-0 overflow-hidden bg-[var(--color-canvas)] p-0"
         data-mode="{{ $displayMode ?? 'paired' }}"
         data-version-url="{{ route('display.version') }}"
         data-bootstrap-url="{{ ($displayMode ?? 'paired') === 'public' ? route('display.snapshot') : route('tv.api.bootstrap') }}"
@@ -22,103 +22,121 @@
         data-pair-url="{{ ($displayMode ?? 'paired') === 'public' ? '' : route('tv.pair') }}"
         data-app-version="{{ config('masjid.app_version', '1.0.0') }}"
     >
-        {{-- 1. Header (10–12% viewport height) --}}
-        <header class="tv-header">
-            <div class="flex items-center gap-4 min-w-0">
-                <div id="tvLogoWrap" class="hidden w-16 h-16 rounded-xl overflow-hidden border border-[var(--color-border-subtle)] bg-white shrink-0 items-center justify-center p-1">
-                    <img id="tvLogoImg" src="" alt="{{ $mosque->name }}" class="max-w-full max-h-full object-contain">
+        {{-- Full-bleed Stage Backdrop (visible behind header/prayer outer corners & gallery slides) --}}
+        <div id="tvStageBackdrop" class="tv-stage-backdrop col-start-1 row-start-1 row-span-3 relative z-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]" aria-hidden="true"></div>
+
+        {{-- 1. Top Header Bar (3-column divided bar: Clock | Mosque Identity | Date) --}}
+        <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 grid-cols-[22.5%_minmax(0,1fr)_28.5%] items-stretch overflow-hidden bg-[var(--color-surface)]">
+            <div class="tv-header-clock flex min-w-0 items-center justify-center">
+                <div id="tvClock" class="tv-clock whitespace-nowrap font-bold leading-none tabular-nums text-[var(--color-ink-primary)]" aria-live="off">--:--</div>
+            </div>
+
+            <div class="tv-header-brand flex min-w-0 items-center justify-center text-center">
+                <div id="tvLogoWrap" class="tv-logo-wrap hidden shrink-0 items-center justify-center overflow-hidden bg-white">
+                    <img id="tvLogoImg" src="" alt="{{ $mosque->name }}" class="max-h-full max-w-full object-contain">
                 </div>
-                <div class="min-w-0">
-                    <h1 id="tvMosqueName" class="tv-mosque-name">{{ $mosque->name }}</h1>
-                    <p id="tvMosqueAddress" class="tv-mosque-sub truncate">{{ $mosque->short_address }}</p>
-                    <p id="tvMosqueContact" class="tv-mosque-sub hidden"></p>
+                <div class="min-w-0 text-center">
+                    <h1 id="tvMosqueName" class="tv-mosque-name line-clamp-2 overflow-hidden font-bold text-[var(--color-ink-primary)]">{{ $mosque->name }}</h1>
+                    <p id="tvMosqueAddress" class="tv-mosque-sub truncate font-medium text-[var(--color-ink-secondary)]">{{ $mosque->short_address }}</p>
+                    <p id="tvMosqueContact" class="tv-mosque-sub tv-mosque-contact hidden truncate font-medium text-[var(--color-ink-secondary)]"></p>
                 </div>
             </div>
 
-            <div class="text-right shrink-0 space-y-0.5">
-                <div id="tvClock" class="tv-clock" aria-live="off">--:--:--</div>
-                <div id="tvGregorianDate" class="tv-date"></div>
-                <div id="tvHijriDate" class="tv-hijri"></div>
+            <div class="tv-header-date flex min-w-0 flex-col items-center justify-center text-center">
+                <div id="tvGregorianDate" class="tv-date max-w-full truncate font-bold text-[var(--color-ink-primary)]"></div>
+                <div id="tvHijriDate" class="tv-hijri max-w-full truncate font-bold text-[var(--color-brand-primary)]"></div>
             </div>
         </header>
 
-        {{-- 2. Main Region: Full-width spacious Slide Stage --}}
-        <main class="tv-main">
-            <section class="tv-slide-stage" aria-label="Informasi Masjid">
-                <div id="tvSlideContent" class="tv-slide-content"></div>
+        {{-- 2. Main Region: Full-width spacious Slide Stage with floating countdown --}}
+        <main id="tvMain" class="tv-main col-start-1 row-start-2 relative z-5 flex min-h-0 min-w-0 flex-col overflow-hidden">
+            <div id="tvCountdownBadge" class="tv-countdown-badge absolute z-15 hidden whitespace-nowrap rounded-full bg-[var(--color-surface-subtle)] font-bold text-[var(--color-ink-primary)]" aria-live="off"></div>
 
-                <div class="tv-slide-footer">
-                    <div id="tvSlideCategory" class="tv-slide-category">Informasi Masjid</div>
-                    <div class="flex items-center gap-4">
-                        <div id="tvSlideProgressDots" class="flex items-center gap-2"></div>
-                        <span id="tvSlideCounter" class="tv-slide-counter"></span>
+            <section class="tv-slide-stage relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent" aria-label="Informasi Masjid">
+                <div id="tvSlideContent" class="tv-slide-content flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-hidden transition-opacity duration-400 ease-in-out"></div>
+
+                <div class="tv-slide-footer flex min-w-0 shrink-0 items-center justify-between">
+                    <div id="tvSlideCategory" class="tv-slide-category truncate font-bold text-[var(--color-ink-secondary)]">Informasi Masjid</div>
+                    <div class="tv-slide-footer-meta flex shrink-0 items-center">
+                        <div id="tvSlideProgressDots" class="tv-slide-dots flex items-center"></div>
+                        <span id="tvSlideCounter" class="tv-slide-counter font-bold tabular-nums text-[var(--color-ink-primary)]"></span>
                     </div>
                 </div>
             </section>
         </main>
 
-        {{-- 3. Elderly-Friendly Horizontal Prayer Strip (5 Obligatory Cards + 3 Supplementary Times) --}}
-        <section class="tv-prayer-strip" aria-label="Jadwal Waktu Sholat">
-            <div class="tv-prayer-strip-meta">
-                <div class="tv-supp-list" role="list" aria-label="Waktu pelengkap">
-                    @foreach (['imsak', 'syuruq', 'dhuha'] as $pKey)
-                        <div data-prayer-row="{{ $pKey }}" role="listitem" class="tv-supp-chip">
-                            <span class="tv-supp-name">{{ __('masjid.prayers.'.$pKey) }}</span>
-                            <span data-prayer-time="{{ $pKey }}" class="tv-supp-time">--:--</span>
-                            <span data-prayer-badge="{{ $pKey }}" class="hidden"></span>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="tv-next-pill" aria-live="off">
-                    <span id="tvNextPrayerLabel" class="tv-next-pill-label">{{ trans('masjid.tv.next_prayer', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</span>
-                    <span id="tvNextPrayerName" class="tv-next-pill-name">--</span>
-                    <span class="tv-next-pill-sep" aria-hidden="true">·</span>
-                    <span id="tvNextPrayerCountdown" class="tv-next-pill-countdown">--:--:--</span>
-                </div>
+        {{-- 3. Unified 7-Column Prayer Times Strip (Imsak | Subuh | Syuruq | Dzuhur | Ashar | Maghrib | Isya) --}}
+        <section class="tv-prayer-strip col-start-1 row-start-3 relative z-10 flex min-h-0 min-w-0 overflow-hidden bg-[var(--color-surface)]" aria-label="Jadwal Waktu Sholat">
+            <div class="sr-only" aria-live="off">
+                <span id="tvNextPrayerLabel">{{ trans('masjid.tv.next_prayer', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</span>
+                <span id="tvNextPrayerName">--</span>
+                <span id="tvNextPrayerCountdown">--:--:--</span>
             </div>
 
-            <div id="tvPrayerRows" class="tv-prayer-grid-5" role="list" aria-label="Lima waktu sholat wajib">
-                @foreach (['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'] as $pKey)
+            <div id="tvPrayerRows" class="tv-prayer-grid-7 grid h-full w-full min-w-0 grid-cols-7 gap-0" role="list" aria-label="Jadwal waktu sholat hari ini">
+                @foreach (['imsak', 'subuh', 'syuruq', 'dzuhur', 'ashar', 'maghrib', 'isya'] as $pKey)
+                    @php
+                        $isObligatory = in_array($pKey, ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'], true);
+                    @endphp
                     <div
                         data-prayer-row="{{ $pKey }}"
                         role="listitem"
-                        class="tv-prayer-card"
+                        class="tv-prayer-card relative flex min-w-0 flex-col items-center justify-center bg-[var(--color-surface)] text-center text-[var(--color-ink-primary)] transition-colors duration-250"
                     >
-                        <span class="tv-prayer-card-name">{{ __('masjid.prayers.'.$pKey) }}</span>
-                        <span data-prayer-time="{{ $pKey }}" class="tv-prayer-card-time">--:--</span>
-                        <span data-prayer-badge="{{ $pKey }}" class="tv-prayer-card-badge invisible">{{ trans('masjid.tv.schedule_badge', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</span>
+                        <span class="tv-prayer-card-name whitespace-nowrap font-bold">{{ __('masjid.prayers.'.$pKey) }}</span>
+                        <span data-prayer-time="{{ $pKey }}" class="tv-prayer-card-time whitespace-nowrap font-bold tabular-nums">--:--</span>
+
+                        @if ($pKey === 'syuruq')
+                            <span data-prayer-row="dhuha" class="tv-prayer-card-slot tv-prayer-card-dhuha whitespace-nowrap font-semibold tabular-nums text-[var(--color-ink-secondary)]">
+                                {{ __('masjid.prayers.dhuha') }}
+                                <span data-prayer-time="dhuha" class="tabular-nums">--:--</span>
+                                <span data-prayer-badge="dhuha" class="hidden"></span>
+                            </span>
+                        @elseif ($isObligatory)
+                            <span data-prayer-countdown="{{ $pKey }}" class="tv-prayer-card-slot tv-prayer-card-countdown invisible whitespace-nowrap font-bold tabular-nums">--:--:--</span>
+                        @else
+                            <span class="tv-prayer-card-slot invisible whitespace-nowrap" aria-hidden="true">--:--:--</span>
+                        @endif
+
+                        <span data-prayer-badge="{{ $pKey }}" class="sr-only">{{ trans('masjid.tv.schedule_badge', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</span>
+                        <span class="tv-prayer-card-accent pointer-events-none absolute bottom-0 left-[6%] right-[6%] bg-[var(--color-accent-steel)]" aria-hidden="true"></span>
                     </div>
                 @endforeach
             </div>
         </section>
 
-        {{-- 4. Footer Running Text Ribbon --}}
-        <footer id="tvFooter" class="tv-footer" aria-label="Pengumuman berjalan">
-            <div id="tvTickerViewport" class="w-full overflow-hidden">
-                <div id="tvTickerTrack" class="tv-ticker-track"></div>
+        {{-- 4. Stacked Bottom Bars: Running Text Ticker + Centered Quote/Hadits Bar --}}
+        <div class="tv-bottom-bars col-start-1 row-start-4 relative z-10 flex min-w-0 flex-col overflow-hidden">
+            <footer id="tvFooter" class="tv-footer flex h-[7dvh] min-w-0 items-center overflow-hidden bg-[var(--color-brand-deep)] font-semibold text-[var(--color-ink-primary)]" aria-label="Pengumuman berjalan">
+                <div id="tvTickerViewport" class="w-full min-w-0 overflow-hidden">
+                    <div id="tvTickerTrack" class="inline-flex items-center whitespace-nowrap will-change-transform"></div>
+                </div>
+            </footer>
+
+            <div id="tvQuoteBar" class="tv-quote-bar hidden h-[7dvh] min-w-0 items-center justify-center overflow-hidden bg-[var(--color-surface-subtle)] text-center text-[var(--color-ink-primary)]" aria-label="Kutipan Islami">
+                <p id="tvQuoteText" class="tv-quote-text m-0 w-full truncate font-semibold"></p>
             </div>
-        </footer>
+        </div>
     </div>
 
     {{-- Worship Mode & Emergency Fullscreen Overlays --}}
-    <div id="tvWorshipOverlay" class="tv-overlay tv-overlay-worship hidden" role="status" aria-live="polite">
-        <p id="tvOverlaySubtitle" class="text-2xl sm:text-3xl font-bold text-[var(--color-brand-primary)] mb-3"></p>
-        <h2 id="tvOverlayTitle" class="tv-mode-title mb-5"></h2>
-        <div id="tvOverlayCountdown" class="tv-iqamah-countdown mb-6 hidden"></div>
-        <p id="tvOverlayInstruction" class="tv-mode-instruction"></p>
-        <p id="tvOverlayMeta" class="mt-8 text-xl font-bold text-[var(--color-ink-secondary)]"></p>
+    <div id="tvWorshipOverlay" class="tv-overlay fixed inset-0 z-50 hidden flex-col items-center justify-center bg-[var(--color-surface)] text-center text-[var(--color-ink-primary)] transition-opacity duration-400 ease-in-out" role="status" aria-live="polite">
+        <p id="tvOverlaySubtitle" class="tv-overlay-subtitle font-bold text-[var(--color-brand-primary)]"></p>
+        <h2 id="tvOverlayTitle" class="tv-mode-title font-bold"></h2>
+        <div id="tvOverlayCountdown" class="tv-iqamah-countdown hidden font-bold leading-none tabular-nums"></div>
+        <p id="tvOverlayInstruction" class="tv-mode-instruction font-bold"></p>
+        <p id="tvOverlayMeta" class="tv-overlay-meta font-bold text-[var(--color-ink-secondary)]"></p>
     </div>
 
-    <div id="tvDimOverlay" class="tv-overlay tv-overlay-dim hidden" role="status">
-        <p id="tvDimClock" class="text-5xl font-bold tabular-nums text-[var(--color-dim-ink)] hidden"></p>
+    <div id="tvDimOverlay" class="tv-overlay fixed inset-0 z-50 hidden flex-col items-center justify-center bg-[var(--color-dim-black)] text-center text-[var(--color-dim-ink)] transition-opacity duration-400 ease-in-out" role="status">
+        <p id="tvDimClock" class="tv-dim-clock hidden font-bold leading-none tabular-nums text-[var(--color-dim-ink)]"></p>
     </div>
 
-    <div id="tvEmergencyOverlay" class="tv-overlay tv-overlay-emergency hidden" role="alert" aria-live="assertive">
-        <p class="px-5 py-2 rounded-full bg-white text-[var(--color-danger-bg)] font-bold text-xl mb-5">{{ trans('masjid.tv.emergency_banner', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</p>
-        <h2 id="tvEmergencyTitle" class="tv-mode-title mb-5"></h2>
-        <p id="tvEmergencyBody" class="tv-mode-instruction mb-8"></p>
-        <p id="tvEmergencyExpiry" class="text-xl font-bold text-white/90"></p>
+    <div id="tvEmergencyOverlay" class="tv-overlay fixed inset-0 z-50 hidden flex-col items-center justify-center bg-[var(--color-danger-bg)] text-center text-white transition-opacity duration-400 ease-in-out" role="alert" aria-live="assertive">
+        <p class="tv-overlay-emergency-badge rounded-full bg-white font-bold text-[var(--color-danger-bg)]">{{ trans('masjid.tv.emergency_banner', [], $initialSnapshot['display_settings']['display_language'] ?? 'id') }}</p>
+        <h2 id="tvEmergencyTitle" class="tv-mode-title font-bold"></h2>
+        <p id="tvEmergencyBody" class="tv-mode-instruction tv-mode-instruction-spaced font-bold"></p>
+        <p id="tvEmergencyExpiry" class="tv-overlay-emergency-expiry font-bold text-white/90"></p>
     </div>
 
     <script id="tvInitialSnapshot" type="application/json">@json($initialSnapshot)</script>
