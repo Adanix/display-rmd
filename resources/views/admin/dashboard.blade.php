@@ -144,14 +144,13 @@
             <p class="text-sm text-[var(--color-ink-muted)]">{{ $thisFridayDate->translatedFormat('l, d F Y') }}</p>
             @if ($fridaySchedule)
                 <div class="space-y-1 text-[15px]">
-                    <p><strong>Khatib:</strong> {{ $fridaySchedule->khatib_name }}</p>
-                    <p><strong>Imam:</strong> {{ $fridaySchedule->imam_name }}</p>
+                    <p><strong>Imam &amp; Khatib:</strong> {{ $fridaySchedule->khatib_name }}</p>
                     <p><strong>Muadzin:</strong> {{ $fridaySchedule->muadzin_name }}</p>
                 </div>
                 <x-ui.badge :status="$fridaySchedule->status" />
             @else
                 <x-ui.badge status="warning" label="Belum diisi" />
-                <p class="text-sm text-[var(--color-ink-secondary)]">Lengkapi petugas dan jam khutbah sebelum hari Jumat.</p>
+                <p class="text-sm text-[var(--color-ink-secondary)]">Lengkapi Imam &amp; Khatib serta Muadzin sebelum hari Jumat.</p>
             @endif
             <div class="pt-2">
                 <a href="{{ route('admin.friday-schedules.index') }}" class="text-sm font-bold text-[var(--color-brand-primary)] underline">Buka Jadwal Jumat</a>

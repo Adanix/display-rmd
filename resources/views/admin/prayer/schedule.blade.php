@@ -28,9 +28,18 @@
 
     @if ($lastSync)
         <div class="admin-card flex flex-wrap items-center justify-between gap-3 text-[15px]">
-            <div>
-                <span class="font-bold">Sinkronisasi Terakhir ({{ strtoupper($lastSync->provider) }}):</span>
-                {{ $lastSync->started_at->setTimezone($currentMosque->timezone)->format('d M Y H:i') }}
+            <div class="space-y-1">
+                <div>
+                    <span class="font-bold">Sinkronisasi Terakhir ({{ strtoupper($lastSync->provider) }}):</span>
+                    {{ $lastSync->started_at->setTimezone($currentMosque->timezone)->format('d M Y H:i') }}
+                </div>
+                @if ($rule !== null && $rule->latitude !== null && $rule->longitude !== null)
+                    <div class="text-sm text-[var(--color-ink-muted)]">
+                        <span class="font-bold">Lokasi KHGT:</span>
+                        {{ $rule->location_name ? $rule->location_name.' — ' : '' }}
+                        {{ number_format((float) $rule->latitude, 5, '.', '') }}, {{ number_format((float) $rule->longitude, 5, '.', '') }}
+                    </div>
+                @endif
             </div>
             <x-ui.badge :status="$lastSync->status === 'success' ? 'verified' : 'failed'" :label="$lastSync->status === 'success' ? 'Berhasil' : 'Gagal ('.$lastSync->error_code.')'" />
         </div>

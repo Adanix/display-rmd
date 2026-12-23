@@ -69,7 +69,7 @@ document.addEventListener('alpine:init', () => {
 
 document.addEventListener('submit', (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || form.dataset.allowRepeat === 'true') {
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.dataset.allowRepeat === 'true') {
         return;
     }
     const submitButtons = form.querySelectorAll('button[type="submit"], input[type="submit"]');

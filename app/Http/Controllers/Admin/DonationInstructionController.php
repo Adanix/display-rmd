@@ -37,7 +37,7 @@ class DonationInstructionController extends Controller
             ->get();
 
         $accounts = FundAccount::query()->forMosque($mosque->id)->where('is_active', true)->orderBy('name')->get();
-        $qrisAssets = MediaAsset::query()->forMosque($mosque->id)->where('status', 'approved')->where('kind', 'image')->orderByDesc('created_at')->get();
+        $qrisAssets = MediaAsset::query()->forMosque($mosque->id)->where('status', 'approved')->whereIn('kind', ['image', 'qris'])->orderByDesc('created_at')->get();
 
         return view('admin.finance.donation-instructions', [
             'instructions' => $instructions,
@@ -185,7 +185,7 @@ class DonationInstructionController extends Controller
             'bank_name' => ['nullable', 'string', 'max:80'],
             'account_number' => ['nullable', 'string', 'max:60'],
             'account_holder' => ['required_with:account_number', 'nullable', 'string', 'max:160'],
-            'qris_media_id' => ['nullable', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')->where('kind', 'image')],
+            'qris_media_id' => ['nullable', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')->whereIn('kind', ['image', 'qris'])],
             'purpose' => ['required', 'in:operational,development,social,ziswaf,ramadan,qurban,other'],
             'instruction_text' => ['nullable', 'string', 'max:300'],
             'starts_at' => ['required', 'date'],

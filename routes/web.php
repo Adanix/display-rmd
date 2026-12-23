@@ -12,8 +12,10 @@ use App\Http\Controllers\Admin\FinanceAccountController;
 use App\Http\Controllers\Admin\FinanceEntryController;
 use App\Http\Controllers\Admin\FinanceReportController;
 use App\Http\Controllers\Admin\FridayScheduleController;
+use App\Http\Controllers\Admin\KultumScheduleController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MosqueProfileController;
+use App\Http\Controllers\Admin\PhbiEventController;
 use App\Http\Controllers\Admin\PrayerScheduleController;
 use App\Http\Controllers\Admin\PrayerSettingsController;
 use App\Http\Controllers\Admin\QurbanController;
@@ -109,6 +111,9 @@ Route::prefix('admin')
             Route::get('/display/settings', [DisplayController::class, 'settingsEdit'])->name('display.settings.edit');
             Route::put('/display/settings', [DisplayController::class, 'settingsUpdate'])->name('display.settings.update');
             Route::post('/display/running-texts', [DisplayController::class, 'storeRunningText'])->name('display.running-texts.store');
+            Route::put('/display/running-texts/{runningText}', [DisplayController::class, 'updateRunningText'])->name('display.running-texts.update');
+            Route::post('/display/running-texts/{runningText}/toggle', [DisplayController::class, 'toggleRunningText'])->name('display.running-texts.toggle');
+            Route::post('/display/running-texts/{runningText}/reorder', [DisplayController::class, 'reorderRunningText'])->name('display.running-texts.reorder');
             Route::delete('/display/running-texts/{runningText}', [DisplayController::class, 'destroyRunningText'])->name('display.running-texts.destroy');
         });
 
@@ -134,7 +139,7 @@ Route::prefix('admin')
             Route::post('/prayer/settings/search-location', [PrayerSettingsController::class, 'searchLocation'])->name('prayer.settings.search-location');
         });
 
-        // Friday Schedule (only officer roster in V1)
+        // Friday Schedule (Imam & Khatib, Muadzin, Tanggal)
         Route::get('/friday-schedules', [FridayScheduleController::class, 'index'])
             ->middleware('permission:content.view')
             ->name('friday-schedules.index');
@@ -143,6 +148,30 @@ Route::prefix('admin')
             Route::post('/friday-schedules', [FridayScheduleController::class, 'store'])->name('friday-schedules.store');
             Route::get('/friday-schedules/{fridaySchedule}/edit', [FridayScheduleController::class, 'edit'])->name('friday-schedules.edit');
             Route::put('/friday-schedules/{fridaySchedule}', [FridayScheduleController::class, 'update'])->name('friday-schedules.update');
+            Route::delete('/friday-schedules/{fridaySchedule}', [FridayScheduleController::class, 'destroy'])->name('friday-schedules.destroy');
+        });
+
+        // Kultum Schedules (Malam Ahad Ba'da Maghrib & Jumat Pagi Ba'da Subuh)
+        Route::get('/kultum-schedules', [KultumScheduleController::class, 'index'])
+            ->middleware('permission:content.view')
+            ->name('kultum-schedules.index');
+        Route::middleware('permission:content.manage')->group(function (): void {
+            Route::get('/kultum-schedules/create', [KultumScheduleController::class, 'create'])->name('kultum-schedules.create');
+            Route::post('/kultum-schedules', [KultumScheduleController::class, 'store'])->name('kultum-schedules.store');
+            Route::get('/kultum-schedules/{kultumSchedule}/edit', [KultumScheduleController::class, 'edit'])->name('kultum-schedules.edit');
+            Route::put('/kultum-schedules/{kultumSchedule}', [KultumScheduleController::class, 'update'])->name('kultum-schedules.update');
+            Route::delete('/kultum-schedules/{kultumSchedule}', [KultumScheduleController::class, 'destroy'])->name('kultum-schedules.destroy');
+        });
+
+        // PHBI Countdowns (Menuju Hari Besar Islam)
+        Route::get('/phbi-events', [PhbiEventController::class, 'index'])
+            ->middleware('permission:content.view')
+            ->name('phbi-events.index');
+        Route::middleware('permission:content.manage')->group(function (): void {
+            Route::post('/phbi-events', [PhbiEventController::class, 'store'])->name('phbi-events.store');
+            Route::put('/phbi-events/{phbiEvent}', [PhbiEventController::class, 'update'])->name('phbi-events.update');
+            Route::post('/phbi-events/{phbiEvent}/toggle', [PhbiEventController::class, 'toggle'])->name('phbi-events.toggle');
+            Route::delete('/phbi-events/{phbiEvent}', [PhbiEventController::class, 'destroy'])->name('phbi-events.destroy');
         });
 
         // Events & Kajian
@@ -191,11 +220,12 @@ Route::prefix('admin')
             ->middleware('permission:content.manage')
             ->name('education.destroy');
 
-        // Media Library
+        // Media Library (Poster 16:9 & Media)
         Route::middleware('permission:media.manage')->group(function (): void {
             Route::get('/media', [MediaController::class, 'index'])->name('media.index');
             Route::post('/media', [MediaController::class, 'store'])->name('media.store');
             Route::put('/media/{medium}', [MediaController::class, 'update'])->name('media.update');
+            Route::post('/media/{medium}/toggle-gallery', [MediaController::class, 'toggleGallery'])->name('media.toggle-gallery');
             Route::delete('/media/{medium}', [MediaController::class, 'destroy'])->name('media.destroy');
         });
         Route::post('/media/{medium}/approve', [MediaController::class, 'approve'])
@@ -226,6 +256,7 @@ Route::prefix('admin')
             Route::middleware('permission:finance.report')->group(function (): void {
                 Route::post('/reports', [FinanceReportController::class, 'store'])->name('reports.store');
                 Route::post('/reports/{report}/publish', [FinanceReportController::class, 'publish'])->name('reports.publish');
+                Route::delete('/reports/{report}', [FinanceReportController::class, 'destroy'])->name('reports.destroy');
             });
 
             Route::get('/donation-instructions', [DonationInstructionController::class, 'index'])

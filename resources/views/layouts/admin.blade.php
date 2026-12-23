@@ -47,6 +47,8 @@
                     ['route' => 'admin.prayer.schedule.index', 'active' => 'admin.prayer.schedule.*', 'label' => __('masjid.nav.prayer_schedule'), 'icon' => 'clock', 'show' => $can('prayer.view')],
                     ['route' => 'admin.prayer.settings.edit', 'active' => 'admin.prayer.settings.*', 'label' => __('masjid.nav.prayer_settings'), 'icon' => 'sliders', 'show' => $can('prayer.manage')],
                     ['route' => 'admin.friday-schedules.index', 'active' => 'admin.friday-schedules.*', 'label' => __('masjid.nav.friday_schedules'), 'icon' => 'calendar', 'show' => $can('content.view') || $can('content.manage')],
+                    ['route' => 'admin.kultum-schedules.index', 'active' => 'admin.kultum-schedules.*', 'label' => __('masjid.nav.kultum_schedules'), 'icon' => 'book', 'show' => $can('content.view') || $can('content.manage')],
+                    ['route' => 'admin.phbi-events.index', 'active' => 'admin.phbi-events.*', 'label' => __('masjid.nav.phbi_events'), 'icon' => 'moon', 'show' => $can('content.view') || $can('content.manage')],
                 ],
             ],
             [

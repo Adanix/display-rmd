@@ -64,6 +64,9 @@ class PrayerRule extends Model
     {
         return [
             'source' => 'khgt',
+            'location_name' => config('masjid.khgt.default_location_name'),
+            'latitude' => config('masjid.khgt.default_latitude'),
+            'longitude' => config('masjid.khgt.default_longitude'),
             'timezone' => config('masjid.default_timezone', 'Asia/Jakarta'),
             'calculation_method' => 'khgt_muhammadiyah',
             'hijri_rollover_policy' => 'civil_midnight',

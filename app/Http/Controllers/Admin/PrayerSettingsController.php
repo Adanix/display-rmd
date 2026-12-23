@@ -32,10 +32,20 @@ class PrayerSettingsController extends Controller
             ['mosque_id' => $mosque->id],
             array_merge(PrayerRule::defaultAttributes(), [
                 'timezone' => $mosque->timezone,
-                'latitude' => $mosque->latitude,
-                'longitude' => $mosque->longitude,
+                'latitude' => $mosque->latitude ?? config('masjid.khgt.default_latitude'),
+                'longitude' => $mosque->longitude ?? config('masjid.khgt.default_longitude'),
             ])
         );
+
+        if ($rule->latitude === null) {
+            $rule->latitude = $mosque->latitude ?? config('masjid.khgt.default_latitude');
+        }
+        if ($rule->longitude === null) {
+            $rule->longitude = $mosque->longitude ?? config('masjid.khgt.default_longitude');
+        }
+        if ($rule->location_name === null) {
+            $rule->location_name = config('masjid.khgt.default_location_name');
+        }
 
         return view('admin.prayer.settings', ['rule' => $rule]);
     }

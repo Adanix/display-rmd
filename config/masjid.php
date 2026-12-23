@@ -10,6 +10,13 @@ return [
 
     'khgt' => [
         'base_url' => env('KHGT_API_BASE_URL', 'https://api-khgt.muhammadiyah.or.id'),
+        'default_location_name' => env('KHGT_DEFAULT_LOCATION_NAME', 'Pepe Tegal, Trirenggo, Bantul (486Q+G28)'),
+        'default_latitude' => env('KHGT_DEFAULT_LATITUDE') !== null && env('KHGT_DEFAULT_LATITUDE') !== ''
+            ? (float) env('KHGT_DEFAULT_LATITUDE')
+            : -7.88871,
+        'default_longitude' => env('KHGT_DEFAULT_LONGITUDE') !== null && env('KHGT_DEFAULT_LONGITUDE') !== ''
+            ? (float) env('KHGT_DEFAULT_LONGITUDE')
+            : 110.33758,
         'connect_timeout' => (int) env('KHGT_CONNECT_TIMEOUT', 5),
         'timeout' => (int) env('KHGT_TIMEOUT', 15),
         'max_retries' => (int) env('KHGT_MAX_RETRIES', 3),
@@ -57,9 +64,9 @@ return [
         'default_slide_duration_seconds' => 25,
         'min_slide_duration_seconds' => 15,
         'max_slide_duration_seconds' => 90,
-        'default_ticker_speed_px_per_sec' => 28,
+        'default_ticker_speed_px_per_sec' => 55,
         'min_ticker_speed_px_per_sec' => 18,
-        'max_ticker_speed_px_per_sec' => 36,
+        'max_ticker_speed_px_per_sec' => 160,
         'default_ticker_static_interval_seconds' => 12,
         'default_ticker_pause_seconds' => 2,
         'max_ticker_message_length' => 180,

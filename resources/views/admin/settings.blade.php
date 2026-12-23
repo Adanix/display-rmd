@@ -26,7 +26,10 @@
         </x-admin.form-section>
     </form>
 
-    <x-admin.form-section title="Hitung Mundur Peringatan Hari Besar Islam (PHBI)" description="Hitung mundur otomatis berakhir setelah tanggal acara lewat (tidak pernah menampilkan angka negatif).">
+    <x-admin.form-section title="Hitung Mundur Peringatan Hari Besar Islam (PHBI)" description="Hitung mundur otomatis berakhir setelah tanggal acara lewat. Untuk mengubah atau menyembunyikan per acara, gunakan halaman khusus Hari Besar Islam (PHBI).">
+        <div class="flex justify-end">
+            <x-ui.button size="sm" variant="secondary" :href="route('admin.phbi-events.index')">Kelola Lengkap &amp; Edit PHBI</x-ui.button>
+        </div>
         <form method="POST" action="{{ route('admin.settings.phbi.store') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
             @csrf
             <x-ui.input name="name" label="Nama Hari Besar (PHBI)" required help="Contoh: 1 Ramadhan 1448 H, Idul Fitri" />

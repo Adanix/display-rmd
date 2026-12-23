@@ -3,12 +3,17 @@
 namespace App\Services\Display;
 
 use App\Enums\ContentStatus;
+use App\Enums\FinanceEntryStatus;
+use App\Enums\FinanceEntryType;
+use App\Enums\KultumSlot;
 use App\Enums\NoticeSeverity;
 use App\Models\ContentItem;
 use App\Models\DisplaySetting;
 use App\Models\DonationInstruction;
+use App\Models\FinanceEntry;
 use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
+use App\Models\KultumSchedule;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\PhbiEvent;
@@ -76,8 +81,17 @@ class PlaylistResolver
     }
 
     /**
-     * Discover ALL eligible slides across all 9 sources in effective order (ignoring visibility toggles),
+     * Discover ALL eligible slides in effective display order (ignoring visibility toggles),
      * so both PlaylistResolver and the Admin Slide Settings UI share one single source of truth.
+     *
+     * Default core order (1–6):
+     * 1. Jadwal Petugas Sholat Jumat (friday_schedule)
+     * 2. Laporan Keuangan — Tabel Pemasukan & Pengeluaran 5 Terbaru (finance_summary)
+     * 3. Jadwal Kultum Malam Ahad Ba'da Maghrib (kultum_malam_ahad)
+     * 4. Jadwal Kultum Jumat Pagi Ba'da Subuh (kultum_jumat_pagi)
+     * 5. Menuju Hari Besar Islam / PHBI (phbi_countdown)
+     * 6. Poster 16:9 & Galeri (gallery)
+     * Followed by optional supplementary slide types.
      *
      * @param  array<string, mixed>  $displaySettings
      * @return list<array<string, mixed>>
@@ -92,7 +106,7 @@ class PlaylistResolver
         $slides = [];
         $seenKeys = [];
 
-        // 1. Explicit ordered playlist entries (supports ALL 9 source types)
+        // 0. Explicit custom-ordered playlist entries
         $entries = PlaylistEntry::query()
             ->forMosque($mosque->id)
             ->where(function ($q) use ($now): void {
@@ -113,7 +127,109 @@ class PlaylistResolver
             }
         }
 
-        // 2. Content Items (Events, Announcements, Lelayu, Education)
+        // 1. Slide #1 — Jadwal Petugas Sholat Jumat
+        $allUpcomingFridays = FridaySchedule::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->whereDate('friday_date', '>=', $localToday->format('Y-m-d'))
+            ->with('poster')
+            ->orderBy('friday_date')
+            ->limit(4)
+            ->get();
+
+        $fridayLimit = ($displaySettings['friday_show_next_week'] ?? false) ? 2 : 1;
+        foreach ($allUpcomingFridays->take($fridayLimit) as $friday) {
+            $key = 'friday:'.$friday->id;
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $seenKeys[$key] = true;
+            $upcomingPayload = $allUpcomingFridays
+                ->map(fn (FridaySchedule $f): array => [
+                    'friday_date' => $f->friday_date->format('Y-m-d'),
+                    'khatib_name' => $f->khatib_name,
+                    'muadzin_name' => $f->muadzin_name,
+                ])
+                ->values()
+                ->all();
+            $slides[] = $this->buildFridaySlide($friday, $defaultDuration, $tz, $upcomingPayload);
+        }
+
+        // 2. Slide #2 — Laporan Keuangan (Pemasukan & Pengeluaran — 5 transaksi terbaru + total)
+        $latestReport = FinanceReport::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->whereNotNull('approved_at')
+            ->orderByDesc('published_at')
+            ->first();
+
+        if ($latestReport !== null && ! isset($seenKeys['finance_report:'.$latestReport->id])) {
+            $slides[] = $this->buildFinanceReportSlide($mosque, $latestReport, $defaultDuration, $tz);
+            $seenKeys['finance_report:'.$latestReport->id] = true;
+        }
+
+        // 3. Slide #3 — Jadwal Kultum Malam Ahad Ba'da Maghrib
+        $malamAhadKey = KultumSlot::MalamAhad->slideKey();
+        if (! isset($seenKeys[$malamAhadKey])) {
+            $malamAhadSlide = $this->buildKultumSlide($mosque, KultumSlot::MalamAhad, $defaultDuration, $localToday);
+            if ($malamAhadSlide !== null) {
+                $slides[] = $malamAhadSlide;
+                $seenKeys[$malamAhadKey] = true;
+            }
+        }
+
+        // 4. Slide #4 — Jadwal Kultum Jumat Pagi Ba'da Subuh
+        $jumatPagiKey = KultumSlot::JumatPagi->slideKey();
+        if (! isset($seenKeys[$jumatPagiKey])) {
+            $jumatPagiSlide = $this->buildKultumSlide($mosque, KultumSlot::JumatPagi, $defaultDuration, $localToday);
+            if ($jumatPagiSlide !== null) {
+                $slides[] = $jumatPagiSlide;
+                $seenKeys[$jumatPagiKey] = true;
+            }
+        }
+
+        // 5. Slide #5 — Menuju Hari Besar Islam (PHBI)
+        $phbiEvents = PhbiEvent::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->where('countdown_enabled', true)
+            ->whereDate('event_date', '>=', $localToday->format('Y-m-d'))
+            ->orderBy('event_date')
+            ->limit(3)
+            ->get();
+
+        foreach ($phbiEvents as $phbi) {
+            $key = 'phbi:'.$phbi->id;
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $phbiSlide = $this->buildPhbiSlide($phbi, $defaultDuration, $localToday, $tz);
+            if ($phbiSlide !== null) {
+                $slides[] = $phbiSlide;
+                $seenKeys[$key] = true;
+            }
+        }
+
+        // 6. Slide #6 — Poster 16:9 & Galeri Media
+        $galleryItems = MediaAsset::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'approved')
+            ->where('show_in_gallery', true)
+            ->whereIn('kind', ['image', 'video'])
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        foreach ($galleryItems as $media) {
+            $key = 'gallery:'.$media->id;
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+            $slides[] = $this->buildGallerySlide($media, $defaultDuration);
+            $seenKeys[$key] = true;
+        }
+
+        // 7. Supplementary Content Items (Events, Announcements, Lelayu, Education)
         $contentItems = ContentItem::query()
             ->forMosque($mosque->id)
             ->eligibleAt($now)
@@ -141,40 +257,7 @@ class PlaylistResolver
             $slides = array_merge($urgentSlides, $slides);
         }
 
-        // 3. Friday Schedule (current/next upcoming published Friday)
-        $fridayLimit = ($displaySettings['friday_show_next_week'] ?? false) ? 2 : 1;
-        $fridays = FridaySchedule::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->whereDate('friday_date', '>=', $localToday->format('Y-m-d'))
-            ->with('poster')
-            ->orderBy('friday_date')
-            ->limit($fridayLimit)
-            ->get();
-
-        foreach ($fridays as $friday) {
-            $key = 'friday:'.$friday->id;
-            if (isset($seenKeys[$key])) {
-                continue;
-            }
-            $seenKeys[$key] = true;
-            $slides[] = $this->buildFridaySlide($friday, $defaultDuration, $tz);
-        }
-
-        // 4. Latest Published Finance Report (approved aggregate ONLY)
-        $latestReport = FinanceReport::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->whereNotNull('approved_at')
-            ->orderByDesc('published_at')
-            ->first();
-
-        if ($latestReport !== null && ! isset($seenKeys['finance_report:'.$latestReport->id])) {
-            $slides[] = $this->buildFinanceReportSlide($latestReport, $defaultDuration);
-            $seenKeys['finance_report:'.$latestReport->id] = true;
-        }
-
-        // 5. Approved Donation Instructions (verified + approved ONLY)
+        // 8. Approved Donation Instructions
         $donations = DonationInstruction::query()
             ->forMosque($mosque->id)
             ->where('status', 'published')
@@ -196,7 +279,7 @@ class PlaylistResolver
             $slides[] = $this->buildDonationSlide($donation, $defaultDuration);
         }
 
-        // 6. Active Ramadan Season (Activities + 4 Finance Categories)
+        // 9. Active Ramadan Season
         $ramadanSeason = RamadanSeason::query()
             ->forMosque($mosque->id)
             ->where('status', 'published')
@@ -224,7 +307,7 @@ class PlaylistResolver
             }
         }
 
-        // 7. Active Qurban Season (Counts derived strictly from cow records, never private participant names)
+        // 10. Active Qurban Season
         $qurbanSeason = QurbanSeason::query()
             ->forMosque($mosque->id)
             ->where('status', 'published')
@@ -243,47 +326,6 @@ class PlaylistResolver
                 $slides[] = $qurbanSlide;
                 $seenKeys['qurban:'.$qurbanSeason->id] = true;
             }
-        }
-
-        // 8. PHBI Countdowns (whole local days, never negative)
-        $phbiEvents = PhbiEvent::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->where('countdown_enabled', true)
-            ->whereDate('event_date', '>=', $localToday->format('Y-m-d'))
-            ->orderBy('event_date')
-            ->limit(3)
-            ->get();
-
-        foreach ($phbiEvents as $phbi) {
-            $key = 'phbi:'.$phbi->id;
-            if (isset($seenKeys[$key])) {
-                continue;
-            }
-            $phbiSlide = $this->buildPhbiSlide($phbi, $defaultDuration, $localToday, $tz);
-            if ($phbiSlide !== null) {
-                $slides[] = $phbiSlide;
-                $seenKeys[$key] = true;
-            }
-        }
-
-        // 9. Approved Gallery Media
-        $galleryItems = MediaAsset::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'approved')
-            ->where('show_in_gallery', true)
-            ->whereIn('kind', ['image', 'video'])
-            ->orderByDesc('created_at')
-            ->limit(5)
-            ->get();
-
-        foreach ($galleryItems as $media) {
-            $key = 'gallery:'.$media->id;
-            if (isset($seenKeys[$key])) {
-                continue;
-            }
-            $slides[] = $this->buildGallerySlide($media, $defaultDuration);
-            $seenKeys[$key] = true;
         }
 
         return $slides;
@@ -322,7 +364,26 @@ class PlaylistResolver
                 ->with('poster')
                 ->first();
 
-            return $friday !== null ? $this->buildFridaySlide($friday, $duration, $tz) : null;
+            if ($friday === null) {
+                return null;
+            }
+
+            $upcomingPayload = FridaySchedule::query()
+                ->forMosque($mosque->id)
+                ->where('status', 'published')
+                ->whereDate('friday_date', '>=', $localToday->format('Y-m-d'))
+                ->orderBy('friday_date')
+                ->limit(4)
+                ->get()
+                ->map(fn (FridaySchedule $f): array => [
+                    'friday_date' => $f->friday_date->format('Y-m-d'),
+                    'khatib_name' => $f->khatib_name,
+                    'muadzin_name' => $f->muadzin_name,
+                ])
+                ->values()
+                ->all();
+
+            return $this->buildFridaySlide($friday, $duration, $tz, $upcomingPayload);
         }
 
         if ($entry->slide_type === 'finance_report') {
@@ -333,7 +394,13 @@ class PlaylistResolver
                 ->whereNotNull('approved_at')
                 ->first();
 
-            return $report !== null ? $this->buildFinanceReportSlide($report, $duration) : null;
+            return $report !== null ? $this->buildFinanceReportSlide($mosque, $report, $duration, $tz) : null;
+        }
+
+        if (in_array($entry->slide_type, ['kultum_schedule', 'kultum_malam_ahad', 'kultum_jumat_pagi'], true)) {
+            $slot = KultumSlot::tryFrom(trim((string) $entry->reference_id));
+
+            return $slot !== null ? $this->buildKultumSlide($mosque, $slot, $duration, $localToday) : null;
         }
 
         if ($entry->slide_type === 'donation_instruction') {
@@ -507,9 +574,10 @@ class PlaylistResolver
     }
 
     /**
+     * @param  list<array{friday_date: string, khatib_name: string, muadzin_name: string}>  $upcoming
      * @return array<string, mixed>
      */
-    private function buildFridaySlide(FridaySchedule $friday, int $duration, string $tz): array
+    private function buildFridaySlide(FridaySchedule $friday, int $duration, string $tz, array $upcoming = []): array
     {
         return [
             'id' => 'friday-'.$friday->id,
@@ -519,14 +587,11 @@ class PlaylistResolver
             'duration_seconds' => $duration,
             'data' => [
                 'friday_date' => $friday->friday_date->format('Y-m-d'),
-                'imam_name' => $friday->imam_name,
+                'imam_name' => $friday->imam_name ?: $friday->khatib_name,
                 'khatib_name' => $friday->khatib_name,
                 'muadzin_name' => $friday->muadzin_name,
-                'bilal_name' => $friday->bilal_name,
-                'khutbah_theme' => $friday->khutbah_theme,
                 'notes' => $friday->notes,
-                'khutbah_time' => $friday->khutbah_starts_at?->setTimezone($tz)->format('H:i'),
-                'prayer_time' => $friday->prayer_starts_at?->setTimezone($tz)->format('H:i'),
+                'upcoming' => $upcoming,
                 'poster_media_id' => $friday->poster?->isApproved() ? $friday->poster->id : null,
                 'poster_url' => $friday->poster?->isApproved()
                     ? $this->mediaService->signedTvUrl($friday->poster, 'tv')
@@ -538,29 +603,145 @@ class PlaylistResolver
     /**
      * @return array<string, mixed>
      */
-    private function buildFinanceReportSlide(FinanceReport $report, int $duration): array
+    private function buildFinanceReportSlide(Mosque $mosque, FinanceReport $report, int $duration, string $tz): array
     {
         $publicAccounts = collect($report->snapshot['accounts'] ?? [])
             ->filter(fn (array $acc): bool => (bool) ($acc['show_on_tv'] ?? false))
             ->values()
             ->all();
 
+        $baseQuery = FinanceEntry::query()
+            ->forMosque($mosque->id)
+            ->where('status', FinanceEntryStatus::Posted->value)
+            ->when($report->fund_account_id !== null, fn ($q) => $q->where('fund_account_id', $report->fund_account_id));
+
+        $latestIncomeRows = (clone $baseQuery)
+            ->where('entry_type', FinanceEntryType::Income->value)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get(['occurred_at', 'description', 'amount']);
+
+        $latestExpenseRows = (clone $baseQuery)
+            ->where('entry_type', FinanceEntryType::Expense->value)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get(['occurred_at', 'description', 'amount']);
+
+        // Compute live period totals (strictly from posted entries; never exposes private counterparty_label)
+        $rangeStartUtc = CarbonImmutable::parse($report->period_start->format('Y-m-d'), $tz)->startOfDay()->utc();
+        $todayLocal = CarbonImmutable::now($tz)->endOfDay();
+        $reportEndLocal = CarbonImmutable::parse($report->period_end->format('Y-m-d'), $tz)->endOfDay();
+        $rangeEndUtc = ($todayLocal->gt($reportEndLocal) ? $todayLocal : $reportEndLocal)->utc();
+
+        $openingTotal = '0.00';
+        $priorRows = (clone $baseQuery)
+            ->where('occurred_at', '<', $rangeStartUtc)
+            ->whereIn('entry_type', [
+                FinanceEntryType::OpeningBalance->value,
+                FinanceEntryType::Income->value,
+                FinanceEntryType::Expense->value,
+            ])
+            ->get(['entry_type', 'amount']);
+
+        foreach ($priorRows as $row) {
+            if ($row->entry_type === FinanceEntryType::Expense) {
+                $openingTotal = bcsub($openingTotal, (string) $row->amount, 2);
+            } else {
+                $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
+            }
+        }
+
+        $incomeTotal = '0.00';
+        $expenseTotal = '0.00';
+        $periodRows = (clone $baseQuery)
+            ->whereBetween('occurred_at', [$rangeStartUtc, $rangeEndUtc])
+            ->whereIn('entry_type', [
+                FinanceEntryType::OpeningBalance->value,
+                FinanceEntryType::Income->value,
+                FinanceEntryType::Expense->value,
+            ])
+            ->get(['entry_type', 'amount']);
+
+        foreach ($periodRows as $row) {
+            if ($row->entry_type === FinanceEntryType::OpeningBalance) {
+                $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
+            } elseif ($row->entry_type === FinanceEntryType::Income) {
+                $incomeTotal = bcadd($incomeTotal, (string) $row->amount, 2);
+            } elseif ($row->entry_type === FinanceEntryType::Expense) {
+                $expenseTotal = bcadd($expenseTotal, (string) $row->amount, 2);
+            }
+        }
+
+        $closingTotal = bcsub(bcadd($openingTotal, $incomeTotal, 2), $expenseTotal, 2);
+
+        $mapEntry = static fn (FinanceEntry $e): array => [
+            'date' => $e->occurred_at->setTimezone($tz)->format('Y-m-d'),
+            'description' => $e->description,
+            'amount' => (string) $e->amount,
+            'formatted_amount' => IdrFormatter::format((string) $e->amount),
+        ];
+
         return [
             'id' => 'finance-'.$report->id,
             'slide_key' => 'finance_report:'.$report->id,
             'type' => 'finance_summary',
-            'title' => 'Laporan Transparansi Keuangan Masjid',
+            'title' => 'Laporan Keuangan Masjid',
             'duration_seconds' => $duration,
             'data' => [
                 'period_label' => $report->period_label,
                 'period_start' => $report->period_start->format('Y-m-d'),
                 'period_end' => $report->period_end->format('Y-m-d'),
                 'published_at' => $report->published_at?->utc()->toIso8601String(),
-                'opening_balance' => IdrFormatter::format((string) $report->opening_balance),
-                'total_income' => IdrFormatter::format((string) $report->total_income),
-                'total_expense' => IdrFormatter::format((string) $report->total_expense),
-                'closing_balance' => IdrFormatter::format((string) $report->closing_balance),
+                'opening_balance' => IdrFormatter::format($openingTotal),
+                'total_income' => IdrFormatter::format($incomeTotal),
+                'total_expense' => IdrFormatter::format($expenseTotal),
+                'closing_balance' => IdrFormatter::format($closingTotal),
+                'income_entries' => $latestIncomeRows->map($mapEntry)->values()->all(),
+                'expense_entries' => $latestExpenseRows->map($mapEntry)->values()->all(),
                 'accounts' => $publicAccounts,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function buildKultumSlide(Mosque $mosque, KultumSlot $slot, int $duration, CarbonImmutable $localToday): ?array
+    {
+        $rows = KultumSchedule::query()
+            ->forMosque($mosque->id)
+            ->forSlot($slot)
+            ->where('status', 'published')
+            ->whereDate('schedule_date', '>=', $localToday->format('Y-m-d'))
+            ->orderBy('schedule_date')
+            ->limit(6)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $title = $slot === KultumSlot::MalamAhad
+            ? "Jadwal Kultum Malam Ahad (Ba'da Maghrib)"
+            : "Jadwal Kultum Jumat Pagi (Ba'da Subuh)";
+
+        return [
+            'id' => 'kultum-'.$slot->value,
+            'slide_key' => $slot->slideKey(),
+            'type' => $slot->slideType(),
+            'title' => $title,
+            'duration_seconds' => $duration,
+            'data' => [
+                'slot' => $slot->value,
+                'time_label' => $slot->shortTimeLabel(),
+                'schedules' => $rows->map(fn (KultumSchedule $item): array => [
+                    'date' => $item->schedule_date->format('Y-m-d'),
+                    'speaker_name' => $item->speaker_name,
+                    'topic' => $item->topic,
+                    'notes' => $item->notes,
+                ])->values()->all(),
             ],
         ];
     }
@@ -735,7 +916,9 @@ class PlaylistResolver
                 'kind' => $media->kind,
                 'media_id' => $media->id,
                 'media_url' => $this->mediaService->signedTvUrl($media, 'tv'),
-                'crop_mode' => $media->crop_mode ?: 'cover',
+                'crop_mode' => $media->crop_mode ?: 'contain',
+                'width' => $media->width,
+                'height' => $media->height,
                 'checksum' => $media->checksum,
             ],
         ];

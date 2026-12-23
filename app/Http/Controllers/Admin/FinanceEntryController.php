@@ -10,6 +10,7 @@ use App\Models\FundAccount;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\User;
+use App\Services\Display\DisplaySnapshotService;
 use App\Services\Finance\FinanceLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,10 @@ use Throwable;
 
 class FinanceEntryController extends Controller
 {
-    public function __construct(private readonly FinanceLedgerService $ledgerService) {}
+    public function __construct(
+        private readonly FinanceLedgerService $ledgerService,
+        private readonly DisplaySnapshotService $snapshotService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -85,6 +89,7 @@ class FinanceEntryController extends Controller
 
             if ($request->boolean('post_immediately') && $user->hasPermission('finance.post', $mosque->id)) {
                 $entry = $this->ledgerService->postDraft($entry, $user);
+                $this->snapshotService->publish($mosque, $user);
                 $msg = $entry->entry_type === FinanceEntryType::Expense
                     ? __('masjid.messages.expense_posted')
                     : __('masjid.messages.income_posted');
@@ -154,6 +159,7 @@ class FinanceEntryController extends Controller
 
         try {
             $posted = $this->ledgerService->postDraft($entry, $user);
+            $this->snapshotService->publish($mosque, $user);
             $msg = $posted->entry_type === FinanceEntryType::Expense
                 ? __('masjid.messages.expense_posted')
                 : __('masjid.messages.income_posted');
@@ -180,6 +186,7 @@ class FinanceEntryController extends Controller
 
         try {
             $this->ledgerService->reverseEntry($entry, $validated['reversal_reason'], $user, $validated['idempotency_key'] ?? null);
+            $this->snapshotService->publish($mosque, $user);
 
             return back()->with('status', __('masjid.messages.entry_reversed'));
         } catch (ConflictHttpException $e) {

@@ -101,4 +101,22 @@ class FinanceReportController extends Controller
 
         return back()->with('status', __('masjid.messages.published_live'));
     }
+
+    public function destroy(Request $request, FinanceReport $report): RedirectResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($report->mosque_id === $mosque->id, 404);
+        abort_unless($user->hasPermission('finance.report', $mosque->id), 403);
+
+        if ($report->status === 'published') {
+            return back()->with('error', 'Laporan yang sudah dipublikasikan tidak dapat dihapus demi integritas audit.');
+        }
+
+        $report->delete();
+
+        return back()->with('status', __('masjid.messages.saved'));
+    }
 }

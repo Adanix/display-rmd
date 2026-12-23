@@ -18,9 +18,11 @@ use App\Services\Audit\AuditLogService;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Display\PlaylistResolver;
 use App\Services\Display\SlideCatalogService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DisplayController extends Controller
@@ -557,9 +559,11 @@ class DisplayController extends Controller
 
         $validated = $request->validate([
             'default_slide_duration_seconds' => ['required', 'integer', 'between:15,90'],
-            'ticker_speed_px_per_sec' => ['required', 'integer', 'between:18,36'],
-            'ticker_pause_seconds' => ['required', 'integer', 'between:1,10'],
+            'ticker_speed_px_per_sec' => ['required', 'integer', 'between:18,160'],
+            'ticker_pause_seconds' => ['required', 'integer', 'between:0,15'],
             'ticker_static_interval_seconds' => ['required', 'integer', 'between:6,30'],
+            'ticker_separator' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_SEPARATORS)],
+            'ticker_font_scale' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_FONT_SCALES)],
             'display_language' => ['required', 'in:id,en'],
             'show_ticker' => ['nullable', 'boolean'],
             'ticker_static_mode' => ['nullable', 'boolean'],
@@ -576,6 +580,8 @@ class DisplayController extends Controller
             'ticker_speed_px_per_sec' => (int) $validated['ticker_speed_px_per_sec'],
             'ticker_pause_seconds' => (int) $validated['ticker_pause_seconds'],
             'ticker_static_interval_seconds' => (int) $validated['ticker_static_interval_seconds'],
+            'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '•',
+            'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
             'display_language' => $validated['display_language'],
             'show_ticker' => $request->boolean('show_ticker'),
             'ticker_static_mode' => $request->boolean('ticker_static_mode'),
@@ -614,22 +620,136 @@ class DisplayController extends Controller
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ]);
 
+        $tz = $mosque->timezone ?: 'Asia/Jakarta';
         $nextPos = ((int) RunningText::query()->forMosque($mosque->id)->max('position')) + 1;
 
         $rt = RunningText::query()->create([
             'mosque_id' => $mosque->id,
             'text' => trim($validated['text']),
-            'priority' => (int) ($validated['priority'] ?? 0),
+            'priority' => (int) ($validated['priority'] ?? 10),
             'position' => $nextPos,
             'enabled' => $request->boolean('enabled', true),
-            'starts_at' => $validated['starts_at'] ?? null,
-            'ends_at' => $validated['ends_at'] ?? null,
+            'starts_at' => isset($validated['starts_at']) && $validated['starts_at'] !== ''
+                ? CarbonImmutable::parse($validated['starts_at'], $tz)->utc()
+                : null,
+            'ends_at' => isset($validated['ends_at']) && $validated['ends_at'] !== ''
+                ? CarbonImmutable::parse($validated['ends_at'], $tz)->utc()
+                : null,
             'created_by' => $user->id,
             'updated_by' => $user->id,
         ]);
 
-        $this->audit->record('display.running_text_created', $mosque->id, $user, target: $rt, after: ['text' => $rt->text]);
+        $this->audit->record('display.running_text_created', $mosque->id, $user, target: $rt, after: ['text' => $rt->text, 'enabled' => $rt->enabled]);
         $this->snapshotService->publish($mosque, $user);
+
+        return back()->with('status', __('masjid.messages.saved'));
+    }
+
+    public function updateRunningText(Request $request, RunningText $runningText): RedirectResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
+
+        abort_unless($runningText->mosque_id === $mosque->id, 404);
+
+        $endsAtRules = ['nullable', 'date'];
+        if ($request->filled('starts_at') && $request->filled('ends_at')) {
+            $endsAtRules[] = 'after:starts_at';
+        }
+
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:180'],
+            'priority' => ['nullable', 'integer', 'between:0,100'],
+            'enabled' => ['nullable', 'boolean'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => $endsAtRules,
+        ]);
+
+        $tz = $mosque->timezone ?: 'Asia/Jakarta';
+        $before = $runningText->only(['text', 'priority', 'enabled', 'starts_at', 'ends_at']);
+
+        $runningText->update([
+            'text' => trim($validated['text']),
+            'priority' => (int) ($validated['priority'] ?? $runningText->priority),
+            'enabled' => $request->boolean('enabled'),
+            'starts_at' => isset($validated['starts_at']) && $validated['starts_at'] !== ''
+                ? CarbonImmutable::parse($validated['starts_at'], $tz)->utc()
+                : null,
+            'ends_at' => isset($validated['ends_at']) && $validated['ends_at'] !== ''
+                ? CarbonImmutable::parse($validated['ends_at'], $tz)->utc()
+                : null,
+            'updated_by' => $user->id,
+        ]);
+
+        $this->audit->record('display.running_text_updated', $mosque->id, $user, target: $runningText, before: $before, after: $runningText->only(['text', 'priority', 'enabled']));
+        $this->snapshotService->publish($mosque, $user);
+
+        return back()->with('status', __('masjid.messages.saved'));
+    }
+
+    public function toggleRunningText(Request $request, RunningText $runningText): RedirectResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
+
+        abort_unless($runningText->mosque_id === $mosque->id, 404);
+
+        $nextEnabled = ! $runningText->enabled;
+        $runningText->update([
+            'enabled' => $nextEnabled,
+            'updated_by' => $user->id,
+        ]);
+
+        $this->audit->record('display.running_text_toggled', $mosque->id, $user, target: $runningText, after: ['enabled' => $nextEnabled]);
+        $this->snapshotService->publish($mosque, $user);
+
+        return back()->with('status', $nextEnabled ? 'Pesan teks berjalan diaktifkan.' : 'Pesan teks berjalan dinonaktifkan.');
+    }
+
+    public function reorderRunningText(Request $request, RunningText $runningText): RedirectResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
+
+        abort_unless($runningText->mosque_id === $mosque->id, 404);
+
+        $validated = $request->validate([
+            'direction' => ['required', 'in:up,down'],
+        ]);
+
+        $items = RunningText::query()
+            ->forMosque($mosque->id)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        $idx = $items->search(fn (RunningText $rt): bool => $rt->id === $runningText->id);
+        if ($idx !== false) {
+            $swapIdx = $validated['direction'] === 'up' ? $idx - 1 : $idx + 1;
+            if ($swapIdx >= 0 && $swapIdx < $items->count()) {
+                $ordered = $items->all();
+                [$ordered[$idx], $ordered[$swapIdx]] = [$ordered[$swapIdx], $ordered[$idx]];
+
+                DB::transaction(function () use ($ordered, $user): void {
+                    foreach ($ordered as $pos => $item) {
+                        $item->update([
+                            'position' => $pos + 1,
+                            'updated_by' => $user->id,
+                        ]);
+                    }
+                });
+
+                $this->audit->record('display.running_text_reordered', $mosque->id, $user, target: $runningText, after: ['direction' => $validated['direction']]);
+                $this->snapshotService->publish($mosque, $user);
+            }
+        }
 
         return back()->with('status', __('masjid.messages.saved'));
     }

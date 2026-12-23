@@ -311,7 +311,7 @@ class SlideVisibilityAndLocalizationTest extends TestCase
             ->assertSee('Pengaturan per Jenis Slide')
             ->assertSee('Daftar Semua Slide Layar TV')
             ->assertSee('Kegiatan &amp; Kajian', false)
-            ->assertSee('Galeri Foto &amp; Video', false);
+            ->assertSee('Poster 16:9 &amp; Galeri', false);
 
         // Snapshot includes localized Indonesian ui_labels for TV player
         $payload = app(DisplaySnapshotService::class)->currentLivePayload($this->mosque);

@@ -13,19 +13,37 @@ class DisplaySetting extends Model
 
     /** @var list<string> */
     public const SLIDE_TYPES = [
+        'friday_schedule',
+        'finance_summary',
+        'kultum_malam_ahad',
+        'kultum_jumat_pagi',
+        'phbi_countdown',
+        'gallery',
         'event',
         'announcement',
         'lelayu',
         'education',
-        'friday_schedule',
-        'finance_summary',
         'donation_instruction',
         'ramadan_activity',
         'ramadan_finance',
         'qurban',
+    ];
+
+    /** @var list<string> */
+    public const CORE_SLIDE_TYPES = [
+        'friday_schedule',
+        'finance_summary',
+        'kultum_malam_ahad',
+        'kultum_jumat_pagi',
         'phbi_countdown',
         'gallery',
     ];
+
+    /** @var list<string> */
+    public const TICKER_SEPARATORS = ['•', '✦', '—', '|'];
+
+    /** @var list<string> */
+    public const TICKER_FONT_SCALES = ['sm', 'normal', 'lg'];
 
     protected $fillable = [
         'mosque_id',
@@ -68,10 +86,12 @@ class DisplaySetting extends Model
         return [
             'show_header_contact' => false,
             'show_ticker' => true,
-            'ticker_speed_px_per_sec' => 28,
+            'ticker_speed_px_per_sec' => 55,
             'ticker_pause_seconds' => 2,
             'ticker_static_mode' => false,
             'ticker_static_interval_seconds' => 12,
+            'ticker_separator' => '•',
+            'ticker_font_scale' => 'normal',
             'default_slide_duration_seconds' => 25,
             'qris_pin_enabled' => false,
             'playlist_paused' => false,
@@ -93,6 +113,23 @@ class DisplaySetting extends Model
     public static function normalizeSettings(array $raw): array
     {
         $merged = array_merge(self::defaultSettings(), $raw);
+
+        $merged['ticker_speed_px_per_sec'] = max(
+            (int) config('masjid.display.min_ticker_speed_px_per_sec', 18),
+            min(
+                (int) config('masjid.display.max_ticker_speed_px_per_sec', 160),
+                (int) ($merged['ticker_speed_px_per_sec'] ?? 55)
+            )
+        );
+        $merged['ticker_pause_seconds'] = max(0, min(15, (int) ($merged['ticker_pause_seconds'] ?? 2)));
+        $merged['ticker_static_interval_seconds'] = max(6, min(30, (int) ($merged['ticker_static_interval_seconds'] ?? 12)));
+
+        if (! in_array($merged['ticker_separator'] ?? '•', self::TICKER_SEPARATORS, true)) {
+            $merged['ticker_separator'] = '•';
+        }
+        if (! in_array($merged['ticker_font_scale'] ?? 'normal', self::TICKER_FONT_SCALES, true)) {
+            $merged['ticker_font_scale'] = 'normal';
+        }
 
         $rawTypes = is_array($raw['enabled_slide_types'] ?? null) ? $raw['enabled_slide_types'] : [];
         $normalizedTypes = [];

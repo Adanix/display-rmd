@@ -27,7 +27,14 @@ class PrayerScheduleService
     {
         $rule = $mosque->prayerRule;
 
-        if ($rule === null || $rule->latitude === null || $rule->longitude === null) {
+        if ($rule === null) {
+            throw new RuntimeException('Mosque coordinates must be configured before syncing prayer schedules.');
+        }
+
+        $latitude = $rule->latitude ?? $mosque->latitude ?? config('masjid.khgt.default_latitude');
+        $longitude = $rule->longitude ?? $mosque->longitude ?? config('masjid.khgt.default_longitude');
+
+        if ($latitude === null || $longitude === null) {
             throw new RuntimeException('Mosque coordinates must be configured before syncing prayer schedules.');
         }
 
@@ -41,8 +48,8 @@ class PrayerScheduleService
 
         $payload = $this->khgtClient->fetchSchedules(
             mosque: $mosque,
-            lat: (float) $rule->latitude,
-            lng: (float) $rule->longitude,
+            lat: (float) $latitude,
+            lng: (float) $longitude,
             startDate: $start->format('Y-m-d'),
             endDate: $end->format('Y-m-d'),
         );

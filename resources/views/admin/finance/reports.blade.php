@@ -50,10 +50,17 @@
                     <td class="px-4 py-3"><x-ui.badge :status="$report->status" /></td>
                     <td class="px-4 py-3">
                         @if ($canManageReports && $report->status !== 'published')
-                            <form method="POST" action="{{ route('admin.finance.reports.publish', $report) }}">
-                                @csrf
-                                <x-ui.button type="submit" size="sm">Setujui & Publikasikan ke TV</x-ui.button>
-                            </form>
+                            <div class="flex flex-wrap gap-2">
+                                <form method="POST" action="{{ route('admin.finance.reports.publish', $report) }}">
+                                    @csrf
+                                    <x-ui.button type="submit" size="sm">Setujui &amp; Publikasikan ke TV</x-ui.button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.finance.reports.destroy', $report) }}" onsubmit="return confirm('Hapus draf laporan ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.button type="submit" size="sm" variant="danger">Hapus Draf</x-ui.button>
+                                </form>
+                            </div>
                         @else
                             <span class="text-xs text-[var(--color-ink-muted)]">Dipublikasikan {{ $report->published_at?->setTimezone($currentMosque->timezone)->format('d M Y') }}</span>
                         @endif

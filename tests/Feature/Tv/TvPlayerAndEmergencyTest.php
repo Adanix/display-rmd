@@ -44,11 +44,13 @@ class TvPlayerAndEmergencyTest extends TestCase
 
         $this->assertNotSame('', $rawToken);
 
-        // Paired TV renders player & diagnostics cleanly without admin CSS/JS
+        // Paired TV renders player & diagnostics cleanly without admin CSS/JS or removed countdown badge
         $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
         $playerRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
+            ->assertDontSee('tvCountdownBadge')
+            ->assertSee(route('tv.api.version'), false)
             ->assertSee('Imsak')
             ->assertSee('Subuh')
             ->assertSee('Syuruq')
@@ -57,6 +59,39 @@ class TvPlayerAndEmergencyTest extends TestCase
             ->assertSee('Ashar')
             ->assertSee('Maghrib')
             ->assertSee('Isya');
+
+        // Public display (/) and paired display (/tv/player) serve identical structure & snapshot data
+        $publicRes = $this->get('/');
+        $publicRes->assertOk()
+            ->assertSee('Masjid Raya Baiturrahman')
+            ->assertSee('tvPlayerRoot')
+            ->assertDontSee('tvCountdownBadge');
+
+        $pubVer = $this->getJson(route('display.version'))->assertOk()->json();
+        $pairedVer = $this->withCredentials()
+            ->withUnencryptedCookie($cookieName, $rawToken)
+            ->getJson(route('tv.api.version'))
+            ->assertOk()
+            ->json();
+        $this->assertSame($pubVer['snapshot_version'], $pairedVer['snapshot_version']);
+        $this->assertSame($pubVer['checksum'], $pairedVer['checksum']);
+
+        $pubSnap = $this->getJson(route('display.snapshot'))->assertOk()->json();
+        $pairedSnapRes = $this->withCredentials()
+            ->withUnencryptedCookie($cookieName, $rawToken)
+            ->getJson(route('tv.api.snapshot'))
+            ->assertOk()
+            ->assertHeader('ETag');
+        $pairedSnap = $pairedSnapRes->json();
+        $this->assertSame($pubSnap['snapshot_version'], $pairedSnap['snapshot_version']);
+        $this->assertSame($pubSnap['playlist'], $pairedSnap['playlist']);
+        $this->assertSame($pubSnap['display_settings'], $pairedSnap['display_settings']);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookieName, $rawToken)
+            ->withHeader('If-None-Match', (string) $pairedSnapRes->headers->get('ETag'))
+            ->getJson(route('tv.api.snapshot'))
+            ->assertStatus(304);
 
         $diagRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.diagnostics'));
         $diagRes->assertOk()

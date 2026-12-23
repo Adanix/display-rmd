@@ -13,6 +13,8 @@ use App\Services\Prayer\PrayerModeResolver;
 use App\Services\Prayer\PrayerScheduleService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -188,5 +190,44 @@ class PrayerModeResolverTest extends TestCase
         $this->assertSame('7 Rajab 1448 H KHGT', $day->hijri_date);
         $this->assertSame(1448, $day->hijri_year);
         $this->assertSame(7, $day->hijri_month);
+    }
+
+    public function test_sync_from_khgt_sends_configured_mosque_coordinates_to_schedules_endpoint(): void
+    {
+        $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/khgt_schedules_sample.json')), true);
+
+        Http::fake([
+            'https://api-khgt.muhammadiyah.or.id/api/schedules*' => Http::response($fixture, 200),
+        ]);
+
+        $mosque = Mosque::factory()->create([
+            'timezone' => 'Asia/Jakarta',
+            'latitude' => -7.88871,
+            'longitude' => 110.33758,
+        ]);
+
+        $rule = PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+        ]));
+
+        $this->assertSame(-7.88871, (float) $rule->latitude);
+        $this->assertSame(110.33758, (float) $rule->longitude);
+
+        $result = app(PrayerScheduleService::class)->syncFromKhgt(
+            mosque: $mosque->fresh()->load('prayerRule'),
+            fromDate: CarbonImmutable::parse('2026-12-17', 'Asia/Jakarta'),
+            days: 3,
+        );
+
+        $this->assertSame(3, $result['synced']);
+
+        Http::assertSent(function (HttpClientRequest $request): bool {
+            return str_starts_with($request->url(), 'https://api-khgt.muhammadiyah.or.id/api/schedules')
+                && (float) $request['lat'] === -7.88871
+                && (float) $request['lng'] === 110.33758
+                && $request['start_date'] === '2026-12-17'
+                && $request['end_date'] === '2026-12-19';
+        });
     }
 }

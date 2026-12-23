@@ -9,27 +9,27 @@
     --font-sans: 'Atkinson Hyperlegible', Arial, ui-sans-serif, system-ui, sans-serif;
     --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', Georgia, serif;
 
-    /* Cool Graphite & Matte Sky Steel — TV Display */
-    --color-canvas: #0F1217;
-    --color-surface: #171C24;
-    --color-surface-subtle: #202733;
-    --color-ink-primary: #F2F4F8;
-    --color-ink-secondary: #9BA6B8;
-    --color-ink-muted: #8A96A8;
-    --color-brand-primary: #74A5F5;
-    --color-brand-hover: #8CB7FA;
-    --color-brand-deep: #141A23;
-    --color-brand-on-primary: #0F1217;
-    --color-accent-steel: #5B82C0;
-    --color-border-subtle: #2B3444;
-    --color-border-strong: #435168;
-    --color-dim-black: #05070A;
-    --color-dim-ink: #2B3544;
-    --color-success-fg: #6AD9A8;
+    /* Deep Mosque Emerald & Warm Matte Gold — TV Display */
+    --color-canvas: #071612;
+    --color-surface: #0D251E;
+    --color-surface-subtle: #14352B;
+    --color-ink-primary: #F5F7F2;
+    --color-ink-secondary: #B8D0C6;
+    --color-ink-muted: #8FAE9F;
+    --color-brand-primary: #E4BA5E;
+    --color-brand-hover: #F0CC7A;
+    --color-brand-deep: #0A1D17;
+    --color-brand-on-primary: #071612;
+    --color-accent-steel: #2E9B74;
+    --color-border-subtle: #1F473A;
+    --color-border-strong: #2F6654;
+    --color-dim-black: #030907;
+    --color-dim-ink: #203830;
+    --color-success-fg: #5EE3A9;
     --color-warning-bg: #3A2E14;
     --color-warning-fg: #F5C76B;
     --color-danger-bg: #8F2424;
-    --color-danger-fg: #F48787;
+    --color-danger-fg: #F79088;
     --color-danger-light: #3B1C1F;
 }
 
@@ -65,71 +65,62 @@
 }
 
 .tv-header {
-    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+    border-bottom: calc(0.16 * var(--tv-u)) solid var(--color-border-strong);
     border-radius: 0 0 var(--tv-radius-lg) var(--tv-radius-lg);
 }
 
 .tv-header-clock {
-    padding: calc(0.45 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    padding: calc(0.28 * var(--tv-u)) calc(1.1 * var(--tv-u));
     border-right: var(--tv-hairline) solid var(--color-border-strong);
 }
 
 .tv-header-brand {
-    gap: calc(0.95 * var(--tv-u));
-    padding: calc(0.35 * var(--tv-u)) calc(1.5 * var(--tv-u));
+    gap: calc(1.05 * var(--tv-u));
+    padding: calc(0.28 * var(--tv-u)) calc(1.35 * var(--tv-u));
     border-right: var(--tv-hairline) solid var(--color-border-strong);
 }
 
 .tv-header-date {
-    gap: calc(0.22 * var(--tv-u));
-    padding: calc(0.45 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    gap: calc(0.24 * var(--tv-u));
+    padding: calc(0.28 * var(--tv-u)) calc(1.15 * var(--tv-u));
 }
 
 .tv-logo-wrap {
-    width: calc(4.2 * var(--tv-u));
-    height: calc(4.2 * var(--tv-u));
-    padding: calc(0.25 * var(--tv-u));
-    border-radius: calc(0.75 * var(--tv-u));
-    border: var(--tv-hairline) solid var(--color-border-subtle);
+    width: calc(5.8 * var(--tv-u));
+    height: calc(5.8 * var(--tv-u));
+    padding: calc(0.28 * var(--tv-u));
+    border-radius: calc(0.85 * var(--tv-u));
+    border: var(--tv-hairline) solid var(--color-brand-primary);
 }
 
 .tv-clock {
-    font-size: calc(4.6 * var(--tv-u));
+    font-size: calc(5.6 * var(--tv-u));
     letter-spacing: 0.02em;
 }
 
 .tv-mosque-name {
-    font-size: calc(2.15 * var(--tv-u));
-    line-height: 1.12;
+    font-size: calc(2.75 * var(--tv-u));
+    line-height: 1.08;
 }
 
 .tv-mosque-sub {
-    font-size: calc(1.15 * var(--tv-u));
-    line-height: 1.2;
+    font-size: calc(1.42 * var(--tv-u));
+    line-height: 1.18;
 }
 
 .tv-mosque-contact {
-    font-size: calc(0.9 * var(--tv-u));
-    line-height: 1.18;
+    font-size: calc(1.05 * var(--tv-u));
+    line-height: 1.16;
 }
 
 .tv-date {
-    font-size: calc(1.52 * var(--tv-u));
-    line-height: 1.18;
+    font-size: calc(1.92 * var(--tv-u));
+    line-height: 1.14;
 }
 
 .tv-hijri {
-    font-size: calc(1.2 * var(--tv-u));
-    line-height: 1.2;
-}
-
-.tv-countdown-badge {
-    top: calc(0.85 * var(--tv-u));
-    right: calc(1.5 * var(--tv-u));
-    padding: calc(0.42 * var(--tv-u)) calc(1.3 * var(--tv-u));
-    border: var(--tv-hairline) solid var(--color-brand-primary);
-    font-size: calc(1.35 * var(--tv-u));
-    line-height: 1.15;
+    font-size: calc(1.55 * var(--tv-u));
+    line-height: 1.16;
 }
 
 .tv-prayer-strip {
@@ -190,11 +181,7 @@
 }
 
 .tv-slide-content {
-    padding: calc(1.4 * var(--tv-u)) calc(2.2 * var(--tv-u)) calc(0.9 * var(--tv-u));
-}
-
-.tv-main.tv-has-countdown .tv-slide-content {
-    padding-top: calc(3.8 * var(--tv-u));
+    padding: calc(1.35 * var(--tv-u)) calc(2.2 * var(--tv-u)) calc(0.85 * var(--tv-u));
 }
 
 .tv-slide-footer {
@@ -230,6 +217,124 @@
 
 .tv-is-gallery .tv-slide-content {
     padding: 0;
+}
+
+.tv-is-poster .tv-slide-content {
+    padding: calc(0.75 * var(--tv-u)) calc(1.5 * var(--tv-u)) calc(0.45 * var(--tv-u));
+}
+
+.tv-poster-stage {
+    min-height: 0;
+}
+
+.tv-poster-frame {
+    height: 100%;
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-slide-date-pill {
+    padding: calc(0.45 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    border-radius: 9999px;
+    border: var(--tv-hairline) solid var(--color-border-strong);
+    font-size: calc(1.25 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-friday-officer {
+    font-size: calc(2.4 * var(--tv-u));
+    line-height: 1.15;
+}
+
+.tv-upcoming-box {
+    padding: calc(0.85 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: calc(0.55 * var(--tv-u));
+}
+
+.tv-upcoming-item {
+    padding: calc(0.65 * var(--tv-u)) calc(0.95 * var(--tv-u));
+    border-radius: var(--tv-radius-sm);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+/* Slide #2: 2-column Finance Tables (Income & Expense top-5 + Total) */
+.tv-fin-balance-pill {
+    padding: calc(0.45 * var(--tv-u)) calc(1.2 * var(--tv-u));
+    border-radius: var(--tv-radius-md);
+    font-size: calc(1.35 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-fin-panel {
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+    overflow: hidden;
+}
+
+.tv-fin-panel-head {
+    padding: calc(0.55 * var(--tv-u)) calc(1 * var(--tv-u));
+    background-color: var(--color-surface-subtle);
+    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+    font-size: calc(1.25 * var(--tv-u));
+}
+
+.tv-fin-subnote {
+    font-size: calc(0.92 * var(--tv-u));
+}
+
+.tv-fin-table {
+    font-size: calc(1.06 * var(--tv-u));
+    line-height: 1.22;
+}
+
+.tv-fin-table th,
+.tv-fin-table td {
+    padding: calc(0.42 * var(--tv-u)) calc(0.8 * var(--tv-u));
+    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-fin-desc {
+    max-width: 24ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tv-fin-total {
+    padding: calc(0.6 * var(--tv-u)) calc(1 * var(--tv-u));
+    background-color: var(--color-surface-subtle);
+    border-top: var(--tv-hairline) solid var(--color-border-strong);
+    font-size: calc(1.22 * var(--tv-u));
+}
+
+/* Slide #3 & #4: Kultum Schedule Table */
+.tv-kultum-table-wrap {
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-kultum-table {
+    font-size: calc(1.35 * var(--tv-u));
+    line-height: 1.25;
+}
+
+.tv-kultum-table th,
+.tv-kultum-table td {
+    padding: calc(0.68 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
+.tv-kultum-row-next {
+    background-color: var(--color-surface-subtle);
+}
+
+.tv-kultum-topic {
+    font-size: calc(1.02 * var(--tv-u));
+    margin-top: calc(0.15 * var(--tv-u));
 }
 
 .tv-slide-category,
@@ -356,9 +461,21 @@
 
 .tv-footer {
     padding-inline: calc(2 * var(--tv-u));
-    border-top: var(--tv-hairline) solid var(--color-border-subtle);
+    border-top: calc(0.14 * var(--tv-u)) solid var(--color-brand-primary);
     font-size: calc(1.4 * var(--tv-u));
     line-height: 1.2;
+}
+
+.tv-footer-sm {
+    font-size: calc(1.18 * var(--tv-u));
+}
+
+.tv-footer-normal {
+    font-size: calc(1.4 * var(--tv-u));
+}
+
+.tv-footer-lg {
+    font-size: calc(1.7 * var(--tv-u));
 }
 
 .tv-quote-bar {

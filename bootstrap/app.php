@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->encryptCookies(except: [
+            'mdis_tv_device_token',
+        ]);
         $middleware->append(SecurityHeadersMiddleware::class);
         $middleware->web(append: [
             SetLocaleMiddleware::class,

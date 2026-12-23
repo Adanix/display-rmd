@@ -9,6 +9,7 @@ use App\Enums\EducationType;
 use App\Enums\EventAudience;
 use App\Enums\EventCategory;
 use App\Enums\FinanceEntryType;
+use App\Enums\KultumSlot;
 use App\Enums\NoticeSeverity;
 use App\Enums\QurbanCowStatus;
 use App\Models\Announcement;
@@ -22,6 +23,7 @@ use App\Models\FinanceEntry;
 use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
 use App\Models\FundAccount;
+use App\Models\KultumSchedule;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\PhbiEvent;
@@ -74,8 +76,8 @@ class DummyTestingDataSeeder extends Seeder
                 'full_address' => 'Jl. Karangkajen MG III No. 47, Brontokusuman, Mergangsan, Kota Yogyakarta, DIY 55153',
                 'contact_phone' => '(0274) 374-812',
                 'show_contact_on_tv' => true,
-                'latitude' => -7.8174000,
-                'longitude' => 110.3712000,
+                'latitude' => (float) config('masjid.khgt.default_latitude', -7.88871),
+                'longitude' => (float) config('masjid.khgt.default_longitude', 110.33758),
                 'timezone' => $tz,
                 'default_language' => 'id',
                 'display_language' => 'id',
@@ -83,14 +85,20 @@ class DummyTestingDataSeeder extends Seeder
             ]
         );
 
-        // 2. Display Settings & Prayer Rules
+        // 2. Display Settings & Prayer Rules (Core 6 slides enabled by default)
         $displaySettings = DisplaySetting::defaultSettings();
         $displaySettings['show_ticker'] = true;
-        $displaySettings['qris_pin_enabled'] = true;
-        $displaySettings['friday_show_next_week'] = true;
-        $displaySettings['default_slide_duration_seconds'] = 18;
-        $displaySettings['ticker_speed_px_per_sec'] = 28;
+        $displaySettings['qris_pin_enabled'] = false;
+        $displaySettings['friday_show_next_week'] = false;
+        $displaySettings['default_slide_duration_seconds'] = 20;
+        $displaySettings['ticker_speed_px_per_sec'] = 55;
+        $displaySettings['ticker_pause_seconds'] = 2;
+        $displaySettings['ticker_separator'] = '•';
+        $displaySettings['ticker_font_scale'] = 'normal';
         $displaySettings['hide_cursor_kiosk'] = true;
+        foreach (DisplaySetting::SLIDE_TYPES as $type) {
+            $displaySettings['enabled_slide_types'][$type] = in_array($type, DisplaySetting::CORE_SLIDE_TYPES, true);
+        }
 
         DisplaySetting::query()->updateOrCreate(
             ['mosque_id' => $mosque->id],
@@ -102,6 +110,9 @@ class DummyTestingDataSeeder extends Seeder
             array_merge(PrayerRule::defaultAttributes(), [
                 'timezone' => $tz,
                 'source' => 'khgt',
+                'location_name' => config('masjid.khgt.default_location_name'),
+                'latitude' => $mosque->latitude,
+                'longitude' => $mosque->longitude,
             ])
         );
 
@@ -132,8 +143,9 @@ class DummyTestingDataSeeder extends Seeder
         // 6. Prayer Schedules (30 days starting today) & Hijri Calendar
         $this->seedPrayerSchedulesAndCalendar($mosque, $todayLocal, $tz, $superAdmin);
 
-        // 7. Friday Schedules (current week & next week)
+        // 7. Friday Schedules (4 upcoming Fridays) & Kultum Schedules (Malam Ahad & Jumat Pagi)
         $this->seedFridaySchedules($mosque, $todayLocal, $tz, $assets['jumat'], $takmir);
+        $this->seedKultumSchedules($mosque, $todayLocal, $takmir);
 
         // 8. Events (4 published + 1 draft), Announcements (3 published), Education (4 reviewed), Running Texts (4)
         $this->seedEvents($mosque, $todayLocal, $tz, $assets, $editor, $takmir);
@@ -222,31 +234,31 @@ class DummyTestingDataSeeder extends Seeder
             ],
             'jumat' => [
                 'file' => 'poster-jumat-berkah.jpg',
-                'title' => 'Eksterior & Kubah Masjid Al-Ikhlas',
+                'title' => 'Poster 16:9 — Agenda Jumat Berkah & Kajian',
                 'kind' => 'image',
-                'crop' => 'cover',
+                'crop' => 'contain',
                 'gallery' => true,
             ],
             'muslimah' => [
                 'file' => 'poster-kajian-muslimah.jpg',
-                'title' => 'Suasana Pagi Serambi Kajian Muslimah',
+                'title' => 'Poster 16:9 — Kajian Muslimah Pekanan',
                 'kind' => 'image',
-                'crop' => 'cover',
+                'crop' => 'contain',
                 'gallery' => false,
             ],
             'hall' => [
                 'file' => 'galeri-ruang-sholat-utama.jpg',
-                'title' => 'Ruang Sholat Utama Masjid Al-Ikhlas',
+                'title' => 'Poster 16:9 — Ruang Sholat Utama Masjid',
                 'kind' => 'image',
-                'crop' => 'cover',
+                'crop' => 'contain',
                 'gallery' => true,
             ],
             'serambi' => [
                 'file' => 'galeri-serambi-masjid.jpg',
-                'title' => 'Serambi & Area Wudhu Masjid Al-Ikhlas',
+                'title' => 'Poster 16:9 — Serambi & Area Wudhu Masjid',
                 'kind' => 'image',
-                'crop' => 'cover',
-                'gallery' => true,
+                'crop' => 'contain',
+                'gallery' => false,
             ],
             'qris' => [
                 'file' => 'qris-contoh-testing.png',
@@ -392,26 +404,31 @@ class DummyTestingDataSeeder extends Seeder
         User $actor
     ): void {
         $thisFriday = $todayLocal->dayOfWeekIso === 5 ? $todayLocal : $todayLocal->next(CarbonImmutable::FRIDAY);
-        $nextFriday = $thisFriday->addWeek();
 
         $rows = [
             [
                 'date' => $thisFriday,
-                'imam_name' => 'Ust. Muhammad Ridwan, Lc.',
                 'khatib_name' => 'Ust. Dr. H. Salman Al-Farisi, M.Ag.',
                 'muadzin_name' => 'Sdr. Farhan Hakim',
-                'bilal_name' => 'Sdr. Rizky Pratama',
-                'khutbah_theme' => 'Menjaga Persaudaraan dan Amanah Sosial di Tengah Masyarakat',
-                'notes' => 'Shaf depan diutamakan bagi jamaah yang hadir lebih awal. Mohon nonaktifkan nada dering ponsel.',
+                'notes' => 'Shaf depan diutamakan bagi jamaah yang hadir lebih awal.',
             ],
             [
-                'date' => $nextFriday,
-                'imam_name' => 'Ust. Abdullah Syukri, S.Pd.I.',
+                'date' => $thisFriday->addWeeks(1),
                 'khatib_name' => 'Ust. H. Taufiqurrahman, M.Si.',
                 'muadzin_name' => 'Sdr. Dimas Nugroho',
-                'bilal_name' => 'Sdr. Arif Hidayat',
-                'khutbah_theme' => 'Keberkahan Rezeki Melalui Infak dan Kejujuran',
-                'notes' => 'Tersedia air minum hangat di serambi barat selepas sholat Jumat.',
+                'notes' => null,
+            ],
+            [
+                'date' => $thisFriday->addWeeks(2),
+                'khatib_name' => 'Ust. Muhammad Ridwan, Lc.',
+                'muadzin_name' => 'Sdr. Arif Hidayat',
+                'notes' => null,
+            ],
+            [
+                'date' => $thisFriday->addWeeks(3),
+                'khatib_name' => 'Ust. H. Ahmad Munir, S.Ag.',
+                'muadzin_name' => 'Sdr. Rizky Pratama',
+                'notes' => null,
             ],
         ];
 
@@ -423,17 +440,73 @@ class DummyTestingDataSeeder extends Seeder
                     'friday_date' => $dateStr,
                 ],
                 [
-                    'imam_name' => $row['imam_name'],
+                    'imam_name' => $row['khatib_name'],
                     'khatib_name' => $row['khatib_name'],
                     'muadzin_name' => $row['muadzin_name'],
-                    'bilal_name' => $row['bilal_name'],
-                    'khutbah_theme' => $row['khutbah_theme'],
+                    'bilal_name' => null,
+                    'khutbah_theme' => null,
                     'notes' => $row['notes'],
-                    'khutbah_starts_at' => CarbonImmutable::parse("{$dateStr} 11:45:00", $tz)->utc(),
-                    'prayer_starts_at' => CarbonImmutable::parse("{$dateStr} 12:10:00", $tz)->utc(),
+                    'khutbah_starts_at' => null,
+                    'prayer_starts_at' => null,
                     'status' => 'published',
                     'poster_media_id' => $poster?->id,
                     'published_at' => now()->utc(),
+                    'created_by' => $actor->id,
+                    'updated_by' => $actor->id,
+                ]
+            );
+        }
+    }
+
+    private function seedKultumSchedules(Mosque $mosque, CarbonImmutable $todayLocal, User $actor): void
+    {
+        $nextSaturday = $todayLocal->dayOfWeekIso === 6 ? $todayLocal : $todayLocal->next(CarbonImmutable::SATURDAY);
+        $nextFriday = $todayLocal->dayOfWeekIso === 5 ? $todayLocal : $todayLocal->next(CarbonImmutable::FRIDAY);
+
+        $malamAhadSpeakers = [
+            ['speaker' => 'Ust. H. Ahmad Zaki, Lc., M.A.', 'topic' => 'Adab Bertetangga dalam Islam'],
+            ['speaker' => 'Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'topic' => 'Tadabbur Surat Al-Mulk'],
+            ['speaker' => 'Ust. Muhammad Ridwan, Lc.', 'topic' => 'Keutamaan Sholat Berjamaah di Masjid'],
+            ['speaker' => 'Ust. H. Bambang Supriyanto, S.Pd.I.', 'topic' => 'Menjaga Lisan dan Hati di Era Digital'],
+            ['speaker' => 'Ust. H. Taufiqurrahman, M.Si.', 'topic' => 'Kiat Mendidik Keluarga Sakinah'],
+        ];
+
+        foreach ($malamAhadSpeakers as $idx => $row) {
+            KultumSchedule::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'slot' => KultumSlot::MalamAhad->value,
+                    'schedule_date' => $nextSaturday->addWeeks($idx)->format('Y-m-d'),
+                ],
+                [
+                    'speaker_name' => $row['speaker'],
+                    'topic' => $row['topic'],
+                    'status' => 'published',
+                    'created_by' => $actor->id,
+                    'updated_by' => $actor->id,
+                ]
+            );
+        }
+
+        $jumatPagiSpeakers = [
+            ['speaker' => 'Ust. Abdullah Syukri, S.Pd.I.', 'topic' => 'Keberkahan Waktu Pagi & Dzikir Subuh'],
+            ['speaker' => 'Ust. H. Suryadi, M.Pd.I.', 'topic' => 'Fiqih Sedekah & Infak Produktif'],
+            ['speaker' => 'Ust. Fajar Ramadhan, Lc.', 'topic' => 'Tafsir Ayat-Ayat Kesabaran'],
+            ['speaker' => 'Ust. H. Muhsin Al-Hafidz', 'topic' => 'Memakmurkan Masjid & Silaturahmi Jamaah'],
+            ['speaker' => 'Ust. Drs. H. Rahmat Hidayat', 'topic' => 'Persiapan Hati Menyambut Bulan Ramadhan'],
+        ];
+
+        foreach ($jumatPagiSpeakers as $idx => $row) {
+            KultumSchedule::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'slot' => KultumSlot::JumatPagi->value,
+                    'schedule_date' => $nextFriday->addWeeks($idx)->format('Y-m-d'),
+                ],
+                [
+                    'speaker_name' => $row['speaker'],
+                    'topic' => $row['topic'],
+                    'status' => 'published',
                     'created_by' => $actor->id,
                     'updated_by' => $actor->id,
                 ]
@@ -776,13 +849,27 @@ class DummyTestingDataSeeder extends Seeder
         $periodEnd = $todayLocal->endOfMonth();
 
         $entries = [
-            ['key' => 'seed-ops-open', 'acc' => $ops, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '18500000.00', 'days_ago' => 15, 'desc' => 'Saldo awal Kas Operasional periode berjalan', 'post' => true],
-            ['key' => 'seed-pemb-open', 'acc' => $pemb, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '112400000.00', 'days_ago' => 15, 'desc' => 'Saldo awal Kas Pembangunan & Renovasi Serambi', 'post' => true],
-            ['key' => 'seed-sos-open', 'acc' => $sos, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '9750000.00', 'days_ago' => 15, 'desc' => 'Saldo awal Kas Sosial & Santunan Warga', 'post' => true],
-            ['key' => 'seed-jumat-in1', 'acc' => $jumat, 'type' => FinanceEntryType::Income, 'amount' => '4850000.00', 'days_ago' => 4, 'desc' => 'Perolehan kotak infak sholat Jumat pekan lalu', 'post' => true],
-            ['key' => 'seed-ops-exp1', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '2150000.00', 'days_ago' => 3, 'desc' => 'Pembayaran tagihan listrik, air, dan internet masjid', 'post' => true],
-            ['key' => 'seed-pemb-in1', 'acc' => $pemb, 'type' => FinanceEntryType::Income, 'amount' => '15000000.00', 'days_ago' => 2, 'desc' => 'Infak wakaf perluasan kanopi serambi utara (hamba Allah)', 'post' => true],
-            ['key' => 'seed-ops-draft1', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '650000.00', 'days_ago' => 0, 'desc' => 'Draft pembelian perlengkapan kebersihan ruang wudhu', 'post' => false],
+            ['key' => 'seed-ops-open', 'acc' => $ops, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '18500000.00', 'days_ago' => 20, 'desc' => 'Saldo awal Kas Operasional periode berjalan', 'post' => true],
+            ['key' => 'seed-pemb-open', 'acc' => $pemb, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '32400000.00', 'days_ago' => 20, 'desc' => 'Saldo awal Kas Pembangunan Masjid', 'post' => true],
+            ['key' => 'seed-sos-open', 'acc' => $sos, 'type' => FinanceEntryType::OpeningBalance, 'amount' => '9750000.00', 'days_ago' => 20, 'desc' => 'Saldo awal Kas Sosial & Santunan', 'post' => true],
+            // 7 posted Income entries (TV displays top 5 latest + total all)
+            ['key' => 'seed-in-1', 'acc' => $jumat, 'type' => FinanceEntryType::Income, 'amount' => '3250000.00', 'days_ago' => 18, 'desc' => 'Kotak infak Sholat Jumat pekan ke-1', 'post' => true],
+            ['key' => 'seed-in-2', 'acc' => $ops, 'type' => FinanceEntryType::Income, 'amount' => '1450000.00', 'days_ago' => 14, 'desc' => 'Infak kajian rutin malam Ahad', 'post' => true],
+            ['key' => 'seed-in-3', 'acc' => $jumat, 'type' => FinanceEntryType::Income, 'amount' => '3850000.00', 'days_ago' => 11, 'desc' => 'Kotak infak Sholat Jumat pekan ke-2', 'post' => true],
+            ['key' => 'seed-in-4', 'acc' => $sos, 'type' => FinanceEntryType::Income, 'amount' => '2100000.00', 'days_ago' => 8, 'desc' => 'Donasi santunan yatim & dhuafa warga', 'post' => true],
+            ['key' => 'seed-in-5', 'acc' => $jumat, 'type' => FinanceEntryType::Income, 'amount' => '4200000.00', 'days_ago' => 5, 'desc' => 'Kotak infak Sholat Jumat pekan ke-3', 'post' => true],
+            ['key' => 'seed-in-6', 'acc' => $pemb, 'type' => FinanceEntryType::Income, 'amount' => '5500000.00', 'days_ago' => 3, 'desc' => 'Infak perbaikan kanopi & serambi masjid', 'post' => true],
+            ['key' => 'seed-in-7', 'acc' => $ops, 'type' => FinanceEntryType::Income, 'amount' => '1850000.00', 'days_ago' => 1, 'desc' => 'Infak harian kotak teras & QRIS masjid', 'post' => true],
+            // 7 posted Expense entries (TV displays top 5 latest + total all)
+            ['key' => 'seed-exp-1', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '1350000.00', 'days_ago' => 17, 'desc' => 'Tagihan listrik PLN & air PDAM masjid', 'post' => true],
+            ['key' => 'seed-exp-2', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '450000.00', 'days_ago' => 13, 'desc' => 'Pembelian perlengkapan kebersihan wudhu', 'post' => true],
+            ['key' => 'seed-exp-3', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '750000.00', 'days_ago' => 10, 'desc' => 'Konsumsi pengajian & kultum rutin', 'post' => true],
+            ['key' => 'seed-exp-4', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '600000.00', 'days_ago' => 7, 'desc' => 'Bisyarah khatib & penceramah pekanan', 'post' => true],
+            ['key' => 'seed-exp-5', 'acc' => $pemb, 'type' => FinanceEntryType::Expense, 'amount' => '1850000.00', 'days_ago' => 4, 'desc' => 'Perawatan sound system & mikrofon mimbar', 'post' => true],
+            ['key' => 'seed-exp-6', 'acc' => $sos, 'type' => FinanceEntryType::Expense, 'amount' => '1500000.00', 'days_ago' => 2, 'desc' => 'Penyaluran santunan warga lansia & dhuafa', 'post' => true],
+            ['key' => 'seed-exp-7', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '380000.00', 'days_ago' => 1, 'desc' => 'Pembelian air mineral & gelas tamu kajian', 'post' => true],
+            // 1 unposted Draft entry (must NEVER show on TV)
+            ['key' => 'seed-ops-draft1', 'acc' => $ops, 'type' => FinanceEntryType::Expense, 'amount' => '650000.00', 'days_ago' => 0, 'desc' => 'Draft pembelian karpet sajadah serambi', 'post' => false],
         ];
 
         foreach ($entries as $item) {
@@ -839,7 +926,7 @@ class DummyTestingDataSeeder extends Seeder
             [
                 'mosque_id' => $mosque->id,
                 'recipient_name' => 'Yayasan Takmir Masjid Al-Ikhlas Karangkajen',
-                'purpose' => 'Pembangunan & Operasional',
+                'purpose' => 'development',
             ],
             [
                 'fund_account_id' => $pemb->id,

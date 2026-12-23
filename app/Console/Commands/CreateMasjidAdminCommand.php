@@ -80,6 +80,8 @@ class CreateMasjidAdminCommand extends Command
                     'timezone' => $timezone,
                     'default_language' => config('masjid.default_locale', 'id'),
                     'display_language' => 'id',
+                    'latitude' => config('masjid.khgt.default_latitude'),
+                    'longitude' => config('masjid.khgt.default_longitude'),
                     'calendar_policy' => 'khgt',
                     'is_active' => true,
                 ]);

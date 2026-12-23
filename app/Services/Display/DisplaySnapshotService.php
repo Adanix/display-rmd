@@ -190,13 +190,14 @@ class DisplaySnapshotService
         $runningTexts = RunningText::query()
             ->forMosque($mosque->id)
             ->activeAt($nowUtc)
-            ->orderByDesc('priority')
             ->orderBy('position')
+            ->orderByDesc('priority')
             ->get()
             ->map(fn (RunningText $rt): array => [
                 'id' => $rt->id,
                 'text' => $rt->text,
                 'priority' => $rt->priority,
+                'position' => $rt->position,
             ])
             ->all();
 

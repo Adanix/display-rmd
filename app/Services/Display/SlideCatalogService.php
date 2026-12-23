@@ -2,6 +2,7 @@
 
 namespace App\Services\Display;
 
+use App\Enums\KultumSlot;
 use App\Models\ContentItem;
 use App\Models\DisplaySetting;
 use App\Models\DonationInstruction;
@@ -25,6 +26,7 @@ class SlideCatalogService
         'content' => 'content_item',
         'friday' => 'friday_schedule',
         'finance_report' => 'finance_report',
+        'kultum' => 'kultum_schedule',
         'donation' => 'donation_instruction',
         'ramadan_activities' => 'ramadan_activities',
         'ramadan_finance' => 'ramadan_finance',
@@ -38,6 +40,9 @@ class SlideCatalogService
         'content_item' => 'content',
         'friday_schedule' => 'friday',
         'finance_report' => 'finance_report',
+        'kultum_schedule' => 'kultum',
+        'kultum_malam_ahad' => 'kultum',
+        'kultum_jumat_pagi' => 'kultum',
         'donation_instruction' => 'donation',
         'ramadan_activities' => 'ramadan_activities',
         'ramadan_activity' => 'ramadan_activities',
@@ -59,8 +64,9 @@ class SlideCatalogService
         }
 
         $prefix = self::ENTRY_TYPE_TO_KEY_PREFIX[$entry->slide_type] ?? null;
+        $refId = trim((string) $entry->reference_id);
 
-        return $prefix !== null ? "{$prefix}:{$entry->reference_id}" : null;
+        return $prefix !== null && $refId !== '' ? "{$prefix}:{$refId}" : null;
     }
 
     /**
@@ -102,6 +108,7 @@ class SlideCatalogService
             'content' => ContentItem::query()->forMosque($mosque->id)->whereKey($id)->exists(),
             'friday' => FridaySchedule::query()->forMosque($mosque->id)->whereKey($id)->exists(),
             'finance_report' => FinanceReport::query()->forMosque($mosque->id)->whereKey($id)->exists(),
+            'kultum' => KultumSlot::tryFrom($id) !== null,
             'donation' => DonationInstruction::query()->forMosque($mosque->id)->whereKey($id)->exists(),
             'ramadan_activities', 'ramadan_finance' => RamadanSeason::query()->forMosque($mosque->id)->whereKey($id)->exists(),
             'qurban' => QurbanSeason::query()->forMosque($mosque->id)->whereKey($id)->exists(),
@@ -389,6 +396,7 @@ class SlideCatalogService
     private function compatibleEntryTypes(string $entrySlideType): array
     {
         return match ($entrySlideType) {
+            'kultum_schedule' => ['kultum_schedule', 'kultum_malam_ahad', 'kultum_jumat_pagi'],
             'ramadan_activities' => ['ramadan_activities', 'ramadan_activity'],
             'phbi' => ['phbi', 'phbi_countdown'],
             default => [$entrySlideType],
@@ -406,8 +414,9 @@ class SlideCatalogService
             'event' => trim(implode(' · ', array_filter([$d['starts_at_local'] ?? null, $d['speaker_name'] ?? null, $d['venue'] ?? null]))),
             'announcement', 'lelayu' => Str::limit(strip_tags((string) ($d['body'] ?? '')), 90),
             'education' => trim(implode(' — ', array_filter([$d['source_name'] ?? null, $d['reference'] ?? null]))),
-            'friday_schedule' => trim(implode(' · ', array_filter([$d['friday_date'] ?? null, isset($d['khatib_name']) ? 'Khatib: '.$d['khatib_name'] : null]))),
+            'friday_schedule' => trim(implode(' · ', array_filter([$d['friday_date'] ?? null, isset($d['khatib_name']) ? 'Imam & Khatib: '.$d['khatib_name'] : null, isset($d['muadzin_name']) ? 'Muadzin: '.$d['muadzin_name'] : null]))),
             'finance_summary' => trim(implode(' · ', array_filter([$d['period_label'] ?? null, isset($d['closing_balance']) ? 'Saldo: '.$d['closing_balance'] : null]))),
+            'kultum_malam_ahad', 'kultum_jumat_pagi' => count($d['schedules'] ?? []).' jadwal penceramah · '.($d['time_label'] ?? ''),
             'donation_instruction' => trim(implode(' · ', array_filter([$d['recipient_name'] ?? null, $d['bank_name'] ?? 'QRIS']))),
             'ramadan_activity' => count($d['activities'] ?? []).' jadwal kegiatan',
             'ramadan_finance' => count($d['categories'] ?? []).' kategori penerimaan',
@@ -464,11 +473,12 @@ class SlideCatalogService
             $contentMap[$key] = match ($parsed['prefix']) {
                 'friday' => route('admin.friday-schedules.edit', $parsed['raw_id']),
                 'finance_report' => route('admin.finance.reports.index'),
+                'kultum' => route('admin.kultum-schedules.index', ['slot' => $parsed['raw_id']]),
                 'donation' => route('admin.finance.donation-instructions.index'),
                 'ramadan_activities' => route('admin.ramadan.index'),
                 'ramadan_finance' => route('admin.ramadan.finance'),
                 'qurban' => route('admin.qurban.index'),
-                'phbi' => route('admin.settings.edit'),
+                'phbi' => route('admin.phbi-events.index'),
                 'gallery' => route('admin.media.index'),
                 default => '',
             };

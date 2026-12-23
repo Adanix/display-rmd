@@ -65,18 +65,47 @@ class TvApiController extends Controller
         ]);
     }
 
+    public function version(Request $request): JsonResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+
+        $meta = $this->snapshotService->currentVersionMeta($mosque);
+
+        return response()->json($meta, 200, [
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function snapshot(Request $request): JsonResponse
     {
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
 
         $payload = $this->snapshotService->currentLivePayload($mosque);
-        $etag = '"'.($payload['checksum'] ?? hash('sha256', (string) json_encode($payload))).'"';
+        $etagSource = implode('|', [
+            (string) ($payload['snapshot_version'] ?? ''),
+            (string) ($payload['checksum'] ?? ''),
+            (string) ($payload['prayer_schedule']['local_date'] ?? ''),
+            (string) ($payload['prayer_state']['state'] ?? ''),
+            (string) ($payload['emergency_override']['id'] ?? ''),
+            (string) ($payload['display_settings']['skip_nonce'] ?? 0),
+        ]);
+        $etag = '"'.substr(hash('sha256', $etagSource), 0, 24).'"';
+
+        if ($request->headers->get('If-None-Match') === $etag) {
+            return response()->json(null, 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'no-cache, must-revalidate',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
 
         return response()->json($payload, 200, [
             'Content-Type' => 'application/json; charset=utf-8',
             'ETag' => $etag,
-            'Cache-Control' => 'private, max-age=0, must-revalidate',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

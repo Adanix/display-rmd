@@ -13,7 +13,7 @@
         id="tvPlayerRoot"
         class="tv-shell relative box-border grid h-dvh w-full max-w-full grid-cols-[minmax(0,1fr)] grid-rows-[15dvh_minmax(0,1fr)_15.5dvh_auto] gap-0 overflow-hidden bg-[var(--color-canvas)] p-0"
         data-mode="{{ $displayMode ?? 'paired' }}"
-        data-version-url="{{ route('display.version') }}"
+        data-version-url="{{ ($displayMode ?? 'paired') === 'public' ? route('display.version') : route('tv.api.version') }}"
         data-bootstrap-url="{{ ($displayMode ?? 'paired') === 'public' ? route('display.snapshot') : route('tv.api.bootstrap') }}"
         data-snapshot-url="{{ ($displayMode ?? 'paired') === 'public' ? route('display.snapshot') : route('tv.api.snapshot') }}"
         data-heartbeat-url="{{ ($displayMode ?? 'paired') === 'public' ? '' : route('tv.api.heartbeat') }}"
@@ -26,7 +26,7 @@
         <div id="tvStageBackdrop" class="tv-stage-backdrop col-start-1 row-start-1 row-span-3 relative z-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]" aria-hidden="true"></div>
 
         {{-- 1. Top Header Bar (3-column divided bar: Clock | Mosque Identity | Date) --}}
-        <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 grid-cols-[22.5%_minmax(0,1fr)_28.5%] items-stretch overflow-hidden bg-[var(--color-surface)]">
+        <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 grid-cols-[23.5%_minmax(0,1fr)_29.5%] items-stretch overflow-hidden bg-[var(--color-surface)]">
             <div class="tv-header-clock flex min-w-0 items-center justify-center">
                 <div id="tvClock" class="tv-clock whitespace-nowrap font-bold leading-none tabular-nums text-[var(--color-ink-primary)]" aria-live="off">--:--</div>
             </div>
@@ -48,10 +48,8 @@
             </div>
         </header>
 
-        {{-- 2. Main Region: Full-width spacious Slide Stage with floating countdown --}}
+        {{-- 2. Main Region: Full-width spacious Slide Stage --}}
         <main id="tvMain" class="tv-main col-start-1 row-start-2 relative z-5 flex min-h-0 min-w-0 flex-col overflow-hidden">
-            <div id="tvCountdownBadge" class="tv-countdown-badge absolute z-15 hidden whitespace-nowrap rounded-full bg-[var(--color-surface-subtle)] font-bold text-[var(--color-ink-primary)]" aria-live="off"></div>
-
             <section class="tv-slide-stage relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent" aria-label="Informasi Masjid">
                 <div id="tvSlideContent" class="tv-slide-content flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-hidden transition-opacity duration-400 ease-in-out"></div>
 
