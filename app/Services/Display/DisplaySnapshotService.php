@@ -167,6 +167,22 @@ class DisplaySnapshotService
         // Dynamically re-sign approved non-receipt media URLs so they never expire after 120 minutes
         $payload = $this->resignPayloadMediaUrls($mosque, $payload);
 
+        // Normalize display settings so newly added defaults (e.g. theme, auto_night_mode) apply immediately
+        $payload['display_settings'] = DisplaySetting::normalizeSettings(
+            is_array($payload['display_settings'] ?? null) ? $payload['display_settings'] : []
+        );
+
+        // If the local calendar day has rolled over since the snapshot was generated,
+        // refresh the playlist dynamically so date-gated slides (Serambi display_from_date & Ramadan H-7) activate on time
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        $generatedLocalDate = isset($payload['generated_at'])
+            ? CarbonImmutable::parse((string) $payload['generated_at'])->setTimezone($tz)->format('Y-m-d')
+            : null;
+        $todayLocalDate = $now->setTimezone($tz)->format('Y-m-d');
+        if ($generatedLocalDate !== $todayLocalDate) {
+            $payload['playlist'] = $this->playlistResolver->resolve($mosque, $payload['display_settings'], $now);
+        }
+
         // Ensure UI labels always match the active display_language
         $displayLang = (string) ($payload['display_settings']['display_language'] ?? $mosque->display_language ?? 'id');
         $payload['ui_labels'] = $this->tvLabels($displayLang);

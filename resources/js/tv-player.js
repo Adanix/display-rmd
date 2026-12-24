@@ -6,9 +6,14 @@ import {
     saveSnapshot,
 } from './modules/media-cache.js';
 import {
+    addMinutesToTimeString,
     formatCountdown,
+    formatCountdownWords,
+    getLocalMinutesOfDay,
     MonotonicClock,
+    parseTimeMinutes,
     resolveClientPrayerState,
+    resolveTimeMode,
 } from './modules/prayer-state-machine.js';
 import { SnapshotClient } from './modules/snapshot-client.js';
 
@@ -36,16 +41,27 @@ const DEFAULT_SLIDE_LABELS_ID = {
     lelayu: 'Lelayu / Berita Duka',
     education: 'Edukasi Islam',
     donation_instruction: 'Infak & Donasi',
+    ramadan_tarawih: 'Penceramah Tarawih Ramadhan',
+    ramadan_kuliah_subuh: 'Kuliah Subuh Ramadhan',
+    ramadan_buka_bersama: 'Buka Bersama Jumat Ramadhan',
     ramadan_activity: 'Kegiatan Ramadhan',
     ramadan_finance: 'Penerimaan Ramadhan',
+    serambi_booking: 'Informasi Serambi Masjid',
     qurban: 'Informasi Qurban',
 };
+
+const ALLOWED_THEMES = new Set(['navy', 'paper', 'nusantara', 'walnut']);
 
 const DEFAULT_TV_LABELS_ID = {
     next_prayer: 'Sholat Berikutnya',
     current_badge: 'SEKARANG',
     next_badge: 'BERIKUTNYA',
-    passed_badge: '✓ SELESAI',
+    towards: 'Menuju',
+    hours_short: 'jam',
+    minutes_short: 'menit',
+    remaining_suffix: 'lagi',
+    iqamah_label: 'Iqamah',
+    passed_badge: 'Selesai',
     schedule_badge: 'Jadwal',
     finished_today: 'Selesai hari ini',
     schedule_unavailable: 'Jadwal belum tersedia',
@@ -94,6 +110,33 @@ const DEFAULT_TV_LABELS_ID = {
     emergency_banner: 'PERINGATAN KESELAMATAN DARURAT',
     active_until: 'Aktif hingga',
     khutbah_short: 'Khutbah',
+    tarawih_speaker: 'Penceramah Tarawih',
+    tarawih_tonight: 'Malam Ini',
+    tarawih_next: 'Malam Berikutnya',
+    tarawih_upcoming: 'Jadwal Malam Berikutnya',
+    ramadan_night_prefix: 'Malam ke-',
+    ramadan_nights_unit: 'Malam',
+    ramadan_day_suffix: 'Ramadhan',
+    kuliah_subuh_speaker: 'Penceramah Kuliah Subuh',
+    kuliah_subuh_mc: 'Petugas MC Subuh',
+    kuliah_subuh_today: 'Pagi Ini',
+    kuliah_subuh_next: 'Hari Berikutnya',
+    kuliah_subuh_upcoming: 'Jadwal Hari Berikutnya',
+    buka_bersama_speaker: 'Penceramah / Pengisi',
+    buka_bersama_mc: 'Petugas MC',
+    buka_bersama_today: 'Jumat Ini',
+    buka_bersama_next: 'Jumat Berikutnya',
+    buka_bersama_upcoming: 'Jadwal Jumat Berikutnya',
+    friday_index_prefix: 'Jumat ke-',
+    every_friday_ramadan: 'Setiap Jumat Sore Ramadhan',
+    serambi_ongoing: 'Sedang Berlangsung',
+    serambi_today: 'Hari Ini',
+    serambi_scheduled: 'Terjadwal',
+    serambi_organizer: 'Penyelenggara',
+    serambi_contact: 'Kontak / WA',
+    serambi_area: 'Area',
+    serambi_upcoming: 'Jadwal Serambi Berikutnya',
+    serambi_booked_badge: 'Jadwal Terbooking',
 };
 
 function escapeHtml(val) {
@@ -159,6 +202,26 @@ function formatDayDateForLocale(isoDate, localeTag) {
     }
 }
 
+function getLocalIsoDate(nowMs, timezone) {
+    try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: timezone || 'Asia/Jakarta',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).formatToParts(new Date(nowMs));
+        const y = parts.find((p) => p.type === 'year')?.value;
+        const m = parts.find((p) => p.type === 'month')?.value;
+        const d = parts.find((p) => p.type === 'day')?.value;
+        if (y && m && d) {
+            return `${y}-${m}-${d}`;
+        }
+    } catch {
+        // fallback below
+    }
+    return new Date(nowMs).toISOString().slice(0, 10);
+}
+
 async function initTvPlayer() {
     const root = document.getElementById('tvPlayerRoot');
     const initialEl = document.getElementById('tvInitialSnapshot');
@@ -207,6 +270,8 @@ async function initTvPlayer() {
     let tickerPauseUntilMs = 0;
     let quoteIdx = 0;
     let lastQuoteSwapMs = performance.now();
+    let currentFormattedClock = '--:--';
+    let lastActiveSlideSignature = '';
 
     const els = {
         stageBackdrop: document.getElementById('tvStageBackdrop'),
@@ -217,6 +282,8 @@ async function initTvPlayer() {
         mosqueAddress: document.getElementById('tvMosqueAddress'),
         mosqueContact: document.getElementById('tvMosqueContact'),
         clock: document.getElementById('tvClock'),
+        clockHour: document.getElementById('tvClockHour'),
+        clockMinute: document.getElementById('tvClockMinute'),
         gregorianDate: document.getElementById('tvGregorianDate'),
         hijriDate: document.getElementById('tvHijriDate'),
         nextPrayerName: document.getElementById('tvNextPrayerName'),
@@ -260,6 +327,58 @@ async function initTvPlayer() {
         return snapshot?.ui_labels?.prayers?.[key] ?? PRAYER_NAMES_ID[key] ?? key;
     }
 
+    function filterActiveTimeboundItems(slide, nowMs) {
+        const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+        const todayIso = getLocalIsoDate(nowMs, tz);
+        const d = slide?.data || {};
+
+        if (slide?.type === 'ramadan_tarawih' || slide?.type === 'ramadan_kuliah_subuh' || slide?.type === 'ramadan_buka_bersama') {
+            return (d.entries || []).filter((e) => {
+                if (!e.switch_at_utc) return true;
+                const ts = Date.parse(e.switch_at_utc);
+                return Number.isNaN(ts) || nowMs < ts;
+            });
+        }
+
+        if (slide?.type === 'serambi_booking') {
+            return (d.bookings || []).filter((b) => {
+                if (b.display_from_date && String(b.display_from_date) > todayIso) {
+                    return false;
+                }
+                if (b.ends_at_utc) {
+                    const endTs = Date.parse(b.ends_at_utc);
+                    if (!Number.isNaN(endTs) && nowMs >= endTs) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        return null;
+    }
+
+    function getActivePlaylist(nowMs = clock.nowMs()) {
+        return (snapshot.playlist || []).filter((slide) => {
+            const items = filterActiveTimeboundItems(slide, nowMs);
+            return items === null || items.length > 0;
+        });
+    }
+
+    function computeDynamicSlideSignature(slide, nowMs) {
+        if (!slide) return '';
+        const items = filterActiveTimeboundItems(slide, nowMs);
+        if (items === null) return '';
+        if (items.length === 0) return `${slide.slide_key}:empty`;
+        const first = items[0];
+        if (slide.type === 'serambi_booking') {
+            const startMs = first.starts_at_utc ? Date.parse(first.starts_at_utc) : NaN;
+            const live = !Number.isNaN(startMs) && nowMs >= startMs ? 'live' : 'soon';
+            return `${slide.slide_key}:${first.id}:${live}:${items.length}`;
+        }
+        return `${slide.slide_key}:${first.ramadan_day || ''}:${first.date || ''}:${items.length}`;
+    }
+
     function collectMediaUrls(snap) {
         const urls = [];
         if (snap.mosque?.logo_url) urls.push(snap.mosque.logo_url);
@@ -272,7 +391,35 @@ async function initTvPlayer() {
         return urls;
     }
 
+    function applyThemeAndTimeMode(nowMs = clock.nowMs()) {
+        const rawTheme = String(snapshot.display_settings?.theme || 'navy');
+        const safeTheme = ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'navy';
+        const timeMode = resolveTimeMode(snapshot, nowMs);
+
+        if (document.documentElement.dataset.theme !== safeTheme) {
+            document.documentElement.dataset.theme = safeTheme;
+        }
+        if (document.documentElement.dataset.timeMode !== timeMode) {
+            document.documentElement.dataset.timeMode = timeMode;
+        }
+        if (root.dataset.theme !== safeTheme) {
+            root.dataset.theme = safeTheme;
+        }
+        if (root.dataset.timeMode !== timeMode) {
+            root.dataset.timeMode = timeMode;
+        }
+        if (els.worshipOverlay) {
+            if (els.worshipOverlay.dataset.theme !== safeTheme) {
+                els.worshipOverlay.dataset.theme = safeTheme;
+            }
+            if (els.worshipOverlay.dataset.timeMode !== timeMode) {
+                els.worshipOverlay.dataset.timeMode = timeMode;
+            }
+        }
+    }
+
     function applyMosqueHeader() {
+        applyThemeAndTimeMode();
         const m = snapshot.mosque || {};
         els.mosqueName.textContent = m.name || 'Masjid';
         els.mosqueAddress.textContent = m.short_address || '';
@@ -348,9 +495,17 @@ async function initTvPlayer() {
     function renderPrayerRows(resolvedState) {
         const times = snapshot.prayer_schedule?.times || {};
         const utcObligatory = snapshot.prayer_schedule?.utc_obligatory || {};
+        const iqamahRules = snapshot.prayer_schedule?.rules?.iqamah_minutes || {};
         const verified = snapshot.prayer_schedule?.verification_status === 'verified';
         const nowMs = clock.nowMs();
+        const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+        const nowLocalMin = getLocalMinutesOfDay(nowMs, tz);
         const obligatoryKeys = new Set(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+        const countdownLabels = {
+            hours_short: tvLabel('hours_short'),
+            minutes_short: tvLabel('minutes_short'),
+            remaining_suffix: tvLabel('remaining_suffix'),
+        };
 
         for (const key of Object.keys(PRAYER_NAMES_ID)) {
             if (key === 'jumuah') continue;
@@ -358,48 +513,75 @@ async function initTvPlayer() {
             const timeEl = document.querySelector(`[data-prayer-time="${key}"]`);
             const badgeEl = document.querySelector(`[data-prayer-badge="${key}"]`);
             const countdownEl = document.querySelector(`[data-prayer-countdown="${key}"]`);
+            const statusEl = document.querySelector(`[data-prayer-status="${key}"]`);
+            const iqamahEl = document.querySelector(`[data-prayer-iqamah="${key}"]`);
             if (!row || !timeEl || !badgeEl) continue;
 
             timeEl.textContent = verified && times[key] ? times[key] : '--:--';
 
             if (!obligatoryKeys.has(key)) {
+                if (key === 'imsak' || key === 'syuruq') {
+                    const refMin = verified ? parseTimeMinutes(times[key], null) : null;
+                    const refPassed = refMin !== null && refMin <= nowLocalMin;
+                    row.classList.toggle('tv-prayer-card-passed', refPassed);
+                }
                 continue;
             }
 
             const isCurrent = resolvedState.activePrayer === key && resolvedState.mode !== 'NORMAL';
-            const isNext = resolvedState.nextPrayer === key;
-            const isActive = isCurrent || isNext;
+            const isNext = !isCurrent && resolvedState.nextPrayer === key;
             const prayerAtMs = utcObligatory[key] ? Date.parse(utcObligatory[key]) : NaN;
-            const isPassed = verified && !isActive && !Number.isNaN(prayerAtMs) && prayerAtMs <= nowMs;
+            const isPassed = verified && !isCurrent && !isNext && !Number.isNaN(prayerAtMs) && prayerAtMs <= nowMs;
 
-            row.classList.toggle('tv-prayer-card-active', isActive);
+            row.classList.toggle('tv-prayer-card-current', isCurrent);
+            row.classList.toggle('tv-prayer-card-next', isNext);
             row.classList.toggle('tv-prayer-card-passed', isPassed);
 
+            if (statusEl) {
+                if (isCurrent) {
+                    statusEl.textContent = tvLabel('current_badge');
+                    statusEl.classList.remove('hidden');
+                } else if (isNext) {
+                    statusEl.textContent = tvLabel('towards');
+                    statusEl.classList.remove('hidden');
+                } else {
+                    statusEl.textContent = '';
+                    statusEl.classList.add('hidden');
+                }
+            }
+
             if (countdownEl) {
-                if (isActive && verified) {
+                if ((isCurrent || isNext) && verified) {
                     const sec = isCurrent && resolvedState.remainingSeconds > 0
                         ? resolvedState.remainingSeconds
                         : (resolvedState.nextPrayerAtMs ? Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000)) : 0);
-                    countdownEl.textContent = `-${formatCountdown(sec, true)}`;
-                    countdownEl.classList.remove('invisible');
+                    const formatted = formatCountdownWords(sec, countdownLabels);
+                    countdownEl.textContent = formatted.text;
+                    countdownEl.classList.remove('hidden');
+                    row.classList.toggle('tv-prayer-card-urgent', formatted.urgent);
                 } else {
-                    countdownEl.textContent = '--:--:--';
-                    countdownEl.classList.add('invisible');
+                    countdownEl.textContent = '';
+                    countdownEl.classList.add('hidden');
+                    row.classList.remove('tv-prayer-card-urgent');
                 }
+            }
+
+            if (iqamahEl) {
+                const iqamahMin = Number(iqamahRules[key] ?? 0);
+                const iqamahTime = verified && times[key] && iqamahMin > 0
+                    ? addMinutesToTimeString(times[key], iqamahMin)
+                    : null;
+                iqamahEl.textContent = iqamahTime ? `${tvLabel('iqamah_label')} ${iqamahTime}` : '';
             }
 
             if (isCurrent) {
                 badgeEl.textContent = tvLabel('current_badge');
-                badgeEl.classList.remove('invisible');
             } else if (isNext) {
                 badgeEl.textContent = tvLabel('next_badge');
-                badgeEl.classList.remove('invisible');
             } else if (isPassed) {
                 badgeEl.textContent = tvLabel('passed_badge');
-                badgeEl.classList.remove('invisible');
             } else {
                 badgeEl.textContent = tvLabel('schedule_badge');
-                badgeEl.classList.add('invisible');
             }
         }
 
@@ -621,6 +803,264 @@ async function initTvPlayer() {
             `;
         }
 
+        if (slide.type === 'ramadan_tarawih') {
+            const nowMs = clock.nowMs();
+            const localeTag = activeLocaleTag();
+            const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+            const todayIso = getLocalIsoDate(nowMs, tz);
+            const entries = filterActiveTimeboundItems(slide, nowMs) || [];
+            const active = entries[0];
+            if (!active) return '';
+            const upcoming = entries.slice(1, 5);
+            const isTonight = active.date === todayIso;
+            const badgeClass = isTonight ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
+            const badgeText = isTonight ? tvLabel('tarawih_tonight') : tvLabel('tarawih_next');
+
+            return `
+                <div class="flex h-full min-h-0 flex-col tv-gap-md">
+                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
+                            ${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(active.ramadan_day)} / ${escapeHtml(d.duration_days || 30)} ${escapeHtml(tvLabel('ramadan_nights_unit'))}
+                        </span>
+                    </div>
+                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.35fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
+                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
+                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
+                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">${escapeHtml(active.time_label || "Ba'da Isya")}</span>
+                            </div>
+                            <div class="flex flex-col tv-gap-sm my-auto">
+                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('tarawih_speaker'))}</p>
+                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name)}</p>
+                                ${active.topic ? `<p class="tv-slide-body font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.topic)}</p>` : ''}
+                            </div>
+                            <div class="tv-slide-meta tv-divider-top flex flex-wrap items-center justify-between font-bold text-[var(--color-ink-secondary)]">
+                                <span>${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(active.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))} ${escapeHtml(d.hijri_year || '')} H</span>
+                                <span>${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
+                            </div>
+                        </div>
+                        ${upcoming.length > 0 ? `
+                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
+                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('tarawih_upcoming'))}</p>
+                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
+                                    ${upcoming.map((item) => `
+                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
+                                            <div class="flex items-center justify-between tv-gap-sm">
+                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(item.ramadan_day)}</span>
+                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                            </div>
+                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (slide.type === 'ramadan_kuliah_subuh') {
+            const nowMs = clock.nowMs();
+            const localeTag = activeLocaleTag();
+            const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+            const todayIso = getLocalIsoDate(nowMs, tz);
+            const entries = filterActiveTimeboundItems(slide, nowMs) || [];
+            const active = entries[0];
+            if (!active) return '';
+            const upcoming = entries.slice(1, 5);
+            const isToday = active.date === todayIso;
+            const badgeClass = isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
+            const badgeText = isToday ? tvLabel('kuliah_subuh_today') : tvLabel('kuliah_subuh_next');
+
+            return `
+                <div class="flex h-full min-h-0 flex-col tv-gap-md">
+                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
+                            ${escapeHtml(active.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))} · ${escapeHtml(active.time_label || "Ba'da Subuh")}
+                        </span>
+                    </div>
+                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.35fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
+                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
+                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
+                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
+                            </div>
+                            <div class="flex flex-col tv-gap-sm my-auto">
+                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('kuliah_subuh_speaker'))}</p>
+                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name)}</p>
+                                ${active.topic ? `<p class="tv-slide-meta font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.topic)}</p>` : ''}
+                            </div>
+                            <div class="tv-ramadan-mc-box flex items-center justify-between bg-[var(--color-surface-subtle)]">
+                                <span class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('kuliah_subuh_mc'))}</span>
+                                <span class="tv-text-lg font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.mc_name || '-')}</span>
+                            </div>
+                        </div>
+                        ${upcoming.length > 0 ? `
+                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
+                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('kuliah_subuh_upcoming'))}</p>
+                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
+                                    ${upcoming.map((item) => `
+                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
+                                            <div class="flex items-center justify-between tv-gap-sm">
+                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(item.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))}</span>
+                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                            </div>
+                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name)}</p>
+                                            ${item.mc_name ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">MC: ${escapeHtml(item.mc_name)}</p>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (slide.type === 'ramadan_buka_bersama') {
+            const nowMs = clock.nowMs();
+            const localeTag = activeLocaleTag();
+            const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+            const todayIso = getLocalIsoDate(nowMs, tz);
+            const entries = filterActiveTimeboundItems(slide, nowMs) || [];
+            const active = entries[0];
+            if (!active) return '';
+            const upcoming = entries.slice(1, 5);
+            const isToday = active.date === todayIso;
+            const badgeClass = isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
+            const badgeText = isToday ? tvLabel('buka_bersama_today') : tvLabel('buka_bersama_next');
+
+            return `
+                <div class="flex h-full min-h-0 flex-col tv-gap-md">
+                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('every_friday_ramadan'))}</span>
+                    </div>
+                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.28fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
+                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
+                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
+                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">
+                                    ${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(active.friday_index)} · ${escapeHtml(formatDayDateForLocale(active.date, localeTag))}
+                                </span>
+                            </div>
+                            <div class="flex flex-col tv-gap-sm my-auto">
+                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('buka_bersama_speaker'))}</p>
+                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name || active.title)}</p>
+                                ${active.speaker_name && active.title ? `<p class="tv-slide-meta font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.title)}</p>` : ''}
+                                <p class="tv-text-md font-bold text-[var(--color-brand-primary)]">
+                                    ${escapeHtml(active.start_time || '16:30')} WIB ${active.venue ? `· ${escapeHtml(active.venue)}` : ''}
+                                </p>
+                            </div>
+                            <div class="tv-ramadan-mc-box flex items-center justify-between bg-[var(--color-surface-subtle)]">
+                                <span class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('buka_bersama_mc'))}</span>
+                                <span class="tv-text-lg font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.mc_name || '-')}</span>
+                            </div>
+                        </div>
+                        ${upcoming.length > 0 ? `
+                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
+                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('buka_bersama_upcoming'))}</p>
+                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
+                                    ${upcoming.map((item) => `
+                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
+                                            <div class="flex items-center justify-between tv-gap-sm">
+                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(item.friday_index)} (${escapeHtml(item.ramadan_day || '')} ${escapeHtml(tvLabel('ramadan_day_suffix'))})</span>
+                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                            </div>
+                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name || item.title)}</p>
+                                            ${item.mc_name ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">MC: ${escapeHtml(item.mc_name)}</p>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (slide.type === 'serambi_booking') {
+            const nowMs = clock.nowMs();
+            const localeTag = activeLocaleTag();
+            const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+            const todayIso = getLocalIsoDate(nowMs, tz);
+            const bookings = filterActiveTimeboundItems(slide, nowMs) || [];
+            const active = bookings[0];
+            if (!active) return '';
+            const upcoming = bookings.slice(1, 5);
+
+            const startMs = active.starts_at_utc ? Date.parse(active.starts_at_utc) : NaN;
+            const isOngoing = !Number.isNaN(startMs) && nowMs >= startMs;
+            const isToday = active.booking_date === todayIso;
+            const statusClass = isOngoing
+                ? 'tv-serambi-badge-live'
+                : (isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next');
+            const statusText = isOngoing
+                ? tvLabel('serambi_ongoing')
+                : (isToday ? tvLabel('serambi_today') : tvLabel('serambi_scheduled'));
+
+            return `
+                <div class="flex h-full min-h-0 flex-col tv-gap-md">
+                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
+                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
+                            ${escapeHtml(bookings.length)} ${escapeHtml(tvLabel('serambi_booked_badge'))}
+                        </span>
+                    </div>
+                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.28fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
+                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
+                                <div class="flex flex-wrap items-center tv-gap-sm">
+                                    <span class="tv-ramadan-badge ${statusClass} font-bold uppercase tracking-wide">${escapeHtml(statusText)}</span>
+                                    <span class="tv-serambi-cat-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-ink-secondary)]">${escapeHtml(active.category_label || active.category)}</span>
+                                </div>
+                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(active.area_name)}</span>
+                            </div>
+
+                            <div class="flex flex-col tv-gap-sm my-auto">
+                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.event_name)}</p>
+                                <p class="tv-text-kicker font-bold tabular-nums text-[var(--color-brand-primary)]">
+                                    ${escapeHtml(formatDayDateForLocale(active.booking_date, localeTag))} · ${escapeHtml(active.start_time)} – ${escapeHtml(active.end_time)} WIB
+                                </p>
+                                ${active.notes ? `<p class="tv-slide-meta font-medium text-[var(--color-ink-secondary)]">${escapeHtml(active.notes)}</p>` : ''}
+                            </div>
+
+                            <div class="tv-ramadan-mc-box grid grid-cols-2 tv-gap-sm bg-[var(--color-surface-subtle)]">
+                                <div class="min-w-0">
+                                    <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_organizer'))}</p>
+                                    <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.organizer_name)}</p>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_contact'))}</p>
+                                    <p class="tv-text-md truncate font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(active.contact_name)} · ${escapeHtml(active.contact_phone)}</p>
+                                </div>
+                            </div>
+                        </div>
+                        ${upcoming.length > 0 ? `
+                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
+                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_upcoming'))}</p>
+                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
+                                    ${upcoming.map((b) => `
+                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
+                                            <div class="flex items-center justify-between tv-gap-sm">
+                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatShortDateForLocale(b.booking_date, localeTag))} · ${escapeHtml(b.start_time)}–${escapeHtml(b.end_time)}</span>
+                                                <span class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(b.area_name)}</span>
+                                            </div>
+                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(b.event_name)}</p>
+                                            <p class="tv-text-label truncate font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(b.organizer_name)} · WA: ${escapeHtml(b.contact_phone)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
         if (slide.type === 'ramadan_activity' || slide.type === 'ramadan_finance') {
             const itemsHtml = slide.type === 'ramadan_activity'
                 ? (d.activities || []).slice(0, 4).map((a) => `
@@ -688,13 +1128,15 @@ async function initTvPlayer() {
     }
 
     function renderCurrentSlide() {
-        const slides = snapshot.playlist || [];
+        const nowMs = clock.nowMs();
+        const slides = getActivePlaylist(nowMs);
         if (slides.length === 0) {
             if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
             root.classList.remove('tv-is-gallery');
             els.slideCategory.textContent = tvLabel('mosque_identity');
             els.slideCounter.textContent = '';
             els.slideDots.innerHTML = '';
+            lastActiveSlideSignature = '';
             els.slideContent.innerHTML = `
                 <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
                     <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(snapshot.mosque?.name || 'Masjid')}</h2>
@@ -709,6 +1151,7 @@ async function initTvPlayer() {
         }
 
         const slide = slides[currentSlideIdx];
+        lastActiveSlideSignature = computeDynamicSlideSignature(slide, nowMs);
         els.slideContent.style.opacity = '0';
 
         window.setTimeout(() => {
@@ -723,7 +1166,7 @@ async function initTvPlayer() {
 
             els.slideCounter.textContent = `${currentSlideIdx + 1} / ${slides.length}`;
             els.slideDots.innerHTML = slides.slice(0, 12).map((_, idx) =>
-                `<span class="tv-slide-dot rounded-full bg-[var(--color-border-strong)] transition-all duration-200 ${idx === currentSlideIdx ? 'tv-slide-dot-active' : ''}"></span>`
+                `<span class="tv-slide-dot rounded-full transition-all duration-200 ${idx === currentSlideIdx ? 'tv-slide-dot-active' : ''}"></span>`
             ).join('');
 
             const imgs = els.slideContent.querySelectorAll('img');
@@ -747,8 +1190,9 @@ async function initTvPlayer() {
         const safeMs = Math.max(15, Math.min(90, Number(durationSec) || 25)) * 1000;
         slideTimer = window.setTimeout(() => {
             const paused = Boolean(snapshot.display_settings?.playlist_paused);
-            if (!paused && lastMode === 'NORMAL' && (snapshot.playlist || []).length > 1) {
-                currentSlideIdx = (currentSlideIdx + 1) % snapshot.playlist.length;
+            const activeSlides = getActivePlaylist();
+            if (!paused && lastMode === 'NORMAL' && activeSlides.length > 1) {
+                currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
                 renderCurrentSlide();
             } else {
                 scheduleNextSlide(durationSec);
@@ -811,7 +1255,7 @@ async function initTvPlayer() {
             const showDimClock = Boolean(snapshot.prayer_schedule?.rules?.show_dim_clock);
             els.dimClock.classList.toggle('hidden', !showDimClock);
             if (showDimClock) {
-                els.dimClock.textContent = els.clock.textContent;
+                els.dimClock.textContent = currentFormattedClock;
             }
         } else if (state.mode === 'PRE_ADHAN') {
             const pName = prayerNameLabel(state.activePrayer);
@@ -856,12 +1300,13 @@ async function initTvPlayer() {
 
     function updateClockAndState() {
         const nowMs = clock.nowMs();
+        applyThemeAndTimeMode(nowMs);
         const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
         const locale = (snapshot.display_settings?.display_language || 'id') === 'en' ? 'en-GB' : 'id-ID';
         const dateObj = new Date(nowMs);
 
         try {
-            els.clock.textContent = new Intl.DateTimeFormat('en-GB', {
+            currentFormattedClock = new Intl.DateTimeFormat('en-GB', {
                 timeZone: tz,
                 hour: '2-digit',
                 minute: '2-digit',
@@ -876,7 +1321,15 @@ async function initTvPlayer() {
                 year: 'numeric',
             }).format(dateObj);
         } catch {
-            els.clock.textContent = dateObj.toTimeString().slice(0, 5);
+            currentFormattedClock = dateObj.toTimeString().slice(0, 5);
+        }
+
+        const [hh, mm] = currentFormattedClock.split(':');
+        if (els.clockHour && els.clockMinute && hh && mm) {
+            els.clockHour.textContent = hh;
+            els.clockMinute.textContent = mm;
+        } else if (els.clock) {
+            els.clock.textContent = currentFormattedClock;
         }
 
         els.hijriDate.textContent = snapshot.calendar?.hijri_date || '';
@@ -885,6 +1338,16 @@ async function initTvPlayer() {
         renderPrayerRows(resolved);
         applyModeOverlays(resolved);
         updateQuoteBar(false);
+
+        // Live rollover for time-bound slides (Tarawih / Kuliah Subuh / Buka Bersama / Serambi Booking)
+        if (resolved.mode === 'NORMAL') {
+            const activeSlides = getActivePlaylist(nowMs);
+            const currentSlide = activeSlides[currentSlideIdx];
+            const nextSig = computeDynamicSlideSignature(currentSlide, nowMs);
+            if (lastActiveSlideSignature !== '' && nextSig !== lastActiveSlideSignature) {
+                renderCurrentSlide();
+            }
+        }
     }
 
     function stepTicker(nowPerf) {
@@ -968,13 +1431,14 @@ async function initTvPlayer() {
             applyMosqueHeader();
             updateClockAndState();
 
-            if (skipTriggered && (snapshot.playlist || []).length > 1) {
+            const activeSlides = getActivePlaylist();
+            if (skipTriggered && activeSlides.length > 1) {
                 lastSkipNonce = newSkipNonce;
-                currentSlideIdx = (currentSlideIdx + 1) % snapshot.playlist.length;
+                currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
                 renderCurrentSlide();
             } else if (versionChanged || checksumChanged || emergencyChanged) {
                 lastSkipNonce = newSkipNonce;
-                if (currentSlideIdx >= (snapshot.playlist || []).length) {
+                if (currentSlideIdx >= activeSlides.length) {
                     currentSlideIdx = 0;
                 }
                 renderCurrentSlide();

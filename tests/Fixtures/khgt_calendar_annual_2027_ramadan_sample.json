@@ -1,0 +1,64 @@
+{
+    "success": true,
+    "data": [
+        {
+            "hijri_month": "Ramadhan",
+            "hijri_month_name": "Ramadhan",
+            "hijri_year": 1448,
+            "tanggal_masehi": "2027-02-08",
+            "status": "PKG 1",
+            "calendar_mode": "khgt_default",
+            "source": "official_database",
+            "days": [
+                null,
+                { "gregorian_date": 8, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 1, "hijri_date": 1, "pasaran": "Legi" },
+                { "gregorian_date": 9, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 2, "hijri_date": 2, "pasaran": "Pahing" },
+                { "gregorian_date": 10, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 3, "hijri_date": 3, "pasaran": "Pon" },
+                { "gregorian_date": 11, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 4, "hijri_date": 4, "pasaran": "Wage" },
+                { "gregorian_date": 12, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 5, "hijri_date": 5, "pasaran": "Kliwon" },
+                { "gregorian_date": 13, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 6, "hijri_date": 6, "pasaran": "Legi" },
+                { "gregorian_date": 14, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 0, "hijri_date": 7, "pasaran": "Pahing" },
+                { "gregorian_date": 15, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 1, "hijri_date": 8, "pasaran": "Pon" },
+                { "gregorian_date": 16, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 2, "hijri_date": 9, "pasaran": "Wage" },
+                { "gregorian_date": 17, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 3, "hijri_date": 10, "pasaran": "Kliwon" },
+                { "gregorian_date": 18, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 4, "hijri_date": 11, "pasaran": "Legi" },
+                { "gregorian_date": 19, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 5, "hijri_date": 12, "pasaran": "Pahing" },
+                { "gregorian_date": 20, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 6, "hijri_date": 13, "pasaran": "Pon" },
+                { "gregorian_date": 21, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 0, "hijri_date": 14, "pasaran": "Wage" },
+                { "gregorian_date": 22, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 1, "hijri_date": 15, "pasaran": "Kliwon" },
+                { "gregorian_date": 23, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 2, "hijri_date": 16, "pasaran": "Legi" },
+                { "gregorian_date": 24, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 3, "hijri_date": 17, "pasaran": "Pahing" },
+                { "gregorian_date": 25, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 4, "hijri_date": 18, "pasaran": "Pon" },
+                { "gregorian_date": 26, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 5, "hijri_date": 19, "pasaran": "Wage" },
+                { "gregorian_date": 27, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 6, "hijri_date": 20, "pasaran": "Kliwon" },
+                { "gregorian_date": 28, "gregorian_month": 1, "gregorian_year": 2027, "day_index": 0, "hijri_date": 21, "pasaran": "Legi" },
+                { "gregorian_date": 1, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 1, "hijri_date": 22, "pasaran": "Pahing" },
+                { "gregorian_date": 2, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 2, "hijri_date": 23, "pasaran": "Pon" },
+                { "gregorian_date": 3, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 3, "hijri_date": 24, "pasaran": "Wage" },
+                { "gregorian_date": 4, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 4, "hijri_date": 25, "pasaran": "Kliwon" },
+                { "gregorian_date": 5, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 5, "hijri_date": 26, "pasaran": "Legi" },
+                { "gregorian_date": 6, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 6, "hijri_date": 27, "pasaran": "Pahing" },
+                { "gregorian_date": 7, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 0, "hijri_date": 28, "pasaran": "Pon" },
+                { "gregorian_date": 8, "gregorian_month": 2, "gregorian_year": 2027, "day_index": 1, "hijri_date": 29, "pasaran": "Wage" }
+            ]
+        },
+        {
+            "hijri_month": "Syawal",
+            "hijri_month_name": "Syawal",
+            "hijri_year": 1448,
+            "tanggal_masehi": "2027-03-09",
+            "status": "PKG 1",
+            "calendar_mode": "khgt_default",
+            "source": "official_database",
+            "days": []
+        }
+    ],
+    "meta": {
+        "start_year": 2027,
+        "end_year": 2027,
+        "year_type": "masehi",
+        "calendar_mode": "khgt_default",
+        "total_months": 2,
+        "source": "official_database"
+    }
+}

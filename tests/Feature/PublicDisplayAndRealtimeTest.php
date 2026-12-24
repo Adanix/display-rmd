@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\NoticeSeverity;
 use App\Models\DisplayOverride;
+use App\Models\DisplaySetting;
 use App\Models\Mosque;
+use App\Models\Role;
 use App\Models\RunningText;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
@@ -130,5 +132,97 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         $relativeUrl = (string) parse_url($refreshedLogoUrl, PHP_URL_PATH).'?'.(string) parse_url($refreshedLogoUrl, PHP_URL_QUERY);
         $this->get($relativeUrl)->assertOk();
+    }
+
+    public function test_public_display_renders_new_theme_prayer_elements_and_admin_theme_settings(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid An-Nur', 'timezone' => 'Asia/Jakarta']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        // Default theme (navy), prayer icons, iqamah slots, status pills, blinking colon, and no checkmark badge
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="navy"', false)
+            ->assertSee('data-time-mode="', false)
+            ->assertSee('tv-clock-colon', false)
+            ->assertSee('tv-prayer-card-icon', false)
+            ->assertSee('tv-prayer-tone-subuh', false)
+            ->assertSee('tv-prayer-tone-maghrib', false)
+            ->assertSee('data-prayer-status="ashar"', false)
+            ->assertSee('data-prayer-iqamah="ashar"', false)
+            ->assertDontSee('✓ SELESAI')
+            ->assertDontSee('✓ DONE');
+
+        $snap = $this->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('display_settings.theme', 'navy')
+            ->assertJsonPath('display_settings.auto_night_mode', true)
+            ->assertJsonPath('ui_labels.tv.towards', 'Menuju')
+            ->assertJsonPath('ui_labels.tv.hours_short', 'jam')
+            ->assertJsonPath('ui_labels.tv.minutes_short', 'menit')
+            ->assertJsonPath('ui_labels.tv.remaining_suffix', 'lagi')
+            ->assertJsonPath('ui_labels.tv.iqamah_label', 'Iqamah')
+            ->assertJsonPath('ui_labels.tv.passed_badge', 'Selesai')
+            ->json();
+
+        $this->assertStringNotContainsString('✓', (string) ($snap['ui_labels']['tv']['passed_badge'] ?? ''));
+
+        // Admin updates theme to 'paper' and disables auto_night_mode -> forces bright day mode
+        $this->actingAs($admin)
+            ->put(route('admin.display.settings.update'), [
+                'default_slide_duration_seconds' => 25,
+                'ticker_speed_px_per_sec' => 55,
+                'ticker_pause_seconds' => 2,
+                'ticker_static_interval_seconds' => 12,
+                'ticker_separator' => '•',
+                'ticker_font_scale' => 'normal',
+                'theme' => 'paper',
+                'auto_night_mode' => '0',
+                'display_language' => 'id',
+                'show_ticker' => '1',
+            ])
+            ->assertRedirect();
+
+        $setting = DisplaySetting::query()->where('mosque_id', $mosque->id)->firstOrFail();
+        $this->assertSame('paper', $setting->settings['theme']);
+        $this->assertFalse($setting->settings['auto_night_mode']);
+
+        $this->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('display_settings.theme', 'paper')
+            ->assertJsonPath('display_settings.auto_night_mode', false);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="paper"', false)
+            ->assertSee('data-time-mode="day"', false);
+
+        // Admin display settings & preview pages render cleanly with theme options
+        $this->actingAs($admin)
+            ->get(route('admin.display.settings.edit'))
+            ->assertOk()
+            ->assertSee('Tema Warna Layar TV')
+            ->assertSee('Mode siang/malam otomatis');
+
+        $this->actingAs($admin)
+            ->get(route('admin.display.preview'))
+            ->assertOk()
+            ->assertSee('Pratinjau Tema:');
+
+        // Invalid theme value is rejected by validation
+        $this->actingAs($admin)
+            ->put(route('admin.display.settings.update'), [
+                'default_slide_duration_seconds' => 25,
+                'ticker_speed_px_per_sec' => 55,
+                'ticker_pause_seconds' => 2,
+                'ticker_static_interval_seconds' => 12,
+                'theme' => 'neon-ai-purple',
+                'display_language' => 'id',
+            ])
+            ->assertSessionHasErrors('theme');
     }
 }

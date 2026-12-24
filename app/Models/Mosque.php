@@ -70,6 +70,16 @@ class Mosque extends Model
         return $this->hasMany(KultumSchedule::class);
     }
 
+    public function serambiBookings(): HasMany
+    {
+        return $this->hasMany(SerambiBooking::class);
+    }
+
+    public function ramadanSeasons(): HasMany
+    {
+        return $this->hasMany(RamadanSeason::class);
+    }
+
     public function fundAccounts(): HasMany
     {
         return $this->hasMany(FundAccount::class);

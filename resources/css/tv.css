@@ -9,31 +9,478 @@
     --font-sans: 'Atkinson Hyperlegible', Arial, ui-sans-serif, system-ui, sans-serif;
     --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', Georgia, serif;
 
-    /* Deep Mosque Emerald & Warm Matte Gold — TV Display */
-    --color-canvas: #071612;
-    --color-surface: #0D251E;
-    --color-surface-subtle: #14352B;
-    --color-ink-primary: #F5F7F2;
-    --color-ink-secondary: #B8D0C6;
-    --color-ink-muted: #8FAE9F;
-    --color-brand-primary: #E4BA5E;
-    --color-brand-hover: #F0CC7A;
-    --color-brand-deep: #0A1D17;
-    --color-brand-on-primary: #071612;
-    --color-accent-steel: #2E9B74;
-    --color-border-subtle: #1F473A;
-    --color-border-strong: #2F6654;
-    --color-dim-black: #030907;
-    --color-dim-ink: #203830;
-    --color-success-fg: #5EE3A9;
-    --color-warning-bg: #3A2E14;
-    --color-warning-fg: #F5C76B;
-    --color-danger-bg: #8F2424;
-    --color-danger-fg: #F79088;
-    --color-danger-light: #3B1C1F;
+    /* Default Theme A1: "Papan Stasiun" — Bright Light Canvas, Deep Navy & Kuning Kunyit */
+    --color-canvas: #EDF2F8;
+    --color-surface: #FFFFFF;
+    --color-surface-subtle: #E1EAF4;
+    --color-header-bg: #153156;
+    --color-header-ink: #FFFFFF;
+    --color-header-sub: #D1DFF2;
+    --color-header-accent: #FFD046;
+    --color-header-border: #2C5282;
+
+    --color-ink-primary: #0F2340;
+    --color-ink-secondary: #334E6E;
+    --color-ink-muted: #4E6785;
+
+    --color-brand-primary: #16579C;
+    --color-brand-hover: #1D6AC0;
+    --color-brand-deep: #B5432F;
+    --color-brand-on-primary: #FFFFFF;
+    --color-accent-steel: #2563EB;
+
+    --color-highlight: #F5B800;
+    --color-on-highlight: #0E2240;
+    --color-highlight-border: #153156;
+    --color-highlight-pill-bg: #0E2240;
+    --color-highlight-pill-ink: #FFE066;
+
+    --color-current: #0F6E6E;
+    --color-on-current: #FFFFFF;
+    --color-current-pill-bg: #084848;
+    --color-current-pill-ink: #E0F7F7;
+
+    --color-urgent-bg: #C83E0A;
+    --color-urgent-ink: #FFFFFF;
+
+    --color-passed-bg: #E4EBF3;
+    --color-passed-ink: #4E637D;
+    --color-passed-accent: #9FB1C7;
+
+    --color-ticker-bg: #B5432F;
+    --color-ticker-ink: #FFFFFF;
+    --color-ticker-border: #F5B800;
+
+    --color-quote-bg: #DFEAFA;
+    --color-quote-ink: #122B4A;
+
+    --color-border-subtle: #C9D7E8;
+    --color-border-strong: #9EB5CF;
+
+    --color-dim-black: #050A10;
+    --color-dim-ink: #263B52;
+
+    --color-success-fg: #0E7A4D;
+    --color-warning-bg: #FFF3D1;
+    --color-warning-fg: #995D00;
+    --color-danger-bg: #9E1F1F;
+    --color-danger-fg: #B82925;
+    --color-danger-light: #FCE8E8;
+
+    /* C1: Natural Per-Prayer Accent Colors (Daylight-Legible) */
+    --color-prayer-imsak: #5C6BC0;
+    --color-prayer-subuh: #2563EB;
+    --color-prayer-syuruq: #EA580C;
+    --color-prayer-dzuhur: #CA8A04;
+    --color-prayer-ashar: #D97706;
+    --color-prayer-maghrib: #C83232;
+    --color-prayer-isya: #3730A3;
 }
 
 @layer base {
+    /* A1 Navy — Night Mode (C5 Auto Evening Low-Glare) */
+    [data-theme='navy'][data-time-mode='night'] {
+        --color-canvas: #12243D;
+        --color-surface: #1B3457;
+        --color-surface-subtle: #24436E;
+        --color-header-bg: #0E1E34;
+        --color-header-ink: #FFFFFF;
+        --color-header-sub: #C9D8EE;
+        --color-header-accent: #FFD046;
+        --color-header-border: #2E5280;
+
+        --color-ink-primary: #F5F8FC;
+        --color-ink-secondary: #C9D9EE;
+        --color-ink-muted: #9CB5D6;
+
+        --color-brand-primary: #6BC0F7;
+        --color-brand-hover: #8AD0FA;
+        --color-brand-deep: #9E3424;
+        --color-brand-on-primary: #0E1E34;
+
+        --color-highlight: #F5B800;
+        --color-on-highlight: #0E1E34;
+        --color-highlight-border: #FFE07D;
+        --color-highlight-pill-bg: #0E1E34;
+        --color-highlight-pill-ink: #FFE07D;
+
+        --color-current: #168585;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #0B5656;
+        --color-current-pill-ink: #E0F7F7;
+
+        --color-urgent-bg: #D94E18;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #0E1D33;
+        --color-passed-ink: #8FA7C7;
+        --color-passed-accent: #324E73;
+
+        --color-ticker-bg: #9E3424;
+        --color-ticker-ink: #FFFFFF;
+        --color-ticker-border: #F5B800;
+
+        --color-quote-bg: #172E4E;
+        --color-quote-ink: #E8F0FA;
+
+        --color-border-subtle: #2A4B76;
+        --color-border-strong: #3C669B;
+
+        --color-success-fg: #6CE5B0;
+        --color-danger-fg: #FF968F;
+        --color-danger-light: #3B1C1F;
+
+        --color-prayer-imsak: #93A5FF;
+        --color-prayer-subuh: #60A5FA;
+        --color-prayer-syuruq: #FB923C;
+        --color-prayer-dzuhur: #FACC15;
+        --color-prayer-ashar: #FBBF24;
+        --color-prayer-maghrib: #F87171;
+        --color-prayer-isya: #A5B4FC;
+    }
+
+    /* A2 "Kertas Pengumuman" — Krem Terang, Teal & Terakota (Day) */
+    [data-theme='paper'] {
+        --color-canvas: #FBF7EE;
+        --color-surface: #FFFFFF;
+        --color-surface-subtle: #F2EBD9;
+        --color-header-bg: #0F5E5E;
+        --color-header-ink: #FFFFFF;
+        --color-header-sub: #D2ECEB;
+        --color-header-accent: #FFD88A;
+        --color-header-border: #1F7A7A;
+
+        --color-ink-primary: #1F2A2E;
+        --color-ink-secondary: #47555A;
+        --color-ink-muted: #627177;
+
+        --color-brand-primary: #B84A24;
+        --color-brand-hover: #CF5A31;
+        --color-brand-deep: #0B4F4F;
+        --color-brand-on-primary: #FFFFFF;
+
+        --color-highlight: #0F6B6B;
+        --color-on-highlight: #FFFFFF;
+        --color-highlight-border: #F5B800;
+        --color-highlight-pill-bg: #FFD88A;
+        --color-highlight-pill-ink: #0A3E3E;
+
+        --color-current: #C4572E;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #7A2F13;
+        --color-current-pill-ink: #FFF5EE;
+
+        --color-urgent-bg: #C43E1A;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #EFEAE0;
+        --color-passed-ink: #5A6569;
+        --color-passed-accent: #C4BBA8;
+
+        --color-ticker-bg: #0B4F4F;
+        --color-ticker-ink: #FFFDF8;
+        --color-ticker-border: #E08956;
+
+        --color-quote-bg: #F2EBD9;
+        --color-quote-ink: #1F2A2E;
+
+        --color-border-subtle: #DDD4C0;
+        --color-border-strong: #BEB29A;
+
+        --color-success-fg: #0F7549;
+        --color-danger-fg: #B82925;
+        --color-danger-light: #FCE8E8;
+    }
+
+    /* A2 Paper — Night Mode */
+    [data-theme='paper'][data-time-mode='night'] {
+        --color-canvas: #112527;
+        --color-surface: #183538;
+        --color-surface-subtle: #22484C;
+        --color-header-bg: #0C1D1F;
+        --color-header-ink: #FAF6EE;
+        --color-header-sub: #BCD8D9;
+        --color-header-accent: #F7B277;
+        --color-header-border: #2C5B60;
+
+        --color-ink-primary: #FAF6EE;
+        --color-ink-secondary: #C5DCDE;
+        --color-ink-muted: #96B7BA;
+
+        --color-brand-primary: #F2A46D;
+        --color-brand-hover: #F7BA8E;
+        --color-brand-deep: #8F3D22;
+        --color-brand-on-primary: #112527;
+
+        --color-highlight: #F0A84B;
+        --color-on-highlight: #112527;
+        --color-highlight-border: #FFE0A8;
+        --color-highlight-pill-bg: #112527;
+        --color-highlight-pill-ink: #FFD996;
+
+        --color-current: #1D8A8A;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #0E5555;
+        --color-current-pill-ink: #E0F7F7;
+
+        --color-urgent-bg: #D94E18;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #0E2022;
+        --color-passed-ink: #8BAFB2;
+        --color-passed-accent: #2E5256;
+
+        --color-ticker-bg: #8F3D22;
+        --color-ticker-ink: #FFFDF8;
+        --color-ticker-border: #F0A84B;
+
+        --color-quote-bg: #152E31;
+        --color-quote-ink: #FAF6EE;
+
+        --color-border-subtle: #264C50;
+        --color-border-strong: #36686E;
+
+        --color-success-fg: #6CE5B0;
+        --color-danger-fg: #FF968F;
+        --color-danger-light: #3B1C1F;
+
+        --color-prayer-imsak: #93A5FF;
+        --color-prayer-subuh: #60A5FA;
+        --color-prayer-syuruq: #FB923C;
+        --color-prayer-dzuhur: #FACC15;
+        --color-prayer-ashar: #FBBF24;
+        --color-prayer-maghrib: #F87171;
+        --color-prayer-isya: #A5B4FC;
+    }
+
+    /* A3 "Keramik Masjid Nusantara" — Hijau Sirih, Krem & Marun (Day) */
+    [data-theme='nusantara'] {
+        --color-canvas: #F1EFE4;
+        --color-surface: #FFFFFF;
+        --color-surface-subtle: #E6E3D3;
+        --color-header-bg: #2F5D50;
+        --color-header-ink: #FFFFFF;
+        --color-header-sub: #D5E6DF;
+        --color-header-accent: #F8C967;
+        --color-header-border: #447B6B;
+
+        --color-ink-primary: #1B2E28;
+        --color-ink-secondary: #415951;
+        --color-ink-muted: #5B736B;
+
+        --color-brand-primary: #8C3B2E;
+        --color-brand-hover: #A64839;
+        --color-brand-deep: #6E2C22;
+        --color-brand-on-primary: #FFFFFF;
+
+        --color-highlight: #EBA53A;
+        --color-on-highlight: #1B2E28;
+        --color-highlight-border: #2F5D50;
+        --color-highlight-pill-bg: #1B2E28;
+        --color-highlight-pill-ink: #F9D98A;
+
+        --color-current: #2F5D50;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #1C3D34;
+        --color-current-pill-ink: #E2F2EC;
+
+        --color-urgent-bg: #B93B22;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #E5E3D7;
+        --color-passed-ink: #566B63;
+        --color-passed-accent: #B5BEB8;
+
+        --color-ticker-bg: #6E2C22;
+        --color-ticker-ink: #FFFDF7;
+        --color-ticker-border: #EBA53A;
+
+        --color-quote-bg: #E6E3D3;
+        --color-quote-ink: #1B2E28;
+
+        --color-border-subtle: #D4D0BE;
+        --color-border-strong: #B5B09B;
+
+        --color-success-fg: #1B6B46;
+        --color-danger-fg: #A62626;
+        --color-danger-light: #FCE8E8;
+    }
+
+    /* A3 Nusantara — Night Mode */
+    [data-theme='nusantara'][data-time-mode='night'] {
+        --color-canvas: #1A2B25;
+        --color-surface: #233A32;
+        --color-surface-subtle: #2E4A40;
+        --color-header-bg: #14231E;
+        --color-header-ink: #F7F5EC;
+        --color-header-sub: #C6D9D1;
+        --color-header-accent: #F5C065;
+        --color-header-border: #3D6255;
+
+        --color-ink-primary: #F7F5EC;
+        --color-ink-secondary: #C9DBD4;
+        --color-ink-muted: #9AB4AA;
+
+        --color-brand-primary: #F2BA63;
+        --color-brand-hover: #F7CB82;
+        --color-brand-deep: #6E2C22;
+        --color-brand-on-primary: #1A2B25;
+
+        --color-highlight: #EBA53A;
+        --color-on-highlight: #1A2B25;
+        --color-highlight-border: #FFE09C;
+        --color-highlight-pill-bg: #1A2B25;
+        --color-highlight-pill-ink: #FFE09C;
+
+        --color-current: #9E3E30;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #69251B;
+        --color-current-pill-ink: #FDECE9;
+
+        --color-urgent-bg: #D94E18;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #15241F;
+        --color-passed-ink: #90A89F;
+        --color-passed-accent: #3A544B;
+
+        --color-ticker-bg: #6E2C22;
+        --color-ticker-ink: #FFFDF7;
+        --color-ticker-border: #EBA53A;
+
+        --color-quote-bg: #1F342D;
+        --color-quote-ink: #F7F5EC;
+
+        --color-border-subtle: #325247;
+        --color-border-strong: #477263;
+
+        --color-success-fg: #6CE5B0;
+        --color-danger-fg: #FF968F;
+        --color-danger-light: #3B1C1F;
+
+        --color-prayer-imsak: #93A5FF;
+        --color-prayer-subuh: #60A5FA;
+        --color-prayer-syuruq: #FB923C;
+        --color-prayer-dzuhur: #FACC15;
+        --color-prayer-ashar: #FBBF24;
+        --color-prayer-maghrib: #F87171;
+        --color-prayer-isya: #A5B4FC;
+    }
+
+    /* A4 "Kayu & Lampu Hangat" — Linen, Walnut, Amber & Teal (Day) */
+    [data-theme='walnut'] {
+        --color-canvas: #F5EFE6;
+        --color-surface: #FFFFFF;
+        --color-surface-subtle: #EBE1D2;
+        --color-header-bg: #3A2A22;
+        --color-header-ink: #FFF8EE;
+        --color-header-sub: #E0CBB4;
+        --color-header-accent: #F6B94D;
+        --color-header-border: #5B4438;
+
+        --color-ink-primary: #2B201A;
+        --color-ink-secondary: #544237;
+        --color-ink-muted: #6E5A4D;
+
+        --color-brand-primary: #1D6F66;
+        --color-brand-hover: #25877C;
+        --color-brand-deep: #3F4A2E;
+        --color-brand-on-primary: #FFFFFF;
+
+        --color-highlight: #F0A93B;
+        --color-on-highlight: #2A201B;
+        --color-highlight-border: #3A2A22;
+        --color-highlight-pill-bg: #2A201B;
+        --color-highlight-pill-ink: #FFD98A;
+
+        --color-current: #1D6F66;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #114A44;
+        --color-current-pill-ink: #DFF5F2;
+
+        --color-urgent-bg: #C43E1A;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #EAE2D6;
+        --color-passed-ink: #645449;
+        --color-passed-accent: #BFAEA0;
+
+        --color-ticker-bg: #3F4A2E;
+        --color-ticker-ink: #FFF8EE;
+        --color-ticker-border: #F0A93B;
+
+        --color-quote-bg: #EBE1D2;
+        --color-quote-ink: #2B201A;
+
+        --color-border-subtle: #DDD0BE;
+        --color-border-strong: #C2AF98;
+
+        --color-success-fg: #1B6B46;
+        --color-danger-fg: #B32824;
+        --color-danger-light: #FCE8E8;
+    }
+
+    /* A4 Walnut — Night Mode */
+    [data-theme='walnut'][data-time-mode='night'] {
+        --color-canvas: #2A201B;
+        --color-surface: #3A2D26;
+        --color-surface-subtle: #493930;
+        --color-header-bg: #221915;
+        --color-header-ink: #FFF6E9;
+        --color-header-sub: #D9C7B0;
+        --color-header-accent: #F5B74C;
+        --color-header-border: #614C40;
+
+        --color-ink-primary: #FFF6E9;
+        --color-ink-secondary: #DECDB8;
+        --color-ink-muted: #B8A38C;
+
+        --color-brand-primary: #73C2B6;
+        --color-brand-hover: #8ED4C9;
+        --color-brand-deep: #3F4A2E;
+        --color-brand-on-primary: #221915;
+
+        --color-highlight: #F0A93B;
+        --color-on-highlight: #221915;
+        --color-highlight-border: #FFD88A;
+        --color-highlight-pill-bg: #221915;
+        --color-highlight-pill-ink: #FFD88A;
+
+        --color-current: #2B7F75;
+        --color-on-current: #FFFFFF;
+        --color-current-pill-bg: #18554E;
+        --color-current-pill-ink: #E2F5F2;
+
+        --color-urgent-bg: #D94E18;
+        --color-urgent-ink: #FFFFFF;
+
+        --color-passed-bg: #221915;
+        --color-passed-ink: #A6927C;
+        --color-passed-accent: #57453A;
+
+        --color-ticker-bg: #3F4A2E;
+        --color-ticker-ink: #FFF6E9;
+        --color-ticker-border: #F0A93B;
+
+        --color-quote-bg: #332720;
+        --color-quote-ink: #FFF6E9;
+
+        --color-border-subtle: #524036;
+        --color-border-strong: #6E5749;
+
+        --color-success-fg: #6CE5B0;
+        --color-danger-fg: #FF968F;
+        --color-danger-light: #3B1C1F;
+
+        --color-prayer-imsak: #93A5FF;
+        --color-prayer-subuh: #60A5FA;
+        --color-prayer-syuruq: #FB923C;
+        --color-prayer-dzuhur: #FACC15;
+        --color-prayer-ashar: #FBBF24;
+        --color-prayer-maghrib: #F87171;
+        --color-prayer-isya: #A5B4FC;
+    }
+
     html,
     body {
         margin: 0;
@@ -48,6 +495,29 @@
     }
 }
 
+@keyframes tv-colon-blink {
+    0%, 45% {
+        opacity: 1;
+    }
+    55%, 95% {
+        opacity: 0.22;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes tv-urgent-pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.82;
+        transform: scale(1.03);
+    }
+}
+
 @layer components {
 /* Minimal native CSS only for viewport-unit scale tokens (--tv-u),
  * state overrides, media queries, and rules Tailwind utilities cannot express cleanly. */
@@ -59,133 +529,284 @@
 .tv-overlay {
     --tv-u: min(1vw, 1.7777778dvh);
     --tv-hairline: max(1px, calc(0.1 * var(--tv-u)));
-    --tv-radius-lg: calc(1.65 * var(--tv-u));
+    --tv-radius-lg: calc(1.4 * var(--tv-u));
     --tv-radius-md: calc(0.85 * var(--tv-u));
     --tv-radius-sm: calc(0.55 * var(--tv-u));
 }
 
 .tv-header {
-    border-bottom: calc(0.16 * var(--tv-u)) solid var(--color-border-strong);
+    border-bottom: calc(0.22 * var(--tv-u)) solid var(--color-highlight);
     border-radius: 0 0 var(--tv-radius-lg) var(--tv-radius-lg);
+    box-shadow: 0 4px 16px rgba(10, 25, 48, 0.14);
 }
 
 .tv-header-clock {
-    padding: calc(0.28 * var(--tv-u)) calc(1.1 * var(--tv-u));
-    border-right: var(--tv-hairline) solid var(--color-border-strong);
+    padding: calc(0.24 * var(--tv-u)) calc(1.1 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-header-border);
 }
 
 .tv-header-brand {
     gap: calc(1.05 * var(--tv-u));
-    padding: calc(0.28 * var(--tv-u)) calc(1.35 * var(--tv-u));
-    border-right: var(--tv-hairline) solid var(--color-border-strong);
+    padding: calc(0.24 * var(--tv-u)) calc(1.35 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-header-border);
 }
 
 .tv-header-date {
-    gap: calc(0.24 * var(--tv-u));
-    padding: calc(0.28 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    gap: calc(0.22 * var(--tv-u));
+    padding: calc(0.24 * var(--tv-u)) calc(1.15 * var(--tv-u));
 }
 
 .tv-logo-wrap {
-    width: calc(5.8 * var(--tv-u));
-    height: calc(5.8 * var(--tv-u));
-    padding: calc(0.28 * var(--tv-u));
-    border-radius: calc(0.85 * var(--tv-u));
-    border: var(--tv-hairline) solid var(--color-brand-primary);
+    width: calc(5.2 * var(--tv-u));
+    height: calc(5.2 * var(--tv-u));
+    padding: calc(0.25 * var(--tv-u));
+    border-radius: calc(0.8 * var(--tv-u));
+    border: calc(0.14 * var(--tv-u)) solid var(--color-header-accent);
 }
 
 .tv-clock {
-    font-size: calc(5.6 * var(--tv-u));
+    font-size: calc(5.35 * var(--tv-u));
     letter-spacing: 0.02em;
 }
 
+.tv-clock-colon {
+    display: inline-block;
+    padding-inline: calc(0.08 * var(--tv-u));
+    animation: tv-colon-blink 2s ease-in-out infinite;
+}
+
 .tv-mosque-name {
-    font-size: calc(2.75 * var(--tv-u));
+    font-size: calc(2.6 * var(--tv-u));
     line-height: 1.08;
 }
 
 .tv-mosque-sub {
-    font-size: calc(1.42 * var(--tv-u));
+    font-size: calc(1.32 * var(--tv-u));
     line-height: 1.18;
 }
 
 .tv-mosque-contact {
-    font-size: calc(1.05 * var(--tv-u));
+    font-size: calc(1.02 * var(--tv-u));
     line-height: 1.16;
 }
 
 .tv-date {
-    font-size: calc(1.92 * var(--tv-u));
+    font-size: calc(1.85 * var(--tv-u));
     line-height: 1.14;
 }
 
 .tv-hijri {
-    font-size: calc(1.55 * var(--tv-u));
+    font-size: calc(1.5 * var(--tv-u));
     line-height: 1.16;
 }
 
+/* 3. Prayer Times Strip (B1 + C1 + C2 + C3 + C4 + C7) */
 .tv-prayer-strip {
+    border-top: calc(0.14 * var(--tv-u)) solid var(--color-border-strong);
     border-radius: var(--tv-radius-lg) var(--tv-radius-lg) 0 0;
+    box-shadow: 0 -4px 16px rgba(10, 25, 48, 0.08);
 }
 
 .tv-prayer-card {
-    gap: calc(0.18 * var(--tv-u));
-    padding: calc(0.5 * var(--tv-u)) calc(0.5 * var(--tv-u)) calc(0.95 * var(--tv-u));
-    border-right: var(--tv-hairline) solid var(--color-border-strong);
+    --prayer-accent: var(--color-accent-steel);
+    flex: 1 1 0%;
+    background-color: var(--color-surface);
+    color: var(--color-ink-primary);
+    gap: calc(0.16 * var(--tv-u));
+    padding: calc(0.45 * var(--tv-u)) calc(0.5 * var(--tv-u)) calc(0.9 * var(--tv-u));
+    border-right: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
 .tv-prayer-card:last-child {
     border-right: 0;
 }
 
+/* C1: Per-prayer accent tones */
+.tv-prayer-tone-imsak { --prayer-accent: var(--color-prayer-imsak); }
+.tv-prayer-tone-subuh { --prayer-accent: var(--color-prayer-subuh); }
+.tv-prayer-tone-syuruq { --prayer-accent: var(--color-prayer-syuruq); }
+.tv-prayer-tone-dzuhur { --prayer-accent: var(--color-prayer-dzuhur); }
+.tv-prayer-tone-ashar { --prayer-accent: var(--color-prayer-ashar); }
+.tv-prayer-tone-maghrib { --prayer-accent: var(--color-prayer-maghrib); }
+.tv-prayer-tone-isya { --prayer-accent: var(--color-prayer-isya); }
+
+.tv-prayer-card-top {
+    gap: calc(0.42 * var(--tv-u));
+    min-height: calc(1.45 * var(--tv-u));
+}
+
+.tv-prayer-card-icon {
+    width: calc(1.42 * var(--tv-u));
+    height: calc(1.42 * var(--tv-u));
+    color: var(--prayer-accent);
+}
+
+.tv-prayer-status-pill {
+    padding: calc(0.12 * var(--tv-u)) calc(0.55 * var(--tv-u));
+    border-radius: 9999px;
+    font-size: calc(0.88 * var(--tv-u));
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+}
+
+/* C2: Enlarged prayer typography for elderly readability */
 .tv-prayer-card-name {
-    font-size: calc(1.5 * var(--tv-u));
-    line-height: 1.15;
+    font-size: calc(1.72 * var(--tv-u));
+    line-height: 1.08;
 }
 
 .tv-prayer-card-time {
-    font-size: calc(2.8 * var(--tv-u));
-    line-height: 1.04;
+    font-size: calc(3.25 * var(--tv-u));
+    line-height: 1.0;
 }
 
 .tv-prayer-card-slot {
-    font-size: calc(1.02 * var(--tv-u));
+    font-size: calc(1.08 * var(--tv-u));
     line-height: 1.15;
     min-height: 1.2em;
-}
-
-.tv-prayer-card-accent {
-    height: calc(0.52 * var(--tv-u));
-    border-radius: calc(0.32 * var(--tv-u)) calc(0.32 * var(--tv-u)) 0 0;
-}
-
-.tv-prayer-card-passed {
-    background-color: var(--color-brand-deep);
     color: var(--color-ink-secondary);
 }
 
+/* B1: Prominent readable countdown pill inside highlighted next/current card */
+.tv-prayer-card-countdown {
+    padding: calc(0.24 * var(--tv-u)) calc(0.85 * var(--tv-u));
+    border-radius: 9999px;
+    font-size: calc(1.36 * var(--tv-u));
+    line-height: 1.15;
+    margin-top: calc(0.1 * var(--tv-u));
+}
+
+.tv-prayer-card-accent {
+    height: calc(0.55 * var(--tv-u));
+    border-radius: calc(0.32 * var(--tv-u)) calc(0.32 * var(--tv-u)) 0 0;
+    background-color: var(--prayer-accent);
+}
+
+/* C7: Passed prayer cards — visibly dimmed yet clearly legible, ZERO checkmarks */
+.tv-prayer-card-passed {
+    background-color: var(--color-passed-bg);
+    color: var(--color-passed-ink);
+}
+
+.tv-prayer-card-passed .tv-prayer-card-icon {
+    color: var(--color-passed-ink);
+    opacity: 0.7;
+}
+
+.tv-prayer-card-passed .tv-prayer-card-slot {
+    color: var(--color-passed-ink);
+    opacity: 0.85;
+}
+
 .tv-prayer-card-passed .tv-prayer-card-accent {
-    background-color: var(--color-border-strong);
+    background-color: var(--color-passed-accent);
+    height: calc(0.35 * var(--tv-u));
 }
 
-.tv-prayer-card-active {
-    background-color: var(--color-brand-primary);
-    color: var(--color-brand-on-primary);
+/* B1: Highlighted NEXT prayer card — expanded width, distinct color & thick border */
+.tv-prayer-card-next {
+    flex: 1.48 1 0%;
+    z-index: 5;
+    background-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+    box-shadow: inset 0 0 0 calc(0.26 * var(--tv-u)) var(--color-highlight-border);
+    padding: calc(0.4 * var(--tv-u)) calc(0.65 * var(--tv-u)) calc(0.55 * var(--tv-u));
 }
 
-.tv-prayer-card-active .tv-prayer-card-accent {
+.tv-prayer-card-next .tv-prayer-card-icon {
+    color: var(--color-on-highlight);
+    width: calc(1.55 * var(--tv-u));
+    height: calc(1.55 * var(--tv-u));
+}
+
+.tv-prayer-card-next .tv-prayer-status-pill {
+    background-color: var(--color-highlight-pill-bg);
+    color: var(--color-highlight-pill-ink);
+}
+
+.tv-prayer-card-next .tv-prayer-card-name {
+    font-size: calc(1.9 * var(--tv-u));
+}
+
+.tv-prayer-card-next .tv-prayer-card-time {
+    font-size: calc(3.55 * var(--tv-u));
+}
+
+.tv-prayer-card-next .tv-prayer-card-countdown {
+    background-color: var(--color-highlight-pill-bg);
+    color: var(--color-highlight-pill-ink);
+}
+
+.tv-prayer-card-next .tv-prayer-card-slot {
+    color: var(--color-on-highlight);
+    opacity: 0.9;
+    font-weight: 700;
+}
+
+.tv-prayer-card-next .tv-prayer-card-accent {
     display: none;
 }
 
-.tv-prayer-card-active .tv-prayer-card-countdown {
-    color: var(--color-brand-on-primary);
+/* Separate state for CURRENT prayer (during Pre-Adhan / Adhan / Iqamah) */
+.tv-prayer-card-current {
+    flex: 1.48 1 0%;
+    z-index: 6;
+    background-color: var(--color-current);
+    color: var(--color-on-current);
+    box-shadow: inset 0 0 0 calc(0.26 * var(--tv-u)) var(--color-highlight);
+    padding: calc(0.4 * var(--tv-u)) calc(0.65 * var(--tv-u)) calc(0.55 * var(--tv-u));
 }
 
+.tv-prayer-card-current .tv-prayer-card-icon {
+    color: var(--color-on-current);
+    width: calc(1.55 * var(--tv-u));
+    height: calc(1.55 * var(--tv-u));
+}
+
+.tv-prayer-card-current .tv-prayer-status-pill {
+    background-color: var(--color-current-pill-bg);
+    color: var(--color-current-pill-ink);
+}
+
+.tv-prayer-card-current .tv-prayer-card-name {
+    font-size: calc(1.9 * var(--tv-u));
+}
+
+.tv-prayer-card-current .tv-prayer-card-time {
+    font-size: calc(3.55 * var(--tv-u));
+}
+
+.tv-prayer-card-current .tv-prayer-card-countdown {
+    background-color: var(--color-current-pill-bg);
+    color: var(--color-current-pill-ink);
+}
+
+.tv-prayer-card-current .tv-prayer-card-slot {
+    color: var(--color-on-current);
+    opacity: 0.92;
+    font-weight: 700;
+}
+
+.tv-prayer-card-current .tv-prayer-card-accent {
+    display: none;
+}
+
+/* B1 Urgent state (< 10 minutes before prayer): vivid orange + gentle pulse */
+.tv-prayer-card-urgent .tv-prayer-card-countdown {
+    background-color: var(--color-urgent-bg);
+    color: var(--color-urgent-ink);
+    font-size: calc(1.55 * var(--tv-u));
+    letter-spacing: 0.04em;
+    animation: tv-urgent-pulse 1.8s ease-in-out infinite;
+}
+
+/* Slide Stage */
 .tv-slide-content {
-    padding: calc(1.35 * var(--tv-u)) calc(2.2 * var(--tv-u)) calc(0.85 * var(--tv-u));
+    padding: calc(1.25 * var(--tv-u)) calc(2.2 * var(--tv-u)) calc(0.7 * var(--tv-u));
 }
 
 .tv-slide-footer {
-    padding: calc(0.45 * var(--tv-u)) calc(2.2 * var(--tv-u));
+    padding: calc(0.4 * var(--tv-u)) calc(2.2 * var(--tv-u));
     gap: calc(1 * var(--tv-u));
 }
 
@@ -200,6 +821,7 @@
 .tv-slide-dot {
     height: calc(0.55 * var(--tv-u));
     width: calc(0.55 * var(--tv-u));
+    background-color: var(--color-border-strong);
 }
 
 .tv-slide-dot-active {
@@ -234,38 +856,81 @@
 }
 
 .tv-slide-date-pill {
-    padding: calc(0.45 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    padding: calc(0.42 * var(--tv-u)) calc(1.1 * var(--tv-u));
     border-radius: 9999px;
     border: var(--tv-hairline) solid var(--color-border-strong);
-    font-size: calc(1.25 * var(--tv-u));
+    font-size: calc(1.22 * var(--tv-u));
     line-height: 1.2;
 }
 
 .tv-friday-officer {
-    font-size: calc(2.4 * var(--tv-u));
+    font-size: calc(2.35 * var(--tv-u));
     line-height: 1.15;
 }
 
+.tv-ramadan-hero-name {
+    font-size: calc(2.85 * var(--tv-u));
+    line-height: 1.1;
+}
+
+.tv-ramadan-badge {
+    padding: calc(0.28 * var(--tv-u)) calc(0.95 * var(--tv-u));
+    border-radius: 9999px;
+    font-size: calc(1.02 * var(--tv-u));
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+}
+
+.tv-ramadan-badge-now {
+    background-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+.tv-ramadan-badge-next {
+    background-color: var(--color-brand-primary);
+    color: var(--color-brand-on-primary);
+}
+
+.tv-serambi-badge-live {
+    background-color: var(--color-current);
+    color: var(--color-on-current);
+}
+
+.tv-serambi-cat-pill {
+    padding: calc(0.28 * var(--tv-u)) calc(0.85 * var(--tv-u));
+    border-radius: 9999px;
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+    font-size: calc(0.98 * var(--tv-u));
+    line-height: 1.2;
+}
+
+.tv-ramadan-mc-box {
+    padding: calc(0.7 * var(--tv-u)) calc(1.05 * var(--tv-u));
+    border-radius: var(--tv-radius-sm);
+    border: var(--tv-hairline) solid var(--color-border-subtle);
+}
+
 .tv-upcoming-box {
-    padding: calc(0.85 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    padding: calc(0.8 * var(--tv-u)) calc(1.1 * var(--tv-u));
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-subtle);
     display: flex;
     flex-direction: column;
-    gap: calc(0.55 * var(--tv-u));
+    gap: calc(0.5 * var(--tv-u));
+    box-shadow: 0 2px 8px rgba(10, 25, 48, 0.05);
 }
 
 .tv-upcoming-item {
-    padding: calc(0.65 * var(--tv-u)) calc(0.95 * var(--tv-u));
+    padding: calc(0.6 * var(--tv-u)) calc(0.9 * var(--tv-u));
     border-radius: var(--tv-radius-sm);
     border: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
 /* Slide #2: 2-column Finance Tables (Income & Expense top-5 + Total) */
 .tv-fin-balance-pill {
-    padding: calc(0.45 * var(--tv-u)) calc(1.2 * var(--tv-u));
+    padding: calc(0.42 * var(--tv-u)) calc(1.15 * var(--tv-u));
     border-radius: var(--tv-radius-md);
-    font-size: calc(1.35 * var(--tv-u));
+    font-size: calc(1.32 * var(--tv-u));
     line-height: 1.2;
 }
 
@@ -273,27 +938,28 @@
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-subtle);
     overflow: hidden;
+    box-shadow: 0 2px 8px rgba(10, 25, 48, 0.05);
 }
 
 .tv-fin-panel-head {
-    padding: calc(0.55 * var(--tv-u)) calc(1 * var(--tv-u));
+    padding: calc(0.5 * var(--tv-u)) calc(0.95 * var(--tv-u));
     background-color: var(--color-surface-subtle);
     border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
-    font-size: calc(1.25 * var(--tv-u));
+    font-size: calc(1.22 * var(--tv-u));
 }
 
 .tv-fin-subnote {
-    font-size: calc(0.92 * var(--tv-u));
+    font-size: calc(0.9 * var(--tv-u));
 }
 
 .tv-fin-table {
-    font-size: calc(1.06 * var(--tv-u));
-    line-height: 1.22;
+    font-size: calc(1.04 * var(--tv-u));
+    line-height: 1.2;
 }
 
 .tv-fin-table th,
 .tv-fin-table td {
-    padding: calc(0.42 * var(--tv-u)) calc(0.8 * var(--tv-u));
+    padding: calc(0.38 * var(--tv-u)) calc(0.75 * var(--tv-u));
     border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
@@ -305,26 +971,27 @@
 }
 
 .tv-fin-total {
-    padding: calc(0.6 * var(--tv-u)) calc(1 * var(--tv-u));
+    padding: calc(0.55 * var(--tv-u)) calc(0.95 * var(--tv-u));
     background-color: var(--color-surface-subtle);
     border-top: var(--tv-hairline) solid var(--color-border-strong);
-    font-size: calc(1.22 * var(--tv-u));
+    font-size: calc(1.2 * var(--tv-u));
 }
 
 /* Slide #3 & #4: Kultum Schedule Table */
 .tv-kultum-table-wrap {
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-subtle);
+    box-shadow: 0 2px 8px rgba(10, 25, 48, 0.05);
 }
 
 .tv-kultum-table {
-    font-size: calc(1.35 * var(--tv-u));
-    line-height: 1.25;
+    font-size: calc(1.32 * var(--tv-u));
+    line-height: 1.24;
 }
 
 .tv-kultum-table th,
 .tv-kultum-table td {
-    padding: calc(0.68 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    padding: calc(0.62 * var(--tv-u)) calc(1.2 * var(--tv-u));
     border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
@@ -333,117 +1000,119 @@
 }
 
 .tv-kultum-topic {
-    font-size: calc(1.02 * var(--tv-u));
-    margin-top: calc(0.15 * var(--tv-u));
+    font-size: calc(1 * var(--tv-u));
+    margin-top: calc(0.14 * var(--tv-u));
 }
 
 .tv-slide-category,
 .tv-slide-counter {
-    font-size: calc(1.05 * var(--tv-u));
+    font-size: calc(1.04 * var(--tv-u));
 }
 
 .tv-slide-heading {
-    font-size: calc(2.45 * var(--tv-u));
+    font-size: calc(2.4 * var(--tv-u));
     line-height: 1.12;
 }
 
 .tv-slide-body {
-    font-size: calc(1.45 * var(--tv-u));
+    font-size: calc(1.42 * var(--tv-u));
     line-height: 1.38;
 }
 
 .tv-slide-meta {
-    font-size: calc(1.18 * var(--tv-u));
+    font-size: calc(1.16 * var(--tv-u));
     line-height: 1.25;
 }
 
 .tv-arabic {
     font-family: var(--font-arabic);
     line-height: 1.8;
-    font-size: calc(2.15 * var(--tv-u));
+    font-size: calc(2.1 * var(--tv-u));
 }
 
 .tv-arabic-box {
-    padding: calc(1.15 * var(--tv-u)) calc(1.5 * var(--tv-u));
+    padding: calc(1.1 * var(--tv-u)) calc(1.45 * var(--tv-u));
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-subtle);
 }
 
 .tv-gap-lg {
-    gap: calc(1.8 * var(--tv-u));
+    gap: calc(1.7 * var(--tv-u));
 }
 
 .tv-gap-md {
-    gap: calc(1.1 * var(--tv-u));
+    gap: calc(1.05 * var(--tv-u));
 }
 
 .tv-gap-sm {
-    gap: calc(0.8 * var(--tv-u));
+    gap: calc(0.75 * var(--tv-u));
 }
 
 .tv-card-pad {
-    padding: calc(1.05 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    padding: calc(1 * var(--tv-u)) calc(1.2 * var(--tv-u));
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-subtle);
+    box-shadow: 0 2px 8px rgba(10, 25, 48, 0.05);
 }
 
 .tv-card-pad-accent {
+    border-width: calc(0.16 * var(--tv-u));
     border-color: var(--color-brand-primary);
 }
 
 .tv-row-pad {
-    padding: calc(0.9 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    padding: calc(0.85 * var(--tv-u)) calc(1.2 * var(--tv-u));
     border-radius: var(--tv-radius-sm);
-    gap: calc(1.2 * var(--tv-u));
+    gap: calc(1.15 * var(--tv-u));
 }
 
 .tv-account-row {
-    padding-block: calc(0.45 * var(--tv-u));
+    padding-block: calc(0.42 * var(--tv-u));
     border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
-    font-size: calc(1.3 * var(--tv-u));
+    font-size: calc(1.28 * var(--tv-u));
     gap: calc(1 * var(--tv-u));
 }
 
 .tv-divider-top {
-    padding-top: calc(0.8 * var(--tv-u));
+    padding-top: calc(0.75 * var(--tv-u));
     border-top: var(--tv-hairline) solid var(--color-border-subtle);
-    gap: calc(0.75 * var(--tv-u)) calc(1.6 * var(--tv-u));
+    gap: calc(0.7 * var(--tv-u)) calc(1.5 * var(--tv-u));
 }
 
 .tv-text-label {
-    font-size: calc(1 * var(--tv-u));
+    font-size: calc(0.98 * var(--tv-u));
     line-height: 1.25;
 }
 
 .tv-text-kicker {
-    font-size: calc(1.55 * var(--tv-u));
+    font-size: calc(1.5 * var(--tv-u));
     line-height: 1.2;
 }
 
 .tv-text-md {
-    font-size: calc(1.35 * var(--tv-u));
+    font-size: calc(1.32 * var(--tv-u));
     line-height: 1.22;
 }
 
 .tv-text-lg {
-    font-size: calc(1.65 * var(--tv-u));
+    font-size: calc(1.6 * var(--tv-u));
     line-height: 1.2;
 }
 
 .tv-text-xl {
-    font-size: calc(3.2 * var(--tv-u));
+    font-size: calc(3.1 * var(--tv-u));
     line-height: 1.08;
 }
 
 .tv-text-2xl {
-    font-size: calc(3.8 * var(--tv-u));
+    font-size: calc(3.7 * var(--tv-u));
     line-height: 1.06;
 }
 
 .tv-slide-pill {
-    padding: calc(0.65 * var(--tv-u)) calc(1.35 * var(--tv-u));
+    padding: calc(0.6 * var(--tv-u)) calc(1.3 * var(--tv-u));
     border-radius: var(--tv-radius-md);
-    font-size: calc(1.65 * var(--tv-u));
+    font-size: calc(1.6 * var(--tv-u));
 }
 
 .tv-slide-poster {
@@ -452,30 +1121,30 @@
 }
 
 .tv-qris-box {
-    width: calc(15.5 * var(--tv-u));
-    height: calc(15.5 * var(--tv-u));
-    padding: calc(0.65 * var(--tv-u));
+    width: calc(15 * var(--tv-u));
+    height: calc(15 * var(--tv-u));
+    padding: calc(0.6 * var(--tv-u));
     border-radius: var(--tv-radius-md);
     border: var(--tv-hairline) solid var(--color-border-strong);
 }
 
 .tv-footer {
     padding-inline: calc(2 * var(--tv-u));
-    border-top: calc(0.14 * var(--tv-u)) solid var(--color-brand-primary);
-    font-size: calc(1.4 * var(--tv-u));
+    border-top: calc(0.18 * var(--tv-u)) solid var(--color-ticker-border);
+    font-size: calc(1.38 * var(--tv-u));
     line-height: 1.2;
 }
 
 .tv-footer-sm {
-    font-size: calc(1.18 * var(--tv-u));
+    font-size: calc(1.16 * var(--tv-u));
 }
 
 .tv-footer-normal {
-    font-size: calc(1.4 * var(--tv-u));
+    font-size: calc(1.38 * var(--tv-u));
 }
 
 .tv-footer-lg {
-    font-size: calc(1.7 * var(--tv-u));
+    font-size: calc(1.65 * var(--tv-u));
 }
 
 .tv-quote-bar {
@@ -484,7 +1153,7 @@
 }
 
 .tv-quote-text {
-    font-size: calc(1.35 * var(--tv-u));
+    font-size: calc(1.3 * var(--tv-u));
     line-height: 1.2;
 }
 
@@ -568,6 +1237,11 @@
     .tv-slide-content,
     .tv-overlay {
         transition-duration: 0.01ms !important;
+    }
+
+    .tv-clock-colon,
+    .tv-prayer-card-urgent .tv-prayer-card-countdown {
+        animation: none !important;
     }
 }
 }

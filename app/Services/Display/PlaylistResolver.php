@@ -7,6 +7,7 @@ use App\Enums\FinanceEntryStatus;
 use App\Enums\FinanceEntryType;
 use App\Enums\KultumSlot;
 use App\Enums\NoticeSeverity;
+use App\Enums\RamadanActivityType;
 use App\Models\ContentItem;
 use App\Models\DisplaySetting;
 use App\Models\DonationInstruction;
@@ -18,8 +19,10 @@ use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\PhbiEvent;
 use App\Models\PlaylistEntry;
+use App\Models\PrayerSchedule;
 use App\Models\QurbanSeason;
 use App\Models\RamadanSeason;
+use App\Models\SerambiBooking;
 use App\Services\Finance\FinanceReportService;
 use App\Services\Media\MediaProcessingService;
 use App\Support\IdrFormatter;
@@ -279,15 +282,37 @@ class PlaylistResolver
             $slides[] = $this->buildDonationSlide($donation, $defaultDuration);
         }
 
-        // 9. Active Ramadan Season
-        $ramadanSeason = RamadanSeason::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->whereDate('starts_on', '<=', $localToday->format('Y-m-d'))
-            ->whereDate('ends_on', '>=', $localToday->format('Y-m-d'))
-            ->first();
+        // 9. Active Ramadan Season (published and within H-N pre-Ramadan window .. ends_on, or force_show_now)
+        $ramadanSeason = $this->findActiveRamadanSeason($mosque, $localToday);
 
         if ($ramadanSeason !== null) {
+            $tarawihKey = 'ramadan_tarawih:'.$ramadanSeason->id;
+            if (! isset($seenKeys[$tarawihKey])) {
+                $tarawihSlide = $this->buildRamadanTarawihSlide($mosque, $ramadanSeason, $defaultDuration, $now, $tz);
+                if ($tarawihSlide !== null) {
+                    $slides[] = $tarawihSlide;
+                    $seenKeys[$tarawihKey] = true;
+                }
+            }
+
+            $subuhKey = 'ramadan_kuliah_subuh:'.$ramadanSeason->id;
+            if (! isset($seenKeys[$subuhKey])) {
+                $subuhSlide = $this->buildRamadanKuliahSubuhSlide($ramadanSeason, $defaultDuration, $now, $tz);
+                if ($subuhSlide !== null) {
+                    $slides[] = $subuhSlide;
+                    $seenKeys[$subuhKey] = true;
+                }
+            }
+
+            $bukaKey = 'ramadan_buka_bersama:'.$ramadanSeason->id;
+            if (! isset($seenKeys[$bukaKey])) {
+                $bukaSlide = $this->buildRamadanBukaBersamaSlide($ramadanSeason, $defaultDuration, $now, $tz);
+                if ($bukaSlide !== null) {
+                    $slides[] = $bukaSlide;
+                    $seenKeys[$bukaKey] = true;
+                }
+            }
+
             $actKey = 'ramadan_activities:'.$ramadanSeason->id;
             if (! isset($seenKeys[$actKey])) {
                 $actSlide = $this->buildRamadanActivitySlide($ramadanSeason, $defaultDuration, $localToday, $tz);
@@ -307,7 +332,17 @@ class PlaylistResolver
             }
         }
 
-        // 10. Active Qurban Season
+        // 10. Informasi Booking Serambi Masjid (only shown when active/upcoming bookings are due to display)
+        $serambiKey = 'serambi_booking:'.$mosque->id;
+        if (! isset($seenKeys[$serambiKey])) {
+            $serambiSlide = $this->buildSerambiBookingSlide($mosque, $defaultDuration, $now, $localToday, $tz);
+            if ($serambiSlide !== null) {
+                $slides[] = $serambiSlide;
+                $seenKeys[$serambiKey] = true;
+            }
+        }
+
+        // 11. Active Qurban Season
         $qurbanSeason = QurbanSeason::query()
             ->forMosque($mosque->id)
             ->where('status', 'published')
@@ -420,28 +455,40 @@ class PlaylistResolver
             return $donation !== null ? $this->buildDonationSlide($donation, $duration) : null;
         }
 
+        if ($entry->slide_type === 'ramadan_tarawih') {
+            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
+
+            return $season !== null ? $this->buildRamadanTarawihSlide($mosque, $season, $duration, $now, $tz) : null;
+        }
+
+        if ($entry->slide_type === 'ramadan_kuliah_subuh') {
+            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
+
+            return $season !== null ? $this->buildRamadanKuliahSubuhSlide($season, $duration, $now, $tz) : null;
+        }
+
+        if ($entry->slide_type === 'ramadan_buka_bersama') {
+            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
+
+            return $season !== null ? $this->buildRamadanBukaBersamaSlide($season, $duration, $now, $tz) : null;
+        }
+
         if (in_array($entry->slide_type, ['ramadan_activities', 'ramadan_activity'], true)) {
-            $season = RamadanSeason::query()
-                ->forMosque($mosque->id)
-                ->where('id', $entry->reference_id)
-                ->where('status', 'published')
-                ->whereDate('starts_on', '<=', $localToday->format('Y-m-d'))
-                ->whereDate('ends_on', '>=', $localToday->format('Y-m-d'))
-                ->first();
+            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
 
             return $season !== null ? $this->buildRamadanActivitySlide($season, $duration, $localToday, $tz) : null;
         }
 
         if ($entry->slide_type === 'ramadan_finance') {
-            $season = RamadanSeason::query()
-                ->forMosque($mosque->id)
-                ->where('id', $entry->reference_id)
-                ->where('status', 'published')
-                ->whereDate('starts_on', '<=', $localToday->format('Y-m-d'))
-                ->whereDate('ends_on', '>=', $localToday->format('Y-m-d'))
-                ->first();
+            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
 
             return $season !== null ? $this->buildRamadanFinanceSlide($mosque, $season, $duration) : null;
+        }
+
+        if ($entry->slide_type === 'serambi_booking') {
+            return (string) $entry->reference_id === $mosque->id
+                ? $this->buildSerambiBookingSlide($mosque, $duration, $now, $localToday, $tz)
+                : null;
         }
 
         if ($entry->slide_type === 'qurban') {
@@ -773,6 +820,304 @@ class PlaylistResolver
         ];
     }
 
+    private function findActiveRamadanSeason(Mosque $mosque, CarbonImmutable $localToday): ?RamadanSeason
+    {
+        $candidates = RamadanSeason::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->whereDate('ends_on', '>=', $localToday->format('Y-m-d'))
+            ->orderBy('starts_on')
+            ->get();
+
+        foreach ($candidates as $season) {
+            if ($season->isVisibleOnTvAt($localToday)) {
+                return $season;
+            }
+        }
+
+        return null;
+    }
+
+    private function findEligibleRamadanSeasonById(Mosque $mosque, string $seasonId, CarbonImmutable $localToday): ?RamadanSeason
+    {
+        $season = RamadanSeason::query()
+            ->forMosque($mosque->id)
+            ->where('id', $seasonId)
+            ->where('status', 'published')
+            ->first();
+
+        return $season !== null && $season->isVisibleOnTvAt($localToday) ? $season : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function buildRamadanTarawihSlide(
+        Mosque $mosque,
+        RamadanSeason $season,
+        int $duration,
+        CarbonImmutable $nowUtc,
+        string $tz,
+    ): ?array {
+        $rows = $season->activities()
+            ->where('activity_type', RamadanActivityType::Tarawih->value)
+            ->where('status', 'published')
+            ->whereNotNull('speaker_name')
+            ->where('speaker_name', '!=', '')
+            ->orderBy('ramadan_day')
+            ->orderBy('date')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $dates = $rows->map(fn ($r): string => $r->date->format('Y-m-d'))->unique()->values()->all();
+        $prayerByDate = PrayerSchedule::query()
+            ->forMosque($mosque->id)
+            ->whereIn('local_date', $dates)
+            ->currentVerified()
+            ->get()
+            ->keyBy(fn (PrayerSchedule $ps): string => $ps->local_date->format('Y-m-d'));
+
+        $afterIsyaMin = max(30, min(180, (int) ($season->tarawih_after_isya_minutes ?: 90)));
+        $fallbackSwitchHhmm = preg_match('/^\d{2}:\d{2}$/', (string) $season->tarawih_switch_time) === 1
+            ? (string) $season->tarawih_switch_time
+            : '21:00';
+
+        $entries = [];
+        foreach ($rows as $idx => $row) {
+            $dateStr = $row->date->format('Y-m-d');
+            /** @var PrayerSchedule|null $ps */
+            $ps = $prayerByDate->get($dateStr);
+
+            if ($season->tarawih_use_prayer_schedule && $ps?->isya_at_utc !== null) {
+                $switchAtUtc = CarbonImmutable::instance($ps->isya_at_utc)->utc()->addMinutes($afterIsyaMin);
+                $timeLabel = "Ba'da Isya ({$ps->isya_time})";
+            } else {
+                $switchAtUtc = CarbonImmutable::parse("{$dateStr} {$fallbackSwitchHhmm}:00", $tz)->utc();
+                $timeLabel = "Ba'da Isya";
+            }
+
+            if ($switchAtUtc->lte($nowUtc)) {
+                continue;
+            }
+
+            $entries[] = [
+                'ramadan_day' => $row->ramadan_day ?? ($idx + 1),
+                'date' => $dateStr,
+                'speaker_name' => $row->speaker_name,
+                'topic' => $row->topic,
+                'notes' => $row->notes,
+                'time_label' => $timeLabel,
+                'switch_at_utc' => $switchAtUtc->toIso8601String(),
+                'switch_time_local' => $switchAtUtc->setTimezone($tz)->format('H:i'),
+            ];
+        }
+
+        if ($entries === []) {
+            return null;
+        }
+
+        return [
+            'id' => 'ramadan-tarawih-'.$season->id,
+            'slide_key' => 'ramadan_tarawih:'.$season->id,
+            'type' => 'ramadan_tarawih',
+            'title' => "Jadwal Penceramah Tarawih Ramadhan {$season->hijri_year} H",
+            'duration_seconds' => $duration,
+            'data' => [
+                'hijri_year' => $season->hijri_year,
+                'duration_days' => $season->effectiveDurationDays(),
+                'calendar_source' => $season->calendar_source ?: 'manual',
+                'entries' => $entries,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function buildRamadanKuliahSubuhSlide(
+        RamadanSeason $season,
+        int $duration,
+        CarbonImmutable $nowUtc,
+        string $tz,
+    ): ?array {
+        $rows = $season->activities()
+            ->where('activity_type', RamadanActivityType::KuliahSubuh->value)
+            ->where('status', 'published')
+            ->whereNotNull('speaker_name')
+            ->where('speaker_name', '!=', '')
+            ->orderBy('ramadan_day')
+            ->orderBy('date')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $switchHhmm = preg_match('/^\d{2}:\d{2}$/', (string) $season->kuliah_subuh_switch_time) === 1
+            ? (string) $season->kuliah_subuh_switch_time
+            : '06:15';
+
+        $entries = [];
+        foreach ($rows as $idx => $row) {
+            $dateStr = $row->date->format('Y-m-d');
+            $switchAtUtc = CarbonImmutable::parse("{$dateStr} {$switchHhmm}:00", $tz)->utc();
+
+            if ($switchAtUtc->lte($nowUtc)) {
+                continue;
+            }
+
+            $entries[] = [
+                'ramadan_day' => $row->ramadan_day ?? ($idx + 1),
+                'date' => $dateStr,
+                'speaker_name' => $row->speaker_name,
+                'mc_name' => $row->mc_name,
+                'topic' => $row->topic,
+                'notes' => $row->notes,
+                'time_label' => "Ba'da Subuh",
+                'switch_at_utc' => $switchAtUtc->toIso8601String(),
+                'switch_time_local' => $switchHhmm,
+            ];
+        }
+
+        if ($entries === []) {
+            return null;
+        }
+
+        return [
+            'id' => 'ramadan-subuh-'.$season->id,
+            'slide_key' => 'ramadan_kuliah_subuh:'.$season->id,
+            'type' => 'ramadan_kuliah_subuh',
+            'title' => "Jadwal Kuliah Subuh Ramadhan {$season->hijri_year} H",
+            'duration_seconds' => $duration,
+            'data' => [
+                'hijri_year' => $season->hijri_year,
+                'duration_days' => $season->effectiveDurationDays(),
+                'calendar_source' => $season->calendar_source ?: 'manual',
+                'entries' => $entries,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function buildRamadanBukaBersamaSlide(
+        RamadanSeason $season,
+        int $duration,
+        CarbonImmutable $nowUtc,
+        string $tz,
+    ): ?array {
+        $rows = $season->activities()
+            ->where('activity_type', RamadanActivityType::FridayIftarGathering->value)
+            ->where('status', 'published')
+            ->orderBy('date')
+            ->orderBy('ramadan_day')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $switchHhmm = preg_match('/^\d{2}:\d{2}$/', (string) $season->buka_bersama_switch_time) === 1
+            ? (string) $season->buka_bersama_switch_time
+            : '18:30';
+
+        $entries = [];
+        foreach ($rows as $idx => $row) {
+            $dateStr = $row->date->format('Y-m-d');
+            $switchAtUtc = CarbonImmutable::parse("{$dateStr} {$switchHhmm}:00", $tz)->utc();
+
+            if ($switchAtUtc->lte($nowUtc)) {
+                continue;
+            }
+
+            $entries[] = [
+                'friday_index' => $idx + 1,
+                'ramadan_day' => $row->ramadan_day,
+                'date' => $dateStr,
+                'title' => $row->title,
+                'speaker_name' => $row->speaker_name,
+                'mc_name' => $row->mc_name,
+                'start_time' => $row->starts_at->setTimezone($tz)->format('H:i'),
+                'venue' => $row->venue,
+                'notes' => $row->notes,
+                'switch_at_utc' => $switchAtUtc->toIso8601String(),
+                'switch_time_local' => $switchHhmm,
+            ];
+        }
+
+        if ($entries === []) {
+            return null;
+        }
+
+        return [
+            'id' => 'ramadan-buka-'.$season->id,
+            'slide_key' => 'ramadan_buka_bersama:'.$season->id,
+            'type' => 'ramadan_buka_bersama',
+            'title' => "Buka Bersama Jumat Sore Ramadhan {$season->hijri_year} H",
+            'duration_seconds' => $duration,
+            'data' => [
+                'hijri_year' => $season->hijri_year,
+                'duration_days' => $season->effectiveDurationDays(),
+                'entries' => $entries,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function buildSerambiBookingSlide(
+        Mosque $mosque,
+        int $duration,
+        CarbonImmutable $nowUtc,
+        CarbonImmutable $localToday,
+        string $tz,
+    ): ?array {
+        $bookings = SerambiBooking::query()
+            ->forMosque($mosque->id)
+            ->eligibleForTvAt($nowUtc, $localToday->format('Y-m-d'))
+            ->orderBy('starts_at')
+            ->limit(8)
+            ->get();
+
+        if ($bookings->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'id' => 'serambi-booking-'.$mosque->id,
+            'slide_key' => 'serambi_booking:'.$mosque->id,
+            'type' => 'serambi_booking',
+            'title' => 'Informasi Penggunaan Serambi Masjid',
+            'duration_seconds' => $duration,
+            'data' => [
+                'bookings' => $bookings->map(fn (SerambiBooking $b): array => [
+                    'id' => $b->id,
+                    'booking_code' => $b->booking_code,
+                    'event_name' => $b->event_name,
+                    'category' => $b->category->value,
+                    'category_label' => $b->category->label(),
+                    'organizer_name' => $b->organizer_name,
+                    'contact_name' => $b->contact_name,
+                    'contact_phone' => $b->contact_phone,
+                    'area_name' => $b->area_name,
+                    'booking_date' => $b->booking_date->format('Y-m-d'),
+                    'display_from_date' => $b->display_from_date->format('Y-m-d'),
+                    'start_time' => $b->starts_at->setTimezone($tz)->format('H:i'),
+                    'end_time' => $b->ends_at->setTimezone($tz)->format('H:i'),
+                    'starts_at_utc' => $b->starts_at->utc()->toIso8601String(),
+                    'ends_at_utc' => $b->ends_at->utc()->toIso8601String(),
+                    'estimated_participants' => $b->estimated_participants,
+                    'notes' => $b->notes,
+                ])->values()->all(),
+            ],
+        ];
+    }
+
     /**
      * @return array<string, mixed>|null
      */
@@ -780,6 +1125,11 @@ class PlaylistResolver
     {
         $activities = $season->activities()
             ->where('status', 'published')
+            ->whereIn('activity_type', [
+                RamadanActivityType::KajianRamadan->value,
+                RamadanActivityType::Itikaf->value,
+                RamadanActivityType::GeneralActivity->value,
+            ])
             ->whereDate('date', '>=', $localToday->format('Y-m-d'))
             ->orderBy('date')
             ->orderBy('starts_at')

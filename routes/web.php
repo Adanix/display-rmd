@@ -20,12 +20,14 @@ use App\Http\Controllers\Admin\PrayerScheduleController;
 use App\Http\Controllers\Admin\PrayerSettingsController;
 use App\Http\Controllers\Admin\QurbanController;
 use App\Http\Controllers\Admin\RamadanController;
+use App\Http\Controllers\Admin\SerambiBookingController;
 use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LocaleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\PublicSerambiBookingController;
 use App\Http\Controllers\Tv\PairingController;
 use App\Http\Controllers\Tv\PlayerController;
 use App\Http\Controllers\Tv\PublicDisplayController;
@@ -44,6 +46,15 @@ Route::prefix('display')->name('display.')->group(function (): void {
 });
 
 Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
+
+// Public Serambi Masjid Booking Form (no login required)
+Route::prefix('booking-serambi')->name('serambi-booking.')->group(function (): void {
+    Route::get('/', [PublicSerambiBookingController::class, 'create'])->name('create');
+    Route::post('/', [PublicSerambiBookingController::class, 'store'])
+        ->middleware('throttle:public-booking')
+        ->name('store');
+    Route::get('/konfirmasi/{bookingCode}', [PublicSerambiBookingController::class, 'confirmation'])->name('confirmation');
+});
 
 // Guest authentication routes (No self-registration per PRD 16.1)
 Route::middleware('guest')->group(function (): void {
@@ -272,13 +283,32 @@ Route::prefix('admin')
                 ->name('donation-instructions.approve');
         });
 
+        // Serambi Masjid Bookings (Rapat, Pertemuan, dsb.)
+        Route::get('/serambi-bookings', [SerambiBookingController::class, 'index'])
+            ->middleware('permission:content.view')
+            ->name('serambi-bookings.index');
+        Route::middleware('permission:content.manage')->group(function (): void {
+            Route::post('/serambi-bookings', [SerambiBookingController::class, 'store'])->name('serambi-bookings.store');
+            Route::put('/serambi-bookings/{serambiBooking}', [SerambiBookingController::class, 'update'])->name('serambi-bookings.update');
+            Route::post('/serambi-bookings/{serambiBooking}/approve', [SerambiBookingController::class, 'approve'])->name('serambi-bookings.approve');
+            Route::post('/serambi-bookings/{serambiBooking}/reject', [SerambiBookingController::class, 'reject'])->name('serambi-bookings.reject');
+            Route::post('/serambi-bookings/{serambiBooking}/toggle-tv', [SerambiBookingController::class, 'toggleTv'])->name('serambi-bookings.toggle-tv');
+            Route::delete('/serambi-bookings/{serambiBooking}', [SerambiBookingController::class, 'destroy'])->name('serambi-bookings.destroy');
+            Route::put('/serambi-bookings-settings', [SerambiBookingController::class, 'updateSettings'])->name('serambi-bookings.settings.update');
+        });
+
         // Seasonal Programs: Ramadan (NO Takjil module!) & Qurban
         Route::get('/ramadan', [RamadanController::class, 'index'])
             ->middleware('permission:program.view')
             ->name('ramadan.index');
         Route::middleware('permission:program.manage')->group(function (): void {
             Route::post('/ramadan/seasons', [RamadanController::class, 'storeSeason'])->name('ramadan.seasons.store');
+            Route::post('/ramadan/seasons/sync-khgt', [RamadanController::class, 'syncSeasonFromKhgt'])->name('ramadan.seasons.sync-khgt');
             Route::put('/ramadan/seasons/{season}', [RamadanController::class, 'updateSeason'])->name('ramadan.seasons.update');
+            Route::post('/ramadan/seasons/{season}/resync-khgt', [RamadanController::class, 'resyncSeasonFromKhgt'])->name('ramadan.seasons.resync-khgt');
+            Route::put('/ramadan/seasons/{season}/tarawih', [RamadanController::class, 'saveTarawihBulk'])->name('ramadan.tarawih.save');
+            Route::put('/ramadan/seasons/{season}/kuliah-subuh', [RamadanController::class, 'saveKuliahSubuhBulk'])->name('ramadan.kuliah-subuh.save');
+            Route::put('/ramadan/seasons/{season}/buka-bersama', [RamadanController::class, 'saveBukaBersamaBulk'])->name('ramadan.buka-bersama.save');
             Route::post('/ramadan/seasons/{season}/activities', [RamadanController::class, 'storeActivity'])->name('ramadan.activities.store');
             Route::delete('/ramadan/activities/{activity}', [RamadanController::class, 'destroyActivity'])->name('ramadan.activities.destroy');
         });

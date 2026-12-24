@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ $mosque->display_language ?? 'id' }}">
+<html lang="{{ $mosque->display_language ?? 'id' }}" data-theme="@yield('tv_theme', 'navy')" data-time-mode="@yield('tv_time_mode', 'day')">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

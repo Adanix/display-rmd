@@ -24,8 +24,12 @@ class DisplaySetting extends Model
         'lelayu',
         'education',
         'donation_instruction',
+        'ramadan_tarawih',
+        'ramadan_kuliah_subuh',
+        'ramadan_buka_bersama',
         'ramadan_activity',
         'ramadan_finance',
+        'serambi_booking',
         'qurban',
     ];
 
@@ -44,6 +48,9 @@ class DisplaySetting extends Model
 
     /** @var list<string> */
     public const TICKER_FONT_SCALES = ['sm', 'normal', 'lg'];
+
+    /** @var list<string> */
+    public const THEMES = ['navy', 'paper', 'nusantara', 'walnut'];
 
     protected $fillable = [
         'mosque_id',
@@ -100,7 +107,11 @@ class DisplaySetting extends Model
             'skip_nonce' => 0,
             'friday_show_next_week' => false,
             'display_language' => 'id',
+            'theme' => 'navy',
+            'auto_night_mode' => true,
             'hide_cursor_kiosk' => true,
+            'serambi_public_booking_enabled' => true,
+            'serambi_auto_approve_public' => true,
             'enabled_slide_types' => self::defaultSlideTypes(),
             'disabled_slide_keys' => [],
         ];
@@ -130,6 +141,12 @@ class DisplaySetting extends Model
         if (! in_array($merged['ticker_font_scale'] ?? 'normal', self::TICKER_FONT_SCALES, true)) {
             $merged['ticker_font_scale'] = 'normal';
         }
+        if (! in_array($merged['theme'] ?? 'navy', self::THEMES, true)) {
+            $merged['theme'] = 'navy';
+        }
+        $merged['auto_night_mode'] = (bool) ($merged['auto_night_mode'] ?? true);
+        $merged['serambi_public_booking_enabled'] = (bool) ($merged['serambi_public_booking_enabled'] ?? true);
+        $merged['serambi_auto_approve_public'] = (bool) ($merged['serambi_auto_approve_public'] ?? true);
 
         $rawTypes = is_array($raw['enabled_slide_types'] ?? null) ? $raw['enabled_slide_types'] : [];
         $normalizedTypes = [];

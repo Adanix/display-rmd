@@ -12,6 +12,9 @@ use App\Enums\FinanceEntryType;
 use App\Enums\KultumSlot;
 use App\Enums\NoticeSeverity;
 use App\Enums\QurbanCowStatus;
+use App\Enums\RamadanActivityType;
+use App\Enums\SerambiBookingCategory;
+use App\Enums\SerambiBookingStatus;
 use App\Models\Announcement;
 use App\Models\CalendarDay;
 use App\Models\ContentItem;
@@ -31,9 +34,11 @@ use App\Models\PrayerRule;
 use App\Models\PrayerSchedule;
 use App\Models\QurbanCow;
 use App\Models\QurbanSeason;
+use App\Models\RamadanActivity;
 use App\Models\RamadanSeason;
 use App\Models\Role;
 use App\Models\RunningText;
+use App\Models\SerambiBooking;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Finance\FinanceLedgerService;
@@ -96,8 +101,14 @@ class DummyTestingDataSeeder extends Seeder
         $displaySettings['ticker_separator'] = '•';
         $displaySettings['ticker_font_scale'] = 'normal';
         $displaySettings['hide_cursor_kiosk'] = true;
+        $defaultEnabledSlides = array_merge(DisplaySetting::CORE_SLIDE_TYPES, [
+            'ramadan_tarawih',
+            'ramadan_kuliah_subuh',
+            'ramadan_buka_bersama',
+            'serambi_booking',
+        ]);
         foreach (DisplaySetting::SLIDE_TYPES as $type) {
-            $displaySettings['enabled_slide_types'][$type] = in_array($type, DisplaySetting::CORE_SLIDE_TYPES, true);
+            $displaySettings['enabled_slide_types'][$type] = in_array($type, $defaultEnabledSlides, true);
         }
 
         DisplaySetting::query()->updateOrCreate(
@@ -156,8 +167,9 @@ class DummyTestingDataSeeder extends Seeder
         // 9. Finance Ledger Entries, Published Monthly Report & Approved Donation Instruction
         $this->seedFinanceAndDonations($mosque, $todayLocal, $tz, $treasurer, $superAdmin, $assets['qris']);
 
-        // 10. Seasonal Programs: PHBI, Qurban 1448 H (published), Ramadan 1448 H (draft)
+        // 10. Seasonal Programs: PHBI, Qurban 1448 H, Ramadan 1448 H (KHGT 29 hari lengkap), & Serambi Bookings
         $this->seedSeasonalPrograms($mosque, $todayLocal, $tz, $takmir);
+        $this->seedSerambiBookings($mosque, $todayLocal, $tz, $takmir);
 
         // 11. Publish Initial Snapshot so `/` immediately renders full display
         $this->snapshotService->publish($mosque, $superAdmin);
@@ -963,7 +975,7 @@ class DummyTestingDataSeeder extends Seeder
             [
                 'slug' => 'idul-fitri-1448h',
                 'name' => 'Hari Raya Idul Fitri 1448 H',
-                'date' => '2027-03-10',
+                'date' => '2027-03-09',
                 'hijri' => '1 Syawal 1448 H',
             ],
             [
@@ -1039,18 +1051,270 @@ class DummyTestingDataSeeder extends Seeder
             );
         }
 
-        // Ramadan 1448 H (Draft — prepared for future activation)
-        RamadanSeason::query()->updateOrCreate(
+        // Ramadan 1448 H — 29 hari sesuai KHGT Muhammadiyah (8 Feb – 8 Mar 2027, 1 Syawal 9 Mar 2027)
+        // force_show_now = true pada data dummy agar slide Ramadhan langsung dapat diuji di TV sekarang
+        $ramadan = RamadanSeason::query()->updateOrCreate(
             [
                 'mosque_id' => $mosque->id,
                 'hijri_year' => 1448,
             ],
             [
                 'starts_on' => '2027-02-08',
-                'ends_on' => '2027-03-09',
-                'eid_fitri_date' => '2027-03-10',
-                'status' => 'draft',
+                'ends_on' => '2027-03-08',
+                'eid_fitri_date' => '2027-03-09',
+                'duration_days' => 29,
+                'calendar_source' => 'khgt',
+                'khgt_synced_at' => now()->utc(),
+                'pre_ramadan_display_days' => 7,
+                'force_show_now' => true,
+                'tarawih_use_prayer_schedule' => true,
+                'tarawih_after_isya_minutes' => 90,
+                'tarawih_switch_time' => '21:00',
+                'kuliah_subuh_switch_time' => '06:15',
+                'buka_bersama_switch_time' => '18:30',
+                'status' => 'published',
             ]
         );
+
+        $tarawihSpeakers = [
+            ['Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Menyambut Ramadhan dengan Hati Bersih'],
+            ['Ust. H. Ahmad Zaki, Lc., M.A.', 'Fiqih Puasa & Pembatal-Pembatalnya'],
+            ['Ust. Muhammad Ridwan, Lc.', 'Keutamaan Membaca & Tadabbur Al-Qur\'an'],
+            ['Ust. H. Taufiqurrahman, M.Si.', 'Menjaga Lisan dan Pandangan Saat Berpuasa'],
+            ['Ust. Drs. H. Rahmat Hidayat', 'Dermawan di Bulan Ramadhan'],
+            ['Ust. H. Bambang Supriyanto, S.Pd.I.', 'Membangun Kebiasaan Sholat Berjamaah'],
+            ['Ust. Fajar Ramadhan, Lc.', 'Tafsir Ayat Puasa (QS. Al-Baqarah: 183–185)'],
+            ['Ust. H. Suryadi, M.Pd.I.', 'Mendidik Anak Mencintai Ibadah Ramadhan'],
+            ['Ust. Abdullah Syukri, S.Pd.I.', 'Doa Orang Berpuasa yang Mustajab'],
+            ['Ust. H. Muhsin Al-Hafidz', 'Adab Berinteraksi dengan Al-Qur\'an'],
+            ['Ust. H. Ahmad Munir, S.Ag.', 'Ukhuwah Islamiyah dan Kepedulian Tetangga'],
+            ['Ust. Dr. H. Imam Syafi\'i, M.Pd.', 'Meneladani Akhlak Rasulullah di Bulan Suci'],
+            ['Ust. H. Zainal Arifin, Lc.', 'Puasa sebagai Latihan Pengendalian Diri'],
+            ['Ust. H. Miftahul Huda, M.Ag.', 'Hikmah Zakat, Infak, dan Sedekah'],
+            ['Ust. Ir. H. Agus Salim', 'Etos Kerja dan Amanah Seorang Muslim'],
+            ['Ust. H. Nurul Huda, S.Ag.', 'Peristiwa Nuzulul Qur\'an dan Pelajarannya'],
+            ['Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Menghidupkan Malam Ramadhan dengan Qiyamul Lail'],
+            ['Ust. H. Khoirul Anam, M.Pd.I.', 'Sabar dan Syukur dalam Kehidupan Sehari-hari'],
+            ['Ust. Muhammad Ridwan, Lc.', 'Menjaga Silaturahmi & Berbakti kepada Orang Tua'],
+            ['Ust. H. Ahmad Zaki, Lc., M.A.', 'Memasuki Sepuluh Malam Terakhir Ramadhan'],
+            ['Ust. H. Taufiqurrahman, M.Si.', 'Meraih Keutamaan Malam Lailatul Qadar'],
+            ['Ust. Fajar Ramadhan, Lc.', 'Sunnah I\'tikaf dan Muhasabah Diri'],
+            ['Ust. H. Muhsin Al-Hafidz', 'Memperbanyak Istighfar dan Doa Lailatul Qadar'],
+            ['Ust. Drs. H. Rahmat Hidayat', 'Tuntunan Zakat Fitrah & Penyalurannya'],
+            ['Ust. H. Bambang Supriyanto, S.Pd.I.', 'Menjaga Istiqomah Ibadah Pasca Ramadhan'],
+            ['Ust. Abdullah Syukri, S.Pd.I.', 'Menyucikan Hati dari Sifat Dengki dan Riya'],
+            ['Ust. H. Suryadi, M.Pd.I.', 'Malam Ganjil dan Semangat Akhir Ramadhan'],
+            ['Ust. H. Ahmad Munir, S.Ag.', 'Persiapan Menyambut Idul Fitri Sesuai Sunnah'],
+            ['Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Penutupan Ramadhan & Merawat Spirit Taqwa'],
+        ];
+
+        $subuhSpeakers = [
+            ['Ust. Abdullah Syukri, S.Pd.I.', 'Sdr. Farhan Hakim', 'Keberkahan Waktu Sahur dan Subuh'],
+            ['Ust. H. Suryadi, M.Pd.I.', 'Sdr. Dimas Nugroho', 'Dzikir Pagi Penenang Hati'],
+            ['Ust. Fajar Ramadhan, Lc.', 'Sdr. Arif Hidayat', 'Tadabbur Surat Al-Fatihah'],
+            ['Ust. H. Muhsin Al-Hafidz', 'Sdr. Rizky Pratama', 'Tahsin Bacaan Surat Pendek'],
+            ['Ust. Drs. H. Rahmat Hidayat', 'Sdr. Bagus Setiawan', 'Adab Bermuamalah dalam Keluarga'],
+            ['Ust. H. Bambang Supriyanto, S.Pd.I.', 'Sdr. Farhan Hakim', 'Menjaga Waktu Agar Bernilai Ibadah'],
+            ['Ust. H. Ahmad Munir, S.Ag.', 'Sdr. Dimas Nugroho', 'Kiat Khusyuk dalam Sholat'],
+            ['Ust. Muhammad Ridwan, Lc.', 'Sdr. Arif Hidayat', 'Kisah Teladan Para Sahabat di Bulan Ramadhan'],
+            ['Ust. H. Taufiqurrahman, M.Si.', 'Sdr. Rizky Pratama', 'Hak dan Kewajiban Bertetangga'],
+            ['Ust. H. Ahmad Zaki, Lc., M.A.', 'Sdr. Bagus Setiawan', 'Fiqih Thaharah dan Wudhu Sempurna'],
+            ['Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Sdr. Farhan Hakim', 'Tafsir Surat Al-Ashr'],
+            ['Ust. H. Zainal Arifin, Lc.', 'Sdr. Dimas Nugroho', 'Keutamaan Sedekah Subuh'],
+            ['Ust. H. Miftahul Huda, M.Ag.', 'Sdr. Arif Hidayat', 'Menjauhi Ghibah dan Prasangka Buruk'],
+            ['Ust. H. Nurul Huda, S.Ag.', 'Sdr. Rizky Pratama', 'Rezeki Halal dan Keberkahan Rumah Tangga'],
+            ['Ust. Ir. H. Agus Salim', 'Sdr. Bagus Setiawan', 'Keteladanan Pemuda dalam Islam'],
+            ['Ust. H. Khoirul Anam, M.Pd.I.', 'Sdr. Farhan Hakim', 'Menjaga Kesehatan Jasmani & Rohani'],
+            ['Ust. Abdullah Syukri, S.Pd.I.', 'Sdr. Dimas Nugroho', 'Hikmah Turunnya Al-Qur\'an'],
+            ['Ust. H. Suryadi, M.Pd.I.', 'Sdr. Arif Hidayat', 'Adab Berdoa dan Berdzikir'],
+            ['Ust. Fajar Ramadhan, Lc.', 'Sdr. Rizky Pratama', 'Pelajaran dari Kisah Nabi Ibrahim AS'],
+            ['Ust. H. Muhsin Al-Hafidz', 'Sdr. Bagus Setiawan', 'Persiapan Sepuluh Hari Terakhir'],
+            ['Ust. Drs. H. Rahmat Hidayat', 'Sdr. Farhan Hakim', 'Tanda-Tanda Hati yang Hidup'],
+            ['Ust. H. Bambang Supriyanto, S.Pd.I.', 'Sdr. Dimas Nugroho', 'Menyantuni Yatim dan Dhuafa'],
+            ['Ust. H. Ahmad Munir, S.Ag.', 'Sdr. Arif Hidayat', 'Keutamaan Membaca Shalawat'],
+            ['Ust. Muhammad Ridwan, Lc.', 'Sdr. Rizky Pratama', 'Menyempurnakan Zakat Fitrah'],
+            ['Ust. H. Taufiqurrahman, M.Si.', 'Sdr. Bagus Setiawan', 'Membangun Keluarga Sakinah'],
+            ['Ust. H. Ahmad Zaki, Lc., M.A.', 'Sdr. Farhan Hakim', 'Evaluasi Ibadah Selama Ramadhan'],
+            ['Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Sdr. Dimas Nugroho', 'Menggapai Ampunan di Penghujung Ramadhan'],
+            ['Ust. H. Zainal Arifin, Lc.', 'Sdr. Arif Hidayat', 'Adab Hari Raya Idul Fitri'],
+            ['Ust. H. Miftahul Huda, M.Ag.', 'Sdr. Rizky Pratama', 'Menjaga Amalan Ramadhan di Bulan Syawal'],
+        ];
+
+        $ramadanDays = $ramadan->ramadanDaysList();
+        foreach ($ramadanDays as $idx => $dayInfo) {
+            $dNum = $dayInfo['ramadan_day'];
+            [$tSpeaker, $tTopic] = $tarawihSpeakers[$idx];
+            [$sSpeaker, $sMc, $sTopic] = $subuhSpeakers[$idx];
+
+            RamadanActivity::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'ramadan_season_id' => $ramadan->id,
+                    'activity_type' => RamadanActivityType::Tarawih->value,
+                    'ramadan_day' => $dNum,
+                ],
+                [
+                    'title' => "Tarawih Malam ke-{$dNum} Ramadhan 1448 H",
+                    'speaker_name' => $tSpeaker,
+                    'topic' => $tTopic,
+                    'date' => $dayInfo['tarawih_date'],
+                    'starts_at' => CarbonImmutable::parse($dayInfo['tarawih_date'].' 19:30:00', $tz)->utc(),
+                    'status' => 'published',
+                ]
+            );
+
+            RamadanActivity::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'ramadan_season_id' => $ramadan->id,
+                    'activity_type' => RamadanActivityType::KuliahSubuh->value,
+                    'ramadan_day' => $dNum,
+                ],
+                [
+                    'title' => "Kuliah Subuh {$dNum} Ramadhan 1448 H",
+                    'speaker_name' => $sSpeaker,
+                    'mc_name' => $sMc,
+                    'topic' => $sTopic,
+                    'date' => $dayInfo['gregorian_date'],
+                    'starts_at' => CarbonImmutable::parse($dayInfo['gregorian_date'].' 05:00:00', $tz)->utc(),
+                    'status' => 'published',
+                ]
+            );
+        }
+
+        // 4 Fridays of Ramadhan 1448 H (KHGT: 12 Feb, 19 Feb, 26 Feb, 5 Mar 2027)
+        $bukaSpecs = [
+            ['Buka Bersama Jumat Pekan ke-1 & Kajian Menjelang Berbuka', 'Ust. Dr. H. Salman Al-Farisi, M.Ag.', 'Sdr. Farhan Hakim'],
+            ['Buka Bersama Jumat Pekan ke-2 & Pengajian Keluarga', 'Ust. H. Ahmad Zaki, Lc., M.A.', 'Sdr. Dimas Nugroho'],
+            ['Buka Bersama Jumat Pekan ke-3 & Santunan Dhuafa', 'Ust. Muhammad Ridwan, Lc.', 'Sdr. Arif Hidayat'],
+            ['Buka Bersama Jumat Pekan ke-4 & Doa Menjelang Akhir Ramadhan', 'Ust. H. Taufiqurrahman, M.Si.', 'Sdr. Rizky Pratama'],
+        ];
+
+        foreach ($ramadan->ramadanFridaysList() as $idx => $fridayInfo) {
+            if (! isset($bukaSpecs[$idx])) {
+                continue;
+            }
+            [$bTitle, $bSpeaker, $bMc] = $bukaSpecs[$idx];
+
+            RamadanActivity::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'ramadan_season_id' => $ramadan->id,
+                    'activity_type' => RamadanActivityType::FridayIftarGathering->value,
+                    'ramadan_day' => $fridayInfo['ramadan_day'],
+                ],
+                [
+                    'title' => $bTitle,
+                    'speaker_name' => $bSpeaker,
+                    'mc_name' => $bMc,
+                    'date' => $fridayInfo['gregorian_date'],
+                    'starts_at' => CarbonImmutable::parse($fridayInfo['gregorian_date'].' 16:30:00', $tz)->utc(),
+                    'venue' => 'Serambi Masjid Al-Ikhlas',
+                    'notes' => 'Terbuka untuk seluruh jamaah dan warga sekitar.',
+                    'status' => 'published',
+                ]
+            );
+        }
+    }
+
+    private function seedSerambiBookings(
+        Mosque $mosque,
+        CarbonImmutable $todayLocal,
+        string $tz,
+        User $actor,
+    ): void {
+        $bookings = [
+            [
+                'code' => 'SRB-SEED-0001',
+                'event_name' => 'Rapat Koordinasi Persiapan Ramadhan 1448 H',
+                'category' => SerambiBookingCategory::Rapat,
+                'organizer_name' => 'Panitia Ramadhan & Takmir Masjid',
+                'contact_name' => 'Bpk. Budi Santoso',
+                'contact_phone' => '0812-2700-0101',
+                'area_name' => 'Serambi Timur',
+                'date' => $todayLocal,
+                'display_from' => $todayLocal,
+                'start' => '19:30',
+                'end' => '21:15',
+                'participants' => 30,
+                'notes' => 'Membahas pembagian jadwal penceramah Tarawih, Kuliah Subuh, dan Buka Bersama.',
+            ],
+            [
+                'code' => 'SRB-SEED-0002',
+                'event_name' => 'Pertemuan Rutin Ibu-Ibu Aisyiyah Ranting Karangkajen',
+                'category' => SerambiBookingCategory::Pertemuan,
+                'organizer_name' => 'PRA Karangkajen',
+                'contact_name' => 'Ibu Hj. Siti Aminah',
+                'contact_phone' => '0813-2800-0202',
+                'area_name' => 'Serambi Masjid',
+                'date' => $todayLocal->addDay(),
+                'display_from' => $todayLocal,
+                'start' => '09:00',
+                'end' => '11:30',
+                'participants' => 45,
+                'notes' => 'Menggunakan tikar serambi utama dan 1 mikrofon nirkabel.',
+            ],
+            [
+                'code' => 'SRB-SEED-0003',
+                'event_name' => 'Musyawarah Pengurus Remaja Masjid & Pemuda RW 06',
+                'category' => SerambiBookingCategory::Pertemuan,
+                'organizer_name' => 'Angkatan Muda Masjid Al-Ikhlas',
+                'contact_name' => 'Sdr. Farhan Hakim',
+                'contact_phone' => '0856-4300-0303',
+                'area_name' => 'Serambi Utara',
+                'date' => $todayLocal->addDays(3),
+                'display_from' => $todayLocal,
+                'start' => '15:45',
+                'end' => '17:15',
+                'participants' => 25,
+                'notes' => 'Persiapan bakti sosial dan tim MC Kuliah Subuh.',
+            ],
+            [
+                'code' => 'SRB-SEED-0004',
+                'event_name' => 'Rapat Evaluasi Program Sosial & Santunan Triwulan I',
+                'category' => SerambiBookingCategory::Rapat,
+                'organizer_name' => 'Sie Sosial Takmir Masjid',
+                'contact_name' => 'Bpk. Hendra Gunawan',
+                'contact_phone' => '0815-7800-0404',
+                'area_name' => 'Ruang Rapat Takmir',
+                'date' => $todayLocal->addDays(10),
+                'display_from' => $todayLocal->addDays(7),
+                'start' => '19:30',
+                'end' => '21:00',
+                'participants' => 15,
+                'notes' => 'Otomatis baru tampil di TV mulai H-3 sebelum rapat.',
+            ],
+        ];
+
+        foreach ($bookings as $row) {
+            $dateStr = $row['date']->format('Y-m-d');
+            SerambiBooking::query()->updateOrCreate(
+                [
+                    'mosque_id' => $mosque->id,
+                    'booking_code' => $row['code'],
+                ],
+                [
+                    'event_name' => $row['event_name'],
+                    'category' => $row['category'],
+                    'organizer_name' => $row['organizer_name'],
+                    'contact_name' => $row['contact_name'],
+                    'contact_phone' => $row['contact_phone'],
+                    'area_name' => $row['area_name'],
+                    'booking_date' => $dateStr,
+                    'display_from_date' => $row['display_from']->format('Y-m-d'),
+                    'starts_at' => CarbonImmutable::parse("{$dateStr} {$row['start']}:00", $tz)->utc(),
+                    'ends_at' => CarbonImmutable::parse("{$dateStr} {$row['end']}:00", $tz)->utc(),
+                    'estimated_participants' => $row['participants'],
+                    'notes' => $row['notes'],
+                    'status' => SerambiBookingStatus::Approved,
+                    'show_on_tv' => true,
+                    'submitted_via' => 'admin',
+                    'reviewed_by' => $actor->id,
+                    'reviewed_at' => now()->utc(),
+                    'created_by' => $actor->id,
+                    'updated_by' => $actor->id,
+                ]
+            );
+        }
     }
 }

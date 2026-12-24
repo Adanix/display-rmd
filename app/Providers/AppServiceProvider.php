@@ -48,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('emg|'.($request->user()?->id ?? $request->ip()));
         });
 
+        RateLimiter::for('public-booking', function (Request $request): Limit {
+            return Limit::perMinutes(10, 8)->by('serambi-booking|'.$request->ip());
+        });
+
         Gate::define('permission', function (User $user, string $permission, ?Mosque $mosque = null): bool {
             $mosqueId = $mosque?->id ?? request()->attributes->get('currentMosque')?->id;
 

@@ -17,9 +17,68 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <form method="POST" action="{{ route('admin.display.settings.update') }}" class="space-y-6" x-data="{ speed: {{ (int) $settings['ticker_speed_px_per_sec'] }} }">
+    <form method="POST" action="{{ route('admin.display.settings.update') }}" class="space-y-6" x-data="{ speed: {{ (int) $settings['ticker_speed_px_per_sec'] }}, theme: '{{ $settings['theme'] ?? 'navy' }}' }">
         @csrf
         @method('PUT')
+
+        <x-admin.form-section title="Tema Warna & Mode Siang/Malam Layar TV" description="Pilih palet warna ramah jamaah & lansia untuk layar publik (/) dan TV masjid.">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label for="theme_select" class="block text-[15px] font-bold text-[var(--color-ink-primary)]">Tema Warna Layar TV</label>
+                    <select
+                        id="theme_select"
+                        name="theme"
+                        x-model="theme"
+                        class="w-full min-h-11 px-3 py-2 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)] text-[var(--color-ink-primary)] font-medium"
+                    >
+                        @foreach (\App\Models\DisplaySetting::THEMES as $themeKey)
+                            <option value="{{ $themeKey }}" @selected(($settings['theme'] ?? 'navy') === $themeKey)>
+                                {{ __('masjid.display_themes.'.$themeKey) }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-[var(--color-ink-muted)]">Perubahan langsung diterapkan ke layar TV saat disimpan.</p>
+                </div>
+
+                <div class="flex items-center">
+                    <input type="hidden" name="auto_night_mode" value="0">
+                    <label class="flex items-start gap-3 min-h-11 cursor-pointer pt-5">
+                        <input type="checkbox" name="auto_night_mode" value="1" @checked($settings['auto_night_mode'] ?? true) class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
+                        <span>
+                            <span class="block font-bold text-[15px]">Mode siang/malam otomatis</span>
+                            <span class="block text-xs text-[var(--color-ink-muted)]">Palet terang jelas setelah Syuruq, beralih ke palet redup nyaman setelah Maghrib agar tidak silau.</span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                @php
+                    $themeSwatches = [
+                        'navy' => ['title' => 'Papan Stasiun', 'sub' => 'Latar terang, Navy & Kunyit', 'colors' => ['#EDF2F8', '#153156', '#F5B800', '#B5432F']],
+                        'paper' => ['title' => 'Kertas Pengumuman', 'sub' => 'Krem, Teal & Terakota', 'colors' => ['#FBF7EE', '#0F5E5E', '#C4572E', '#0B4F4F']],
+                        'nusantara' => ['title' => 'Keramik Nusantara', 'sub' => 'Krem, Hijau Sirih & Marun', 'colors' => ['#F1EFE4', '#2F5D50', '#EBA53A', '#6E2C22']],
+                        'walnut' => ['title' => 'Kayu & Lampu Hangat', 'sub' => 'Linen, Walnut & Amber', 'colors' => ['#F5EFE6', '#3A2A22', '#F0A93B', '#3F4A2E']],
+                    ];
+                @endphp
+                @foreach ($themeSwatches as $tKey => $swatch)
+                    <button
+                        type="button"
+                        @click="theme = '{{ $tKey }}'"
+                        :class="theme === '{{ $tKey }}' ? 'border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/25 bg-[var(--color-surface-subtle)]/60' : 'border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:border-[var(--color-border-strong)]'"
+                        class="text-left p-3 rounded-[var(--radius-md)] border transition"
+                    >
+                        <div class="flex gap-1.5 mb-2">
+                            @foreach ($swatch['colors'] as $hex)
+                                <span class="h-5 flex-1 rounded border border-black/15" style="background-color: {{ $hex }}"></span>
+                            @endforeach
+                        </div>
+                        <p class="font-bold text-sm text-[var(--color-ink-primary)]">{{ $swatch['title'] }}</p>
+                        <p class="text-xs text-[var(--color-ink-muted)]">{{ $swatch['sub'] }}</p>
+                    </button>
+                @endforeach
+            </div>
+        </x-admin.form-section>
 
         <x-admin.form-section title="Pengaturan Layar, Transisi & Kecepatan Teks Berjalan">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -17,8 +17,11 @@ class RamadanActivity extends Model
         'mosque_id',
         'ramadan_season_id',
         'activity_type',
+        'ramadan_day',
         'title',
         'speaker_name',
+        'mc_name',
+        'topic',
         'date',
         'starts_at',
         'ends_at',
@@ -32,6 +35,7 @@ class RamadanActivity extends Model
     {
         return [
             'activity_type' => RamadanActivityType::class,
+            'ramadan_day' => 'integer',
             'date' => 'date',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',

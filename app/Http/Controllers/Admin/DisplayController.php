@@ -564,6 +564,8 @@ class DisplayController extends Controller
             'ticker_static_interval_seconds' => ['required', 'integer', 'between:6,30'],
             'ticker_separator' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_SEPARATORS)],
             'ticker_font_scale' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_FONT_SCALES)],
+            'theme' => ['nullable', 'string', Rule::in(DisplaySetting::THEMES)],
+            'auto_night_mode' => ['nullable', 'boolean'],
             'display_language' => ['required', 'in:id,en'],
             'show_ticker' => ['nullable', 'boolean'],
             'ticker_static_mode' => ['nullable', 'boolean'],
@@ -582,6 +584,10 @@ class DisplayController extends Controller
             'ticker_static_interval_seconds' => (int) $validated['ticker_static_interval_seconds'],
             'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '•',
             'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
+            'theme' => $validated['theme'] ?? $before['theme'] ?? 'navy',
+            'auto_night_mode' => $request->has('auto_night_mode')
+                ? $request->boolean('auto_night_mode')
+                : (bool) ($before['auto_night_mode'] ?? true),
             'display_language' => $validated['display_language'],
             'show_ticker' => $request->boolean('show_ticker'),
             'ticker_static_mode' => $request->boolean('ticker_static_mode'),
