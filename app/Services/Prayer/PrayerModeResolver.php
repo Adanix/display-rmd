@@ -109,7 +109,8 @@ class PrayerModeResolver
 
                 $prayerAt = CarbonImmutable::instance($prayerAtRaw)->utc();
                 $preMin = max(0, min(30, (int) ($rule->pre_adhan_minutes[$prayer] ?? 10)));
-                $iqamahMin = max(1, min(45, (int) ($rule->iqamah_minutes[$prayer] ?? 10)));
+                $defaultIqamah = $prayer === 'isya' ? 0 : 10;
+                $iqamahMin = max(0, min(45, (int) ($rule->iqamah_minutes[$prayer] ?? $defaultIqamah)));
                 $dimMin = max(5, min(45, (int) ($rule->dim_minutes[$prayer] ?? 12)));
 
                 $preStart = $prayerAt->subMinutes($preMin);
@@ -143,7 +144,7 @@ class PrayerModeResolver
                     ];
                 }
 
-                if ($now->gte($adhanEnd) && $now->lt($iqamahEnd)) {
+                if ($iqamahMin > 0 && $now->gte($adhanEnd) && $now->lt($iqamahEnd)) {
                     return [
                         'state' => PrayerDisplayState::Iqamah->value,
                         'state_started_at' => $adhanEnd->toIso8601String(),

@@ -143,17 +143,23 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         app(DisplaySnapshotService::class)->publish($mosque, $admin);
 
-        // Default theme (navy), prayer icons, iqamah slots, status pills, blinking colon, and no checkmark badge
+        // Default theme (navy), full-box background prayer icons, iqamah slots (omitted for Isya), status pills, blinking colon, and no checkmark badge
         $this->get('/')
             ->assertOk()
             ->assertSee('data-theme="navy"', false)
             ->assertSee('data-time-mode="', false)
             ->assertSee('tv-clock-colon', false)
             ->assertSee('tv-prayer-card-icon', false)
+            ->assertSee('tv-prayer-card-bg-icon', false)
             ->assertSee('tv-prayer-tone-subuh', false)
             ->assertSee('tv-prayer-tone-maghrib', false)
+            ->assertSee('tv-ticker-badge', false)
             ->assertSee('data-prayer-status="ashar"', false)
+            ->assertSee('data-prayer-iqamah="subuh"', false)
+            ->assertSee('data-prayer-iqamah="dzuhur"', false)
             ->assertSee('data-prayer-iqamah="ashar"', false)
+            ->assertSee('data-prayer-iqamah="maghrib"', false)
+            ->assertDontSee('data-prayer-iqamah="isya"', false)
             ->assertDontSee('✓ SELESAI')
             ->assertDontSee('✓ DONE');
 
@@ -224,5 +230,69 @@ class PublicDisplayAndRealtimeTest extends TestCase
                 'display_language' => 'id',
             ])
             ->assertSessionHasErrors('theme');
+    }
+
+    public function test_apply_theme_endpoint_updates_main_display_and_preview_frame_renders_real_player(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid Al-Falah', 'timezone' => 'Asia/Jakarta']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        // Apply theme + forced night mode directly via instant endpoint
+        $this->actingAs($admin)
+            ->post(route('admin.display.apply-theme'), [
+                'theme' => 'nusantara',
+                'time_mode' => 'night',
+            ])
+            ->assertRedirect();
+
+        $setting = DisplaySetting::query()->where('mosque_id', $mosque->id)->firstOrFail();
+        $this->assertSame('nusantara', $setting->settings['theme']);
+        $this->assertSame('night', $setting->settings['time_mode']);
+        $this->assertFalse($setting->settings['auto_night_mode']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="nusantara"', false)
+            ->assertSee('data-time-mode="night"', false);
+
+        // Switch to walnut + forced day mode -> reflects immediately on /
+        $this->actingAs($admin)
+            ->post(route('admin.display.apply-theme'), [
+                'theme' => 'walnut',
+                'time_mode' => 'day',
+            ])
+            ->assertRedirect();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="walnut"', false)
+            ->assertSee('data-time-mode="day"', false);
+
+        // Real TV engine preview frame renders cleanly in isolated preview mode
+        $this->actingAs($admin)
+            ->get(route('admin.display.preview.frame', ['theme' => 'paper', 'time_mode' => 'day']))
+            ->assertOk()
+            ->assertSee('data-mode="preview"', false)
+            ->assertSee('data-theme="paper"', false)
+            ->assertSee('data-time-mode="day"', false)
+            ->assertDontSee('tv-kiosk-cursor-hidden', false);
+
+        // Admin dashboard and display pages use Tailwind confirm dialog instead of browser confirm()
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('globalConfirmDialog', false)
+            ->assertSee('Status &amp; Kendali Cepat Layar TV', false)
+            ->assertSee('Kelola Data &amp; Konten Layar TV', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.display.playlist.index'))
+            ->assertOk()
+            ->assertSee('data-confirm-message=', false)
+            ->assertDontSee('onsubmit="return confirm(', false);
     }
 }

@@ -38,7 +38,7 @@ return [
             'dzuhur' => 10,
             'ashar' => 8,
             'maghrib' => 6,
-            'isya' => 10,
+            'isya' => 0,
         ],
         'default_dim_minutes' => [
             'subuh' => 12,
@@ -54,7 +54,7 @@ return [
         'limits' => [
             'pre_adhan' => ['min' => 0, 'max' => 30],
             'adhan_fallback' => ['min' => 2, 'max' => 8],
-            'iqamah' => ['min' => 1, 'max' => 45],
+            'iqamah' => ['min' => 0, 'max' => 45],
             'dim' => ['min' => 5, 'max' => 45],
             'jumuah_dim' => ['min' => 5, 'max' => 60],
         ],

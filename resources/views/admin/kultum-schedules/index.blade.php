@@ -117,7 +117,14 @@
                         @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
                             <div class="flex flex-wrap gap-2">
                                 <x-ui.button size="sm" variant="secondary" :href="route('admin.kultum-schedules.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>
-                                <form method="POST" action="{{ route('admin.kultum-schedules.destroy', $item) }}" onsubmit="return confirm('Hapus jadwal kultum {{ $item->speaker_name }} tanggal {{ $item->schedule_date->translatedFormat('d M Y') }}?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.kultum-schedules.destroy', $item) }}"
+                                    data-confirm-title="Hapus Jadwal Kultum?"
+                                    data-confirm-message="Hapus jadwal kultum {{ $item->speaker_name }} tanggal {{ $item->schedule_date->translatedFormat('d M Y') }}?"
+                                    data-confirm-button="Ya, Hapus"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.delete') }}</x-ui.button>
@@ -143,7 +150,14 @@
                     @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
                         <div class="flex flex-wrap gap-2 pt-2">
                             <x-ui.button size="sm" variant="secondary" :href="route('admin.kultum-schedules.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>
-                            <form method="POST" action="{{ route('admin.kultum-schedules.destroy', $item) }}" onsubmit="return confirm('Hapus jadwal kultum ini?')">
+                            <form
+                                method="POST"
+                                action="{{ route('admin.kultum-schedules.destroy', $item) }}"
+                                data-confirm-title="Hapus Jadwal Kultum?"
+                                data-confirm-message="Hapus jadwal kultum {{ $item->speaker_name }} tanggal {{ $item->schedule_date->translatedFormat('d M Y') }}?"
+                                data-confirm-button="Ya, Hapus"
+                                data-confirm-tone="danger"
+                            >
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.delete') }}</x-ui.button>

@@ -59,7 +59,14 @@
                         @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
                             <div class="flex flex-wrap gap-2">
                                 <x-ui.button size="sm" variant="secondary" :href="route('admin.friday-schedules.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>
-                                <form method="POST" action="{{ route('admin.friday-schedules.destroy', $item) }}" onsubmit="return confirm('Hapus jadwal Sholat Jumat tanggal {{ $item->friday_date->translatedFormat('d M Y') }}?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.friday-schedules.destroy', $item) }}"
+                                    data-confirm-title="Hapus Jadwal Sholat Jumat?"
+                                    data-confirm-message="Hapus jadwal Sholat Jumat tanggal {{ $item->friday_date->translatedFormat('d M Y') }}?"
+                                    data-confirm-button="Ya, Hapus"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.delete') }}</x-ui.button>
@@ -82,7 +89,14 @@
                     @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
                         <div class="flex flex-wrap gap-2 pt-2">
                             <x-ui.button size="sm" variant="secondary" :href="route('admin.friday-schedules.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>
-                            <form method="POST" action="{{ route('admin.friday-schedules.destroy', $item) }}" onsubmit="return confirm('Hapus jadwal Sholat Jumat ini?')">
+                            <form
+                                method="POST"
+                                action="{{ route('admin.friday-schedules.destroy', $item) }}"
+                                data-confirm-title="Hapus Jadwal Sholat Jumat?"
+                                data-confirm-message="Hapus jadwal Sholat Jumat tanggal {{ $item->friday_date->translatedFormat('d M Y') }}?"
+                                data-confirm-button="Ya, Hapus"
+                                data-confirm-tone="danger"
+                            >
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.delete') }}</x-ui.button>

@@ -72,7 +72,7 @@ class PrayerSettingsController extends Controller
             'pre_adhan_minutes' => ['required', 'array'],
             'pre_adhan_minutes.*' => ['required', 'integer', 'between:0,30'],
             'iqamah_minutes' => ['required', 'array'],
-            'iqamah_minutes.*' => ['required', 'integer', 'between:1,45'],
+            'iqamah_minutes.*' => ['required', 'integer', 'between:0,45'],
             'dim_minutes' => ['required', 'array'],
             'dim_minutes.subuh' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.dzuhur' => ['required', 'integer', 'between:5,45'],

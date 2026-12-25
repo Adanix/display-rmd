@@ -114,7 +114,14 @@
                                         <x-ui.button type="submit" size="sm">{{ __('masjid.actions.post_entry') }}</x-ui.button>
                                     </form>
                                 @endif
-                                <form method="POST" action="{{ route('admin.finance.entries.destroy', $entry) }}" onsubmit="return confirm('Hapus draf transaksi ini?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.finance.entries.destroy', $entry) }}"
+                                    data-confirm-title="Hapus Draf Transaksi?"
+                                    data-confirm-message="Hapus draf transaksi {{ $entry->description }}? Tindakan ini tidak dapat dibatalkan."
+                                    data-confirm-button="Ya, Hapus Draf"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">Hapus Draf</x-ui.button>

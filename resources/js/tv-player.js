@@ -240,10 +240,13 @@ async function initTvPlayer() {
         return;
     }
 
-    await saveSnapshot(snapshot);
+    const isPreviewMode = root.dataset.mode === 'preview';
+    const isPublicMode = root.dataset.mode === 'public' || isPreviewMode;
+    const versionUrl = isPreviewMode ? '' : (root.dataset.versionUrl || '');
 
-    const isPublicMode = root.dataset.mode === 'public';
-    const versionUrl = root.dataset.versionUrl || '';
+    if (!isPreviewMode) {
+        await saveSnapshot(snapshot);
+    }
 
     const client = new SnapshotClient({
         snapshotUrl: root.dataset.snapshotUrl,
@@ -263,6 +266,9 @@ async function initTvPlayer() {
     let isFetchingSnapshot = false;
     let slideTimer = null;
     let lastMode = 'NORMAL';
+    let previewSimMode = 'LIVE';
+    let previewAutoPlay = true;
+    let previewSimStartMs = performance.now();
     let tickerOffset = 0;
     let tickerStaticIdx = 0;
     let lastTickerSwapMs = performance.now();
@@ -293,6 +299,7 @@ async function initTvPlayer() {
         slideCounter: document.getElementById('tvSlideCounter'),
         slideDots: document.getElementById('tvSlideProgressDots'),
         footer: document.getElementById('tvFooter'),
+        tickerViewport: document.getElementById('tvTickerViewport'),
         tickerTrack: document.getElementById('tvTickerTrack'),
         quoteBar: document.getElementById('tvQuoteBar'),
         quoteText: document.getElementById('tvQuoteText'),
@@ -567,11 +574,15 @@ async function initTvPlayer() {
             }
 
             if (iqamahEl) {
-                const iqamahMin = Number(iqamahRules[key] ?? 0);
-                const iqamahTime = verified && times[key] && iqamahMin > 0
-                    ? addMinutesToTimeString(times[key], iqamahMin)
-                    : null;
-                iqamahEl.textContent = iqamahTime ? `${tvLabel('iqamah_label')} ${iqamahTime}` : '';
+                if (key === 'isya') {
+                    iqamahEl.textContent = '';
+                } else {
+                    const iqamahMin = Number(iqamahRules[key] ?? 0);
+                    const iqamahTime = verified && times[key] && iqamahMin > 0
+                        ? addMinutesToTimeString(times[key], iqamahMin)
+                        : null;
+                    iqamahEl.textContent = iqamahTime ? `${tvLabel('iqamah_label')} ${iqamahTime}` : '';
+                }
             }
 
             if (isCurrent) {
@@ -1127,6 +1138,119 @@ async function initTvPlayer() {
         `;
     }
 
+    function postPreviewState() {
+        if (!isPreviewMode || window.parent === window) {
+            return;
+        }
+        const slides = getActivePlaylist();
+        const activeSlide = slides[currentSlideIdx] || null;
+        window.parent.postMessage({
+            type: 'mdis:preview_state',
+            slideIndex: currentSlideIdx,
+            totalSlides: slides.length,
+            slideTitle: activeSlide?.title || '',
+            slideType: activeSlide?.type || '',
+            slideKey: activeSlide?.slide_key || '',
+            simMode: previewSimMode,
+            resolvedMode: lastMode,
+            theme: root.dataset.theme || 'navy',
+            timeMode: snapshot.display_settings?.time_mode || (snapshot.display_settings?.auto_night_mode === false ? 'day' : 'auto'),
+            resolvedTimeMode: root.dataset.timeMode || 'day',
+            autoPlay: previewAutoPlay,
+        }, window.location.origin);
+    }
+
+    function resolveSimulatedPrayerState(resolved, nowMs) {
+        if (!isPreviewMode || previewSimMode === 'LIVE') {
+            return resolved;
+        }
+
+        const elapsedSec = Math.max(0, Math.floor((performance.now() - previewSimStartMs) / 1000));
+        const targetPrayer = resolved.nextPrayer || 'maghrib';
+
+        if (previewSimMode === 'NORMAL') {
+            return {
+                ...resolved,
+                mode: 'NORMAL',
+                activePrayer: null,
+                emergency: null,
+                remainingSeconds: 0,
+            };
+        }
+
+        if (previewSimMode === 'PRE_ADHAN') {
+            const total = 600;
+            return {
+                ...resolved,
+                mode: 'PRE_ADHAN',
+                activePrayer: targetPrayer,
+                emergency: null,
+                remainingSeconds: Math.max(1, total - (elapsedSec % total)),
+            };
+        }
+
+        if (previewSimMode === 'ADHAN') {
+            const total = 240;
+            return {
+                ...resolved,
+                mode: 'ADHAN',
+                activePrayer: targetPrayer,
+                emergency: null,
+                remainingSeconds: Math.max(1, total - (elapsedSec % total)),
+            };
+        }
+
+        if (previewSimMode === 'IQAMAH') {
+            const rawIq = snapshot.prayer_schedule?.rules?.iqamah_minutes?.[targetPrayer];
+            const iqMin = Math.max(1, Number(rawIq && Number(rawIq) > 0 ? rawIq : 10));
+            const total = Math.max(60, iqMin * 60);
+            return {
+                ...resolved,
+                mode: 'IQAMAH',
+                activePrayer: targetPrayer,
+                emergency: null,
+                remainingSeconds: Math.max(1, total - (elapsedSec % total)),
+            };
+        }
+
+        if (previewSimMode === 'SALAH_DIM') {
+            return {
+                ...resolved,
+                mode: 'SALAH_DIM',
+                activePrayer: targetPrayer,
+                emergency: null,
+                remainingSeconds: 0,
+            };
+        }
+
+        if (previewSimMode === 'JUMUAH_KHUTBAH') {
+            return {
+                ...resolved,
+                mode: 'JUMUAH_KHUTBAH',
+                activePrayer: 'dzuhur',
+                emergency: null,
+                remainingSeconds: 0,
+            };
+        }
+
+        if (previewSimMode === 'EMERGENCY') {
+            return {
+                ...resolved,
+                mode: 'EMERGENCY',
+                activePrayer: null,
+                emergency: {
+                    id: 'preview-simulation',
+                    title: 'SIMULASI DARURAT KESELAMATAN',
+                    body: 'Contoh tampilan interupsi darurat kritis. Pesan darurat asli akan menginterupsi seluruh mode layar TV masjid.',
+                    ends_at: new Date(nowMs + 10 * 60000).toISOString(),
+                },
+                remainingSeconds: 600,
+            };
+        }
+
+        return resolved;
+    }
+
     function renderCurrentSlide() {
         const nowMs = clock.nowMs();
         const slides = getActivePlaylist(nowMs);
@@ -1143,6 +1267,7 @@ async function initTvPlayer() {
                     <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(snapshot.mosque?.short_address || '')}</p>
                 </div>
             `;
+            postPreviewState();
             return;
         }
 
@@ -1173,13 +1298,16 @@ async function initTvPlayer() {
             imgs.forEach((img) => {
                 img.addEventListener('error', () => {
                     img.style.display = 'none';
-                    client.sendAck('asset_failed', snapshot.snapshot_version, null, img.src.slice(0, 180));
+                    if (!isPreviewMode) {
+                        client.sendAck('asset_failed', snapshot.snapshot_version, null, img.src.slice(0, 180));
+                    }
                 });
             });
 
             els.slideContent.style.opacity = '1';
-        }, 180);
+        }, 120);
 
+        postPreviewState();
         scheduleNextSlide(slide.duration_seconds || snapshot.display_settings?.default_slide_duration_seconds || 25);
     }
 
@@ -1189,7 +1317,9 @@ async function initTvPlayer() {
         }
         const safeMs = Math.max(15, Math.min(90, Number(durationSec) || 25)) * 1000;
         slideTimer = window.setTimeout(() => {
-            const paused = Boolean(snapshot.display_settings?.playlist_paused);
+            const paused = isPreviewMode
+                ? !previewAutoPlay
+                : Boolean(snapshot.display_settings?.playlist_paused);
             const activeSlides = getActivePlaylist();
             if (!paused && lastMode === 'NORMAL' && activeSlides.length > 1) {
                 currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
@@ -1201,6 +1331,9 @@ async function initTvPlayer() {
     }
 
     async function maybePlayAdhanAudio(eventKey) {
+        if (isPreviewMode) {
+            return;
+        }
         if (!clock.isClockTrustworthy()) {
             return;
         }
@@ -1334,7 +1467,8 @@ async function initTvPlayer() {
 
         els.hijriDate.textContent = snapshot.calendar?.hijri_date || '';
 
-        const resolved = resolveClientPrayerState(snapshot, nowMs);
+        const rawResolved = resolveClientPrayerState(snapshot, nowMs);
+        const resolved = isPreviewMode ? resolveSimulatedPrayerState(rawResolved, nowMs) : rawResolved;
         renderPrayerRows(resolved);
         applyModeOverlays(resolved);
         updateQuoteBar(false);
@@ -1378,20 +1512,21 @@ async function initTvPlayer() {
         } else {
             const separator = String(snapshot.display_settings?.ticker_separator || '•');
             const fullText = items.map((i) => i.text).join(`   ${separator}   `);
+            const viewportWidth = els.tickerViewport?.clientWidth || els.footer.clientWidth || 1920;
             if (els.tickerTrack.dataset.renderedText !== fullText) {
                 const isFirstRender = !els.tickerTrack.dataset.renderedText;
                 els.tickerTrack.dataset.renderedText = fullText;
                 els.tickerTrack.textContent = fullText;
-                tickerOffset = isFirstRender ? 0 : els.footer.clientWidth;
+                tickerOffset = isFirstRender ? 0 : viewportWidth;
                 tickerPauseUntilMs = 0;
             }
 
             if (nowPerf >= tickerPauseUntilMs) {
                 const speedPxPerSec = Math.max(18, Math.min(160, Number(snapshot.display_settings?.ticker_speed_px_per_sec || 55)));
-                const widthScale = Math.max(0.25, (els.footer.clientWidth || 1920) / 1920);
+                const widthScale = Math.max(0.25, viewportWidth / 1920);
                 tickerOffset -= speedPxPerSec * widthScale * dtSec;
                 if (tickerOffset < -els.tickerTrack.scrollWidth - 40 * widthScale) {
-                    tickerOffset = els.footer.clientWidth;
+                    tickerOffset = viewportWidth;
                     const pauseSec = Math.max(0, Math.min(15, Number(snapshot.display_settings?.ticker_pause_seconds ?? 2)));
                     tickerPauseUntilMs = pauseSec > 0 ? nowPerf + pauseSec * 1000 : 0;
                 }
@@ -1519,6 +1654,72 @@ async function initTvPlayer() {
             holdTimer = null;
         }
     });
+
+    if (isPreviewMode) {
+        window.addEventListener('message', (event) => {
+            if (event.origin !== window.location.origin) {
+                return;
+            }
+            const data = event.data;
+            if (!data || data.type !== 'mdis:preview_cmd') {
+                return;
+            }
+
+            if (data.cmd === 'setSimMode' && typeof data.value === 'string') {
+                previewSimMode = data.value;
+                previewSimStartMs = performance.now();
+                updateClockAndState();
+                postPreviewState();
+            } else if (data.cmd === 'setTheme' && ALLOWED_THEMES.has(String(data.value))) {
+                snapshot.display_settings = snapshot.display_settings || {};
+                snapshot.display_settings.theme = String(data.value);
+                applyThemeAndTimeMode();
+                postPreviewState();
+            } else if (data.cmd === 'setTimeMode' && ['auto', 'day', 'night'].includes(String(data.value))) {
+                snapshot.display_settings = snapshot.display_settings || {};
+                snapshot.display_settings.time_mode = String(data.value);
+                snapshot.display_settings.auto_night_mode = String(data.value) === 'auto';
+                applyThemeAndTimeMode();
+                postPreviewState();
+            } else if (data.cmd === 'nextSlide') {
+                const activeSlides = getActivePlaylist();
+                if (activeSlides.length > 0) {
+                    currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
+                    renderCurrentSlide();
+                }
+            } else if (data.cmd === 'prevSlide') {
+                const activeSlides = getActivePlaylist();
+                if (activeSlides.length > 0) {
+                    currentSlideIdx = (currentSlideIdx - 1 + activeSlides.length) % activeSlides.length;
+                    renderCurrentSlide();
+                }
+            } else if (data.cmd === 'goToSlide') {
+                const activeSlides = getActivePlaylist();
+                const idx = Number(data.value);
+                if (activeSlides.length > 0 && Number.isInteger(idx) && idx >= 0 && idx < activeSlides.length) {
+                    currentSlideIdx = idx;
+                    renderCurrentSlide();
+                }
+            } else if (data.cmd === 'setAutoPlay') {
+                previewAutoPlay = Boolean(data.value);
+                const activeSlides = getActivePlaylist();
+                const active = activeSlides[currentSlideIdx];
+                scheduleNextSlide(active?.duration_seconds || snapshot.display_settings?.default_slide_duration_seconds || 25);
+                postPreviewState();
+            } else if (data.cmd === 'requestState') {
+                postPreviewState();
+            }
+        });
+
+        applyMosqueHeader();
+        renderCurrentSlide();
+        updateClockAndState();
+        postPreviewState();
+
+        window.setInterval(updateClockAndState, 1000);
+        window.requestAnimationFrame(stepTicker);
+        return;
+    }
 
     // Instant cross-tab update when admin publishes in the same browser
     if (typeof BroadcastChannel !== 'undefined') {

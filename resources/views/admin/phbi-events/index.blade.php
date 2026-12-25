@@ -81,7 +81,14 @@
                                 <x-ui.button type="button" size="sm" variant="subtle" @click="editing = !editing">
                                     <span x-text="editing ? 'Tutup' : 'Ubah'">Ubah</span>
                                 </x-ui.button>
-                                <form method="POST" action="{{ route('admin.phbi-events.destroy', $phbi) }}" onsubmit="return confirm('Hapus agenda PHBI {{ $phbi->name }}?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.phbi-events.destroy', $phbi) }}"
+                                    data-confirm-title="Hapus Agenda PHBI?"
+                                    data-confirm-message="Hapus agenda PHBI {{ $phbi->name }}?"
+                                    data-confirm-button="Ya, Hapus"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>

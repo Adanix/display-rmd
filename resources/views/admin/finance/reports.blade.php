@@ -55,7 +55,14 @@
                                     @csrf
                                     <x-ui.button type="submit" size="sm">Setujui &amp; Publikasikan ke TV</x-ui.button>
                                 </form>
-                                <form method="POST" action="{{ route('admin.finance.reports.destroy', $report) }}" onsubmit="return confirm('Hapus draf laporan ini?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.finance.reports.destroy', $report) }}"
+                                    data-confirm-title="Hapus Draf Laporan?"
+                                    data-confirm-message="Hapus draf laporan {{ $report->period_label }}?"
+                                    data-confirm-button="Ya, Hapus Draf"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">Hapus Draf</x-ui.button>

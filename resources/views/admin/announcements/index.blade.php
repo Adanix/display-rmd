@@ -47,7 +47,14 @@
                         <div class="flex flex-wrap gap-2">
                             <x-ui.button size="sm" variant="secondary" :href="route('admin.announcements.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>
                             @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
-                                <form method="POST" action="{{ route('admin.announcements.destroy', $item) }}" onsubmit="return confirm('Arsipkan pengumuman ini?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.announcements.destroy', $item) }}"
+                                    data-confirm-title="Arsipkan Pengumuman?"
+                                    data-confirm-message="Arsipkan pengumuman ini? Pengumuman yang diarsipkan tidak akan tampil di layar TV."
+                                    data-confirm-button="Ya, Arsipkan"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">Arsipkan</x-ui.button>

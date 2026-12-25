@@ -129,7 +129,14 @@ export function getLocalMinutesOfDay(nowMs, timezone = 'Asia/Jakarta') {
 }
 
 export function resolveTimeMode(snapshot, nowMs) {
-    if (snapshot?.display_settings?.auto_night_mode === false) {
+    const explicitMode = snapshot?.display_settings?.time_mode;
+    if (explicitMode === 'day') {
+        return 'day';
+    }
+    if (explicitMode === 'night') {
+        return 'night';
+    }
+    if (!explicitMode && snapshot?.display_settings?.auto_night_mode === false) {
         return 'day';
     }
     const tz = snapshot?.calendar?.timezone || 'Asia/Jakarta';
@@ -195,7 +202,8 @@ export function resolveClientPrayerState(snapshot, nowMs) {
         }
 
         const preMin = Number(rules.pre_adhan_minutes?.[prayer] ?? 10);
-        const iqamahMin = Number(rules.iqamah_minutes?.[prayer] ?? 10);
+        const defaultIqamah = prayer === 'isya' ? 0 : 10;
+        const iqamahMin = Math.max(0, Number(rules.iqamah_minutes?.[prayer] ?? defaultIqamah));
         const dimMin = Number(rules.dim_minutes?.[prayer] ?? 12);
 
         const preStart = prayerAt - preMin * 60000;
@@ -225,7 +233,7 @@ export function resolveClientPrayerState(snapshot, nowMs) {
             };
         }
 
-        if (nowMs >= adhanEnd && nowMs < iqamahEnd) {
+        if (iqamahMin > 0 && nowMs >= adhanEnd && nowMs < iqamahEnd) {
             return {
                 mode: 'IQAMAH',
                 activePrayer: prayer,

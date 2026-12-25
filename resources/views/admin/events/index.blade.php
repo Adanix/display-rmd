@@ -66,7 +66,14 @@
                                 </form>
                             @endif
                             @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
-                                <form method="POST" action="{{ route('admin.events.destroy', $event) }}" onsubmit="return confirm('Arsipkan kegiatan ini?')">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.events.destroy', $event) }}"
+                                    data-confirm-title="Arsipkan Kegiatan?"
+                                    data-confirm-message="Arsipkan kegiatan ini? Kegiatan tidak akan lagi ditampilkan di layar TV."
+                                    data-confirm-button="Ya, Arsipkan"
+                                    data-confirm-tone="danger"
+                                >
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button type="submit" size="sm" variant="danger">Arsipkan</x-ui.button>

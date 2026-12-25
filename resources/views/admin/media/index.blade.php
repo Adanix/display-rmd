@@ -111,7 +111,14 @@
                     <x-ui.button type="button" size="sm" variant="subtle" @click="editing = !editing">
                         <span x-text="editing ? 'Tutup' : 'Ubah'">Ubah</span>
                     </x-ui.button>
-                    <form method="POST" action="{{ route('admin.media.destroy', $asset) }}" onsubmit="return confirm('Hapus media {{ $asset->title }}?')">
+                    <form
+                        method="POST"
+                        action="{{ route('admin.media.destroy', $asset) }}"
+                        data-confirm-title="Hapus Media?"
+                        data-confirm-message="Hapus media {{ $asset->title }}? Berkas yang dihapus tidak dapat dikembalikan."
+                        data-confirm-button="Ya, Hapus"
+                        data-confirm-tone="danger"
+                    >
                         @csrf
                         @method('DELETE')
                         <x-ui.button type="submit" size="sm" variant="danger" :disabled="$asset->usages_count > 0">Hapus</x-ui.button>

@@ -52,6 +52,9 @@ class DisplaySetting extends Model
     /** @var list<string> */
     public const THEMES = ['navy', 'paper', 'nusantara', 'walnut'];
 
+    /** @var list<string> */
+    public const TIME_MODES = ['auto', 'day', 'night'];
+
     protected $fillable = [
         'mosque_id',
         'settings',
@@ -108,6 +111,7 @@ class DisplaySetting extends Model
             'friday_show_next_week' => false,
             'display_language' => 'id',
             'theme' => 'navy',
+            'time_mode' => 'auto',
             'auto_night_mode' => true,
             'hide_cursor_kiosk' => true,
             'serambi_public_booking_enabled' => true,
@@ -144,7 +148,15 @@ class DisplaySetting extends Model
         if (! in_array($merged['theme'] ?? 'navy', self::THEMES, true)) {
             $merged['theme'] = 'navy';
         }
-        $merged['auto_night_mode'] = (bool) ($merged['auto_night_mode'] ?? true);
+        $rawTimeMode = $raw['time_mode'] ?? null;
+        if (is_string($rawTimeMode) && in_array($rawTimeMode, self::TIME_MODES, true)) {
+            $merged['time_mode'] = $rawTimeMode;
+            $merged['auto_night_mode'] = $rawTimeMode === 'auto';
+        } else {
+            $autoNight = (bool) ($merged['auto_night_mode'] ?? true);
+            $merged['auto_night_mode'] = $autoNight;
+            $merged['time_mode'] = $autoNight ? 'auto' : 'day';
+        }
         $merged['serambi_public_booking_enabled'] = (bool) ($merged['serambi_public_booking_enabled'] ?? true);
         $merged['serambi_auto_approve_public'] = (bool) ($merged['serambi_auto_approve_public'] ?? true);
 

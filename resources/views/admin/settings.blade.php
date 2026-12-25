@@ -48,7 +48,14 @@
                         <p class="font-bold">{{ $phbi->name }}</p>
                         <p class="text-sm text-[var(--color-ink-muted)]">{{ $phbi->event_date->translatedFormat('d M Y') }} @if($phbi->hijri_reference) · {{ $phbi->hijri_reference }} @endif ({{ \Illuminate\Support\Facades\Lang::has('masjid.calendar_sources.'.$phbi->source) ? __('masjid.calendar_sources.'.$phbi->source) : strtoupper($phbi->source) }})</p>
                     </div>
-                    <form method="POST" action="{{ route('admin.settings.phbi.destroy', $phbi) }}">
+                    <form
+                        method="POST"
+                        action="{{ route('admin.settings.phbi.destroy', $phbi) }}"
+                        data-confirm-title="Hapus Hitung Mundur PHBI?"
+                        data-confirm-message="Hapus agenda PHBI {{ $phbi->name }}?"
+                        data-confirm-button="Ya, Hapus"
+                        data-confirm-tone="danger"
+                    >
                         @csrf
                         @method('DELETE')
                         <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>

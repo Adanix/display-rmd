@@ -126,6 +126,16 @@ class PrayerModeResolverTest extends TestCase
         $dim = $resolver->resolve($mosque, $rule, $today, $tomorrow, null, CarbonImmutable::parse('2026-12-17 18:10:00', 'Asia/Jakarta')->utc());
         $this->assertSame(PrayerDisplayState::SalahDim->value, $dim['state']);
 
+        // Isya defaults to 0-minute iqamah: immediately after 4m Adhan (19:10..19:13:59), enters SalahDim with NO Iqamah screen
+        $this->assertSame(0, (int) ($rule->iqamah_minutes['isya'] ?? -1));
+        $isyaAdhan = $resolver->resolve($mosque, $rule, $today, $tomorrow, null, CarbonImmutable::parse('2026-12-17 19:11:00', 'Asia/Jakarta')->utc());
+        $this->assertSame(PrayerDisplayState::Adhan->value, $isyaAdhan['state']);
+        $this->assertSame('isya', $isyaAdhan['active_prayer']);
+
+        $isyaAfterAdhan = $resolver->resolve($mosque, $rule, $today, $tomorrow, null, CarbonImmutable::parse('2026-12-17 19:14:30', 'Asia/Jakarta')->utc());
+        $this->assertSame(PrayerDisplayState::SalahDim->value, $isyaAfterAdhan['state']);
+        $this->assertSame('isya', $isyaAfterAdhan['active_prayer']);
+
         // After Isya (20:30 WIB): next prayer crosses midnight boundary to tomorrow's Subuh!
         $afterIsya = $resolver->resolve($mosque, $rule, $today, $tomorrow, null, CarbonImmutable::parse('2026-12-17 20:30:00', 'Asia/Jakarta')->utc());
         $this->assertSame(PrayerDisplayState::Normal->value, $afterIsya['state']);

@@ -36,7 +36,7 @@
                         <tr>
                             <th class="px-4 py-3">Sholat Wajib</th>
                             <th class="px-4 py-3">Pra-Adzan (0–30m)</th>
-                            <th class="px-4 py-3">Iqamah (1–45m)</th>
+                            <th class="px-4 py-3">Iqamah (0–45m, 0 = langsung)</th>
                             <th class="px-4 py-3">Redup Sholat (5–45m)</th>
                             <th class="px-4 py-3">Koreksi Menit (-15..+15)</th>
                         </tr>
@@ -49,7 +49,7 @@
                                     <input type="number" name="pre_adhan_minutes[{{ $p }}]" min="0" max="30" value="{{ old("pre_adhan_minutes.{$p}", $rule->pre_adhan_minutes[$p] ?? 10) }}" required class="w-24 min-h-11 px-3 border border-[var(--color-border-strong)] rounded">
                                 </td>
                                 <td class="px-4 py-2">
-                                    <input type="number" name="iqamah_minutes[{{ $p }}]" min="1" max="45" value="{{ old("iqamah_minutes.{$p}", $rule->iqamah_minutes[$p] ?? 10) }}" required class="w-24 min-h-11 px-3 border border-[var(--color-border-strong)] rounded">
+                                    <input type="number" name="iqamah_minutes[{{ $p }}]" min="0" max="45" value="{{ old("iqamah_minutes.{$p}", $rule->iqamah_minutes[$p] ?? ($p === 'isya' ? 0 : 10)) }}" required class="w-24 min-h-11 px-3 border border-[var(--color-border-strong)] rounded">
                                 </td>
                                 <td class="px-4 py-2">
                                     <input type="number" name="dim_minutes[{{ $p }}]" min="5" max="45" value="{{ old("dim_minutes.{$p}", $rule->dim_minutes[$p] ?? 12) }}" required class="w-24 min-h-11 px-3 border border-[var(--color-border-strong)] rounded">

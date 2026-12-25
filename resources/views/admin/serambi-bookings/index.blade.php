@@ -218,12 +218,26 @@
                                             <span x-text="editing ? 'Tutup' : 'Ubah'">Ubah</span>
                                         </x-ui.button>
                                         @if ($b->status === \App\Enums\SerambiBookingStatus::Approved)
-                                            <form method="POST" action="{{ route('admin.serambi-bookings.reject', $b) }}" onsubmit="return confirm('Batalkan booking {{ $b->event_name }}?')">
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.serambi-bookings.reject', $b) }}"
+                                                data-confirm-title="Batalkan Booking Serambi?"
+                                                data-confirm-message="Batalkan booking {{ $b->event_name }}? Jadwal ini akan dihapus dari tayangan TV."
+                                                data-confirm-button="Ya, Batalkan"
+                                                data-confirm-tone="warning"
+                                            >
                                                 @csrf
                                                 <x-ui.button type="submit" size="sm" variant="secondary">Batalkan</x-ui.button>
                                             </form>
                                         @endif
-                                        <form method="POST" action="{{ route('admin.serambi-bookings.destroy', $b) }}" onsubmit="return confirm('Hapus permanen booking {{ $b->event_name }}?')">
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.serambi-bookings.destroy', $b) }}"
+                                            data-confirm-title="Hapus Permanen Booking?"
+                                            data-confirm-message="Hapus permanen booking {{ $b->event_name }}?"
+                                            data-confirm-button="Ya, Hapus"
+                                            data-confirm-tone="danger"
+                                        >
                                             @csrf
                                             @method('DELETE')
                                             <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>
@@ -299,7 +313,14 @@
                                     <x-ui.button type="submit" size="sm" variant="secondary">{{ $b->show_on_tv ? 'Sembunyikan' : 'Tampilkan' }}</x-ui.button>
                                 </form>
                             @endif
-                            <form method="POST" action="{{ route('admin.serambi-bookings.destroy', $b) }}" onsubmit="return confirm('Hapus booking ini?')">
+                            <form
+                                method="POST"
+                                action="{{ route('admin.serambi-bookings.destroy', $b) }}"
+                                data-confirm-title="Hapus Permanen Booking?"
+                                data-confirm-message="Hapus permanen booking {{ $b->event_name }}?"
+                                data-confirm-button="Ya, Hapus"
+                                data-confirm-tone="danger"
+                            >
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>

@@ -102,10 +102,12 @@ Route::prefix('admin')
         Route::middleware('permission:display.view')->group(function (): void {
             Route::get('/display', [DisplayController::class, 'index'])->name('display.index');
             Route::get('/display/preview', [DisplayController::class, 'preview'])->name('display.preview');
+            Route::get('/display/preview-frame', [DisplayController::class, 'previewFrame'])->name('display.preview.frame');
         });
 
         Route::middleware('permission:display.manage')->group(function (): void {
             Route::post('/display/publish', [DisplayController::class, 'publishNow'])->name('display.publish');
+            Route::post('/display/apply-theme', [DisplayController::class, 'applyTheme'])->name('display.apply-theme');
             Route::post('/display/toggle-pause', [DisplayController::class, 'togglePause'])->name('display.toggle-pause');
             Route::post('/display/skip-slide', [DisplayController::class, 'skipSlide'])->name('display.skip-slide');
 

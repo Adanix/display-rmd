@@ -48,7 +48,14 @@
                     <input type="hidden" name="action" value="enable_all">
                     <x-ui.button type="submit" size="sm" icon="check">{{ __('masjid.actions.show_all') }}</x-ui.button>
                 </form>
-                <form method="POST" action="{{ route('admin.display.playlist.bulk-visibility') }}" onsubmit="return confirm('Sembunyikan semua slide dari layar TV? Layar hanya akan menampilkan identitas masjid dan jadwal sholat.')">
+                <form
+                    method="POST"
+                    action="{{ route('admin.display.playlist.bulk-visibility') }}"
+                    data-confirm-title="Sembunyikan Semua Slide?"
+                    data-confirm-message="Sembunyikan semua slide dari layar TV? Layar hanya akan menampilkan identitas masjid dan jadwal sholat."
+                    data-confirm-button="Ya, Sembunyikan Semua"
+                    data-confirm-tone="warning"
+                >
                     @csrf
                     <input type="hidden" name="action" value="disable_all">
                     <x-ui.button type="submit" size="sm" variant="secondary">{{ __('masjid.actions.hide_all') }}</x-ui.button>

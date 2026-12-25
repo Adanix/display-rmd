@@ -502,7 +502,14 @@
                             <div class="flex items-center gap-2">
                                 <x-ui.badge :status="$act->status" />
                                 @if ($canManageProgram)
-                                    <form method="POST" action="{{ route('admin.ramadan.activities.destroy', $act) }}">
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.ramadan.activities.destroy', $act) }}"
+                                        data-confirm-title="Hapus Kegiatan Ramadhan?"
+                                        data-confirm-message="Hapus kegiatan {{ $act->title }}?"
+                                        data-confirm-button="Ya, Hapus"
+                                        data-confirm-tone="danger"
+                                    >
                                         @csrf
                                         @method('DELETE')
                                         <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>

@@ -3,27 +3,107 @@
 @section('title', __('masjid.nav.display_settings'))
 
 @section('content')
+    @php
+        $activeTheme = $settings['theme'] ?? 'navy';
+        $activeTimeMode = $settings['time_mode'] ?? (($settings['auto_night_mode'] ?? true) ? 'auto' : 'day');
+        $timeModeLabels = [
+            'auto' => 'Otomatis (Siang Syuruq–Maghrib, Malam Cerah setelah Maghrib)',
+            'day' => 'Selalu Siang (Palet Terang)',
+            'night' => 'Selalu Malam (Cerah Nyaman)',
+        ];
+        $swatchRoleLabels = ['Latar', 'Header', 'Sorotan Sholat', 'Teks Berjalan'];
+        $themeSwatches = [
+            'navy' => [
+                'title' => 'Papan Stasiun',
+                'sub' => 'Biru Safir, Emas Kunyit & Merah Bata',
+                'day' => ['#DCE7F5', '#153E75', '#F5B800', '#C43E2B'],
+                'night' => ['#5882BE', '#102952', '#FFC929', '#D1432E'],
+            ],
+            'paper' => [
+                'title' => 'Kertas Pengumuman',
+                'sub' => 'Aqua/Krem, Toska, Marigold & Terakota',
+                'day' => ['#F6ECD8', '#0D5F61', '#F2A724', '#C44B27'],
+                'night' => ['#58A4A2', '#0A4145', '#F7B538', '#C84A29'],
+            ],
+            'nusantara' => [
+                'title' => 'Keramik Nusantara',
+                'sub' => 'Hijau Giok/Sirih, Emas Batik & Marun',
+                'day' => ['#ECE8D5', '#235C49', '#F2B134', '#8E2924'],
+                'night' => ['#5BA185', '#133E30', '#F7BE3B', '#A82E2B'],
+            ],
+            'walnut' => [
+                'title' => 'Kayu & Lampu Hangat',
+                'sub' => 'Karamel/Walnut, Amber & Toska Masjid',
+                'day' => ['#F0E5D3', '#4D3222', '#F2A929', '#236B5E'],
+                'night' => ['#C29670', '#3E2417', '#F7B733', '#1D7368'],
+            ],
+        ];
+    @endphp
+
     <x-admin.page-header
         :title="__('masjid.nav.display_settings')"
-        description="Konfigurasi durasi slide, kecepatan & gaya teks berjalan (running text), serta daftar pesan yang tampil di bagian bawah layar TV."
+        description="Atur tema warna layar TV utama (/), mode siang/malam, durasi slide, kecepatan teks berjalan, serta daftar pesan pengumuman bawah."
     >
         <x-slot:actions>
-            <x-ui.button variant="secondary" icon="list" :href="route('admin.display.playlist.index')">
-                {{ __('masjid.nav.playlist') }}
+            <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener">
+                Buka Layar Utama (/)
             </x-ui.button>
             <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">
                 {{ __('masjid.actions.preview_tv') }}
             </x-ui.button>
+            <x-ui.button variant="secondary" icon="list" :href="route('admin.display.playlist.index')">
+                {{ __('masjid.nav.playlist') }}
+            </x-ui.button>
         </x-slot:actions>
     </x-admin.page-header>
 
-    <form method="POST" action="{{ route('admin.display.settings.update') }}" class="space-y-6" x-data="{ speed: {{ (int) $settings['ticker_speed_px_per_sec'] }}, theme: '{{ $settings['theme'] ?? 'navy' }}' }">
+    {{-- Section 1: Dedicated Instant Theme & Day/Night Mode Form --}}
+    <form
+        method="POST"
+        action="{{ route('admin.display.apply-theme') }}"
+        x-data="{
+            theme: '{{ $activeTheme }}',
+            timeMode: '{{ $activeTimeMode }}',
+            savedTheme: '{{ $activeTheme }}',
+            savedTimeMode: '{{ $activeTimeMode }}',
+            get hasChanges() {
+                return this.theme !== this.savedTheme || this.timeMode !== this.savedTimeMode;
+            }
+        }"
+    >
         @csrf
-        @method('PUT')
 
-        <x-admin.form-section title="Tema Warna & Mode Siang/Malam Layar TV" description="Pilih palet warna ramah jamaah & lansia untuk layar publik (/) dan TV masjid.">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="space-y-1.5">
+        <x-admin.form-section
+            title="Tema Warna & Mode Siang/Malam Layar TV"
+            description="Mengubah tema secara langsung pada layar publik utama (/) dan seluruh perangkat TV masjid yang terhubung."
+        >
+            {{-- Active Theme Status Banner --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-[var(--radius-md)] bg-[var(--color-info-bg)]/70 border border-[var(--color-info-fg)]/25">
+                <div class="space-y-0.5 text-sm">
+                    <p class="font-bold text-[var(--color-info-fg)]">
+                        Tema Aktif di Layar Utama (/):
+                        <span class="underline">{{ $themeSwatches[$activeTheme]['title'] ?? $activeTheme }}</span>
+                    </p>
+                    <p class="text-[var(--color-ink-secondary)]">
+                        Mode waktu aktif: <strong>{{ $timeModeLabels[$activeTimeMode] ?? $activeTimeMode }}</strong>. Perubahan otomatis muncul di layar TV dalam &le;2 detik setelah disimpan.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a
+                        href="{{ route('home') }}"
+                        target="_blank"
+                        rel="noopener"
+                        class="min-h-10 px-3.5 inline-flex items-center gap-1.5 text-xs font-bold rounded-[var(--radius-md)] border border-[var(--color-info-fg)]/30 bg-[var(--color-surface)] text-[var(--color-info-fg)] hover:bg-[var(--color-surface-subtle)]"
+                    >
+                        <x-ui.icon name="tv" class="w-4 h-4" />
+                        <span>Lihat Hasil di /</span>
+                    </a>
+                </div>
+            </div>
+
+            {{-- Accessible Select synced with Theme Cards --}}
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div class="lg:col-span-5 space-y-1.5">
                     <label for="theme_select" class="block text-[15px] font-bold text-[var(--color-ink-primary)]">Tema Warna Layar TV</label>
                     <select
                         id="theme_select"
@@ -32,55 +112,120 @@
                         class="w-full min-h-11 px-3 py-2 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)] text-[var(--color-ink-primary)] font-medium"
                     >
                         @foreach (\App\Models\DisplaySetting::THEMES as $themeKey)
-                            <option value="{{ $themeKey }}" @selected(($settings['theme'] ?? 'navy') === $themeKey)>
+                            <option value="{{ $themeKey }}" @selected($activeTheme === $themeKey)>
                                 {{ __('masjid.display_themes.'.$themeKey) }}
                             </option>
                         @endforeach
                     </select>
-                    <p class="text-xs text-[var(--color-ink-muted)]">Perubahan langsung diterapkan ke layar TV saat disimpan.</p>
+                    <p class="text-xs text-[var(--color-ink-muted)]">Pilih dari daftar atau klik langsung salah satu kartu tema di bawah, lalu klik <strong>Simpan &amp; Terapkan Tema</strong>.</p>
                 </div>
 
-                <div class="flex items-center">
-                    <input type="hidden" name="auto_night_mode" value="0">
-                    <label class="flex items-start gap-3 min-h-11 cursor-pointer pt-5">
-                        <input type="checkbox" name="auto_night_mode" value="1" @checked($settings['auto_night_mode'] ?? true) class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
-                        <span>
-                            <span class="block font-bold text-[15px]">Mode siang/malam otomatis</span>
-                            <span class="block text-xs text-[var(--color-ink-muted)]">Palet terang jelas setelah Syuruq, beralih ke palet redup nyaman setelah Maghrib agar tidak silau.</span>
-                        </span>
-                    </label>
+                {{-- Explicit 3-option Time Mode selector --}}
+                <div class="lg:col-span-7 space-y-1.5">
+                    <span class="block text-[15px] font-bold text-[var(--color-ink-primary)]">Mode Siang / Malam Layar TV</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        @foreach ([
+                            'auto' => ['label' => 'Mode siang/malam otomatis', 'short' => 'Otomatis', 'desc' => 'Terang setelah Syuruq, malam cerah nyaman setelah Maghrib.'],
+                            'day' => ['label' => 'Selalu Siang (Terang)', 'short' => 'Selalu Siang', 'desc' => 'Palet cerah kontras tinggi sepanjang hari.'],
+                            'night' => ['label' => 'Selalu Malam (Cerah Nyaman)', 'short' => 'Selalu Malam', 'desc' => 'Palet senja cerah & hidup, nyaman di mata sepanjang hari.'],
+                        ] as $tmKey => $tmInfo)
+                            <label
+                                @click="timeMode = '{{ $tmKey }}'"
+                                :class="timeMode === '{{ $tmKey }}' ? 'border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/20 bg-[var(--color-info-bg)]/50' : 'border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:border-[var(--color-border-strong)]'"
+                                class="p-3 rounded-[var(--radius-md)] border cursor-pointer transition space-y-1"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <input
+                                        type="radio"
+                                        name="time_mode"
+                                        value="{{ $tmKey }}"
+                                        x-model="timeMode"
+                                        class="w-4 h-4 accent-[var(--color-brand-primary)]"
+                                    >
+                                    <span class="font-bold text-sm text-[var(--color-ink-primary)]">{{ $tmInfo['label'] }}</span>
+                                </span>
+                                <span class="block text-xs text-[var(--color-ink-muted)] pl-6 leading-snug">{{ $tmInfo['desc'] }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                @php
-                    $themeSwatches = [
-                        'navy' => ['title' => 'Papan Stasiun', 'sub' => 'Latar terang, Navy & Kunyit', 'colors' => ['#EDF2F8', '#153156', '#F5B800', '#B5432F']],
-                        'paper' => ['title' => 'Kertas Pengumuman', 'sub' => 'Krem, Teal & Terakota', 'colors' => ['#FBF7EE', '#0F5E5E', '#C4572E', '#0B4F4F']],
-                        'nusantara' => ['title' => 'Keramik Nusantara', 'sub' => 'Krem, Hijau Sirih & Marun', 'colors' => ['#F1EFE4', '#2F5D50', '#EBA53A', '#6E2C22']],
-                        'walnut' => ['title' => 'Kayu & Lampu Hangat', 'sub' => 'Linen, Walnut & Amber', 'colors' => ['#F5EFE6', '#3A2A22', '#F0A93B', '#3F4A2E']],
-                    ];
-                @endphp
+            {{-- Visual Theme Swatch Cards (Both Day & Night Palettes) --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
                 @foreach ($themeSwatches as $tKey => $swatch)
                     <button
                         type="button"
                         @click="theme = '{{ $tKey }}'"
                         :class="theme === '{{ $tKey }}' ? 'border-[var(--color-brand-primary)] ring-2 ring-[var(--color-brand-primary)]/25 bg-[var(--color-surface-subtle)]/60' : 'border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:border-[var(--color-border-strong)]'"
-                        class="text-left p-3 rounded-[var(--radius-md)] border transition"
+                        class="text-left p-3.5 rounded-[var(--radius-md)] border transition space-y-2.5 cursor-pointer"
                     >
-                        <div class="flex gap-1.5 mb-2">
-                            @foreach ($swatch['colors'] as $hex)
-                                <span class="h-5 flex-1 rounded border border-black/15" style="background-color: {{ $hex }}"></span>
-                            @endforeach
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="font-bold text-sm text-[var(--color-ink-primary)]">{{ $swatch['title'] }}</p>
+                            <span
+                                x-show="theme === '{{ $tKey }}'"
+                                x-cloak
+                                class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-brand-primary)] text-white"
+                            >Dipilih</span>
                         </div>
-                        <p class="font-bold text-sm text-[var(--color-ink-primary)]">{{ $swatch['title'] }}</p>
+
+                        <div class="space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-[var(--color-ink-muted)] w-11 shrink-0">Siang</span>
+                                <div class="flex gap-1 flex-1">
+                                    @foreach ($swatch['day'] as $sIdx => $hex)
+                                        <span
+                                            class="h-4 flex-1 rounded border border-black/15"
+                                            style="background-color: {{ $hex }}"
+                                            title="{{ ($swatchRoleLabels[$sIdx] ?? 'Warna').' (Siang): '.$hex }}"
+                                        ></span>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-[var(--color-ink-muted)] w-11 shrink-0">Malam</span>
+                                <div class="flex gap-1 flex-1">
+                                    @foreach ($swatch['night'] as $sIdx => $hex)
+                                        <span
+                                            class="h-4 flex-1 rounded border border-black/15"
+                                            style="background-color: {{ $hex }}"
+                                            title="{{ ($swatchRoleLabels[$sIdx] ?? 'Warna').' (Malam): '.$hex }}"
+                                        ></span>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+
                         <p class="text-xs text-[var(--color-ink-muted)]">{{ $swatch['sub'] }}</p>
                     </button>
                 @endforeach
             </div>
-        </x-admin.form-section>
 
-        <x-admin.form-section title="Pengaturan Layar, Transisi & Kecepatan Teks Berjalan">
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--color-border-subtle)]">
+                <p class="text-sm font-medium text-[var(--color-ink-secondary)]">
+                    <span x-show="hasChanges" x-cloak class="text-[var(--color-warning-fg)] font-bold">Ada perubahan tema/mode yang belum disimpan.</span>
+                    <span x-show="!hasChanges">Tema &amp; mode waktu sudah sinkron dengan layar TV utama.</span>
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">
+                        Coba di Pratinjau TV
+                    </x-ui.button>
+                    <x-ui.button type="submit" icon="check">
+                        Simpan &amp; Terapkan Tema ke Layar TV
+                    </x-ui.button>
+                </div>
+            </div>
+        </x-admin.form-section>
+    </form>
+
+    {{-- Section 2: Slide Duration, Language, Ticker Speed & Display Options --}}
+    <form method="POST" action="{{ route('admin.display.settings.update') }}" class="space-y-6" x-data="{ speed: {{ (int) $settings['ticker_speed_px_per_sec'] }} }">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="theme" value="{{ $activeTheme }}">
+        <input type="hidden" name="time_mode" value="{{ $activeTimeMode }}">
+
+        <x-admin.form-section title="Pengaturan Layar, Transisi & Kecepatan Teks Berjalan" description="Atur durasi baku setiap slide, bahasa layar TV, kecepatan gulir teks berjalan, dan perilaku kiosk.">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <x-ui.input name="default_slide_duration_seconds" label="Durasi Slide Baku (15–90 detik)" type="number" min="15" max="90" :value="$settings['default_slide_duration_seconds']" required />
                 <x-ui.select name="display_language" label="Bahasa Utama Layar TV" :value="$settings['display_language']" :options="['id' => 'Bahasa Indonesia (Disarankan)', 'en' => 'English']" required />
@@ -92,9 +237,9 @@
                             Kecepatan Teks Berjalan: <span class="text-[var(--color-brand-primary)] tabular-nums" x-text="speed + ' px/detik'"></span>
                         </label>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" @click="speed = 35" :class="speed <= 45 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border">Lambat (35)</button>
-                            <button type="button" @click="speed = 60" :class="speed > 45 && speed <= 80 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border">Sedang (60)</button>
-                            <button type="button" @click="speed = 100" :class="speed > 80 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border">Cepat (100)</button>
+                            <button type="button" @click="speed = 35" :class="speed <= 45 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border cursor-pointer">Lambat (35)</button>
+                            <button type="button" @click="speed = 60" :class="speed > 45 && speed <= 80 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border cursor-pointer">Sedang (60)</button>
+                            <button type="button" @click="speed = 100" :class="speed > 80 ? 'bg-[var(--color-brand-primary)] text-white border-[var(--color-brand-primary)]' : 'bg-[var(--color-surface)] border-[var(--color-border-strong)]'" class="px-3 py-1 text-xs font-bold rounded border cursor-pointer">Cepat (100)</button>
                         </div>
                     </div>
                     <div class="flex items-center gap-4">
@@ -156,6 +301,7 @@
         </x-admin.form-section>
     </form>
 
+    {{-- Section 3: Running Text Messages --}}
     <x-admin.form-section title="Daftar Pesan Teks Berjalan (Running Text)" description="Tambah, ubah teks, atur urutan, aktif/nonaktifkan, jadwalkan waktu tayang opsional, atau hapus pesan (maks 180 karakter per pesan).">
         <form method="POST" action="{{ route('admin.display.running-texts.store') }}" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             @csrf
@@ -208,12 +354,12 @@
                             <form method="POST" action="{{ route('admin.display.running-texts.reorder', $rt) }}">
                                 @csrf
                                 <input type="hidden" name="direction" value="up">
-                                <button type="submit" @disabled($idx === 0) title="Geser naik" class="min-w-9 min-h-9 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] disabled:opacity-35 hover:bg-[var(--color-surface-subtle)] font-bold">↑</button>
+                                <button type="submit" @disabled($idx === 0) title="Geser naik" class="min-w-9 min-h-9 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] disabled:opacity-35 hover:bg-[var(--color-surface-subtle)] font-bold cursor-pointer">↑</button>
                             </form>
                             <form method="POST" action="{{ route('admin.display.running-texts.reorder', $rt) }}">
                                 @csrf
                                 <input type="hidden" name="direction" value="down">
-                                <button type="submit" @disabled($idx === $rtTotal - 1) title="Geser turun" class="min-w-9 min-h-9 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] disabled:opacity-35 hover:bg-[var(--color-surface-subtle)] font-bold">↓</button>
+                                <button type="submit" @disabled($idx === $rtTotal - 1) title="Geser turun" class="min-w-9 min-h-9 rounded border border-[var(--color-border-strong)] bg-[var(--color-surface)] disabled:opacity-35 hover:bg-[var(--color-surface-subtle)] font-bold cursor-pointer">↓</button>
                             </form>
                             <form method="POST" action="{{ route('admin.display.running-texts.toggle', $rt) }}">
                                 @csrf
@@ -224,7 +370,14 @@
                             <x-ui.button type="button" size="sm" variant="subtle" @click="editing = !editing">
                                 <span x-text="editing ? 'Tutup' : 'Ubah'">Ubah</span>
                             </x-ui.button>
-                            <form method="POST" action="{{ route('admin.display.running-texts.destroy', $rt) }}" onsubmit="return confirm('Hapus pesan teks berjalan ini?')">
+                            <form
+                                method="POST"
+                                action="{{ route('admin.display.running-texts.destroy', $rt) }}"
+                                data-confirm-title="Hapus Pesan Teks Berjalan?"
+                                data-confirm-message="Hapus pesan teks berjalan ini dari layar TV?"
+                                data-confirm-button="Ya, Hapus"
+                                data-confirm-tone="danger"
+                            >
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>

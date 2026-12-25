@@ -7,6 +7,10 @@ return [
     'nav' => [
         'overview' => 'Ringkasan',
         'group_tv' => 'Layar TV',
+        'group_routine' => 'Data Rutin & Ibadah',
+        'group_services' => 'Layanan & Program',
+        'group_finance_donation' => 'Keuangan & Donasi',
+        'group_system' => 'Pengaturan & Sistem',
         'display_overview' => 'Status Layar TV',
         'display_preview' => 'Pratinjau TV',
         'playlist' => 'Pengaturan Slide & Daftar Putar',

@@ -195,7 +195,7 @@ class DisplaySnapshotService
      */
     public function assemblePayload(Mosque $mosque, CarbonImmutable $nowUtc): array
     {
-        $mosque->loadMissing(['logo', 'displaySetting', 'prayerRule']);
+        $mosque->load(['logo', 'displaySetting', 'prayerRule']);
         $displaySettings = DisplaySetting::normalizeSettings(
             $mosque->displaySetting?->settings ?? []
         );

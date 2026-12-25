@@ -73,7 +73,14 @@
                     </td>
                     <td class="px-4 py-3">
                         @if (! $device->isRevoked() && auth()->user()->hasPermission('device.manage', $currentMosque->id))
-                            <form method="POST" action="{{ route('admin.devices.revoke', $device) }}" onsubmit="return confirm('Cabut akses perangkat TV ini? TV harus dipasangkan ulang untuk kembali aktif.')">
+                            <form
+                                method="POST"
+                                action="{{ route('admin.devices.revoke', $device) }}"
+                                data-confirm-title="Cabut Akses Perangkat TV?"
+                                data-confirm-message="Cabut akses perangkat TV {{ $device->name }}? TV harus dipasangkan ulang untuk kembali aktif."
+                                data-confirm-button="Ya, Cabut Akses"
+                                data-confirm-tone="danger"
+                            >
                                 @csrf
                                 <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.revoke') }}</x-ui.button>
                             </form>
@@ -93,7 +100,14 @@
                     </div>
                     <p class="text-sm text-[var(--color-ink-muted)]">Terakhir aktif: {{ $device->last_seen_at?->setTimezone($currentMosque->timezone)->format('d M Y H:i') ?? '-' }}</p>
                     @if (! $device->isRevoked() && auth()->user()->hasPermission('device.manage', $currentMosque->id))
-                        <form method="POST" action="{{ route('admin.devices.revoke', $device) }}" onsubmit="return confirm('Cabut akses TV ini?')">
+                        <form
+                            method="POST"
+                            action="{{ route('admin.devices.revoke', $device) }}"
+                            data-confirm-title="Cabut Akses Perangkat TV?"
+                            data-confirm-message="Cabut akses perangkat TV {{ $device->name }}? TV harus dipasangkan ulang untuk kembali aktif."
+                            data-confirm-button="Ya, Cabut Akses"
+                            data-confirm-tone="danger"
+                        >
                             @csrf
                             <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.revoke') }}</x-ui.button>
                         </form>

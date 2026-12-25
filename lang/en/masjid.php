@@ -7,6 +7,10 @@ return [
     'nav' => [
         'overview' => 'Overview',
         'group_tv' => 'TV Display',
+        'group_routine' => 'Daily Data & Worship',
+        'group_services' => 'Services & Programs',
+        'group_finance_donation' => 'Finance & Donations',
+        'group_system' => 'Settings & System',
         'display_overview' => 'Display Overview',
         'display_preview' => 'TV Preview',
         'playlist' => 'Slide Settings & Playlist',

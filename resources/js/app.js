@@ -2,6 +2,12 @@ import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
+window.mdisNotify = ({ tone = 'info', title = '', message = '', duration = 4500 } = {}) => {
+    window.dispatchEvent(new CustomEvent('mdis:toast', {
+        detail: { tone, title, message, duration },
+    }));
+};
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('confirmModal', (initialOpen = false) => ({
         open: initialOpen,
@@ -24,6 +30,224 @@ document.addEventListener('alpine:init', () => {
             this.open = false;
             if (this.opener && typeof this.opener.focus === 'function') {
                 this.opener.focus();
+            }
+        },
+    }));
+
+    Alpine.data('globalConfirmDialog', () => ({
+        open: false,
+        submitting: false,
+        title: 'Konfirmasi Tindakan',
+        message: '',
+        confirmLabel: 'Ya, Lanjutkan',
+        cancelLabel: 'Batal',
+        tone: 'danger',
+        pendingCallback: null,
+        opener: null,
+        init() {
+            window.addEventListener('mdis:confirm', (event) => {
+                const detail = event.detail || {};
+                this.opener = detail.opener ?? document.activeElement;
+                this.title = detail.title || 'Konfirmasi Tindakan';
+                this.message = detail.message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?';
+                this.confirmLabel = detail.confirmLabel || 'Ya, Lanjutkan';
+                this.cancelLabel = detail.cancelLabel || 'Batal';
+                this.tone = detail.tone || 'danger';
+                this.pendingCallback = typeof detail.onConfirm === 'function' ? detail.onConfirm : null;
+                this.submitting = false;
+                this.open = true;
+                this.$nextTick(() => {
+                    this.$refs.cancelBtn?.focus();
+                });
+            });
+        },
+        confirm() {
+            if (this.submitting) {
+                return;
+            }
+            const cb = this.pendingCallback;
+            this.submitting = true;
+            this.open = false;
+            this.pendingCallback = null;
+            if (typeof cb === 'function') {
+                cb();
+            }
+            this.submitting = false;
+        },
+        close() {
+            if (this.submitting) {
+                return;
+            }
+            this.open = false;
+            this.pendingCallback = null;
+            if (this.opener && typeof this.opener.focus === 'function') {
+                this.opener.focus();
+            }
+        },
+    }));
+
+    Alpine.data('globalToast', () => ({
+        items: [],
+        init() {
+            window.addEventListener('mdis:toast', (event) => {
+                const d = event.detail || {};
+                const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+                this.items.push({
+                    id,
+                    tone: d.tone || 'info',
+                    title: d.title || '',
+                    message: d.message || '',
+                });
+                const duration = Number(d.duration ?? 4500);
+                if (duration > 0) {
+                    window.setTimeout(() => this.dismiss(id), duration);
+                }
+            });
+        },
+        dismiss(id) {
+            this.items = this.items.filter((item) => item.id !== id);
+        },
+    }));
+
+    Alpine.data('sidebarNav', (initialOpenGroups = []) => ({
+        search: '',
+        openGroups: {},
+        init() {
+            const defaults = {};
+            for (const key of initialOpenGroups) {
+                defaults[key] = true;
+            }
+            try {
+                const saved = JSON.parse(window.localStorage.getItem('mdis_sidebar_groups') || 'null');
+                if (saved && typeof saved === 'object') {
+                    this.openGroups = { ...saved, ...defaults };
+                } else {
+                    this.openGroups = defaults;
+                }
+            } catch {
+                this.openGroups = defaults;
+            }
+        },
+        isOpen(key) {
+            if (this.search.trim() !== '') {
+                return true;
+            }
+            return Boolean(this.openGroups[key]);
+        },
+        toggle(key) {
+            this.openGroups[key] = !this.openGroups[key];
+            try {
+                window.localStorage.setItem('mdis_sidebar_groups', JSON.stringify(this.openGroups));
+            } catch {
+                // Ignore storage quota errors
+            }
+        },
+        matchesItem(label) {
+            const q = this.search.trim().toLowerCase();
+            if (q === '') {
+                return true;
+            }
+            return String(label || '').toLowerCase().includes(q);
+        },
+        matchesGroup(labels) {
+            const q = this.search.trim().toLowerCase();
+            if (q === '') {
+                return true;
+            }
+            return Array.isArray(labels) && labels.some((lbl) => String(lbl || '').toLowerCase().includes(q));
+        },
+    }));
+
+    Alpine.data('displayPreviewController', (config = {}) => ({
+        simMode: 'LIVE',
+        simTheme: config.initialTheme || 'navy',
+        simTimeMode: config.initialTimeMode || 'auto',
+        slideIndex: 0,
+        totalSlides: Number(config.totalSlides || 0),
+        slideTitle: '',
+        resolvedMode: 'NORMAL',
+        autoPlay: true,
+        frameReady: false,
+        get simModeLabel() {
+            const labels = {
+                LIVE: `Aktual (${this.resolvedMode})`,
+                NORMAL: 'Normal',
+                PRE_ADHAN: 'Pra-Adzan',
+                ADHAN: 'Adzan',
+                IQAMAH: 'Iqamah',
+                SALAH_DIM: 'Mode Redup Sholat',
+                JUMUAH_KHUTBAH: 'Khutbah Jumat',
+                EMERGENCY: 'Darurat (Simulasi)',
+            };
+            return labels[this.simMode] || this.simMode;
+        },
+        init() {
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin) {
+                    return;
+                }
+                const data = event.data;
+                if (!data || data.type !== 'mdis:preview_state') {
+                    return;
+                }
+                this.frameReady = true;
+                this.slideIndex = Number(data.slideIndex ?? 0);
+                this.totalSlides = Number(data.totalSlides ?? this.totalSlides);
+                this.slideTitle = String(data.slideTitle || '');
+                this.resolvedMode = String(data.resolvedMode || 'NORMAL');
+                this.autoPlay = Boolean(data.autoPlay ?? true);
+            });
+        },
+        postToFrame(cmd, value = null) {
+            const win = this.$refs.frame?.contentWindow;
+            if (!win) {
+                return;
+            }
+            win.postMessage({ type: 'mdis:preview_cmd', cmd, value }, window.location.origin);
+        },
+        onFrameLoad() {
+            this.frameReady = true;
+            this.postToFrame('setTheme', this.simTheme);
+            this.postToFrame('setTimeMode', this.simTimeMode);
+            this.postToFrame('setSimMode', this.simMode);
+            this.postToFrame('setAutoPlay', this.autoPlay);
+            this.postToFrame('requestState');
+        },
+        setSimMode(mode) {
+            this.simMode = mode;
+            this.postToFrame('setSimMode', mode);
+        },
+        setTheme(theme) {
+            this.simTheme = theme;
+            this.postToFrame('setTheme', theme);
+        },
+        setTimeMode(mode) {
+            this.simTimeMode = mode;
+            this.postToFrame('setTimeMode', mode);
+        },
+        prevSlide() {
+            this.postToFrame('prevSlide');
+        },
+        nextSlide() {
+            this.postToFrame('nextSlide');
+        },
+        goToSlide(idx) {
+            this.slideIndex = idx;
+            this.postToFrame('goToSlide', idx);
+        },
+        toggleAutoPlay() {
+            this.autoPlay = !this.autoPlay;
+            this.postToFrame('setAutoPlay', this.autoPlay);
+        },
+        toggleFullscreen() {
+            const target = this.$refs.frameContainer || this.$refs.frame;
+            if (!target) {
+                return;
+            }
+            if (document.fullscreenElement) {
+                document.exitFullscreen?.();
+            } else {
+                target.requestFullscreen?.();
             }
         },
     }));
@@ -66,6 +290,42 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+// Intercept declarative form confirmation before disabling submit buttons (replaces window.confirm)
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+
+    const message = form.dataset.confirmMessage;
+    if (!message || form.dataset.confirmed === 'true') {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const submitter = event.submitter instanceof HTMLElement ? event.submitter : document.activeElement;
+    window.dispatchEvent(new CustomEvent('mdis:confirm', {
+        detail: {
+            title: form.dataset.confirmTitle || 'Konfirmasi Tindakan',
+            message,
+            confirmLabel: form.dataset.confirmButton || 'Ya, Lanjutkan',
+            cancelLabel: form.dataset.confirmCancel || 'Batal',
+            tone: form.dataset.confirmTone || 'danger',
+            opener: submitter,
+            onConfirm: () => {
+                form.dataset.confirmed = 'true';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            },
+        },
+    }));
+}, true);
 
 document.addEventListener('submit', (event) => {
     const form = event.target;

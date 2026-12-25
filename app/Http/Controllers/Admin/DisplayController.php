@@ -71,6 +71,85 @@ class DisplayController extends Controller
         ]);
     }
 
+    public function previewFrame(Request $request): View
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        $livePayload = $this->snapshotService->currentLivePayload($mosque);
+
+        $requestedTheme = $request->query('theme');
+        if (is_string($requestedTheme) && in_array($requestedTheme, DisplaySetting::THEMES, true)) {
+            $livePayload['display_settings']['theme'] = $requestedTheme;
+        }
+
+        $requestedTimeMode = $request->query('time_mode');
+        if (is_string($requestedTimeMode) && in_array($requestedTimeMode, DisplaySetting::TIME_MODES, true)) {
+            $livePayload['display_settings']['time_mode'] = $requestedTimeMode;
+            $livePayload['display_settings']['auto_night_mode'] = $requestedTimeMode === 'auto';
+        }
+
+        return view('tv.player', [
+            'device' => null,
+            'mosque' => $mosque,
+            'initialSnapshot' => $livePayload,
+            'isPreview' => true,
+            'displayMode' => 'preview',
+        ]);
+    }
+
+    public function applyTheme(Request $request): RedirectResponse
+    {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'theme' => ['required', 'string', Rule::in(DisplaySetting::THEMES)],
+            'time_mode' => ['nullable', 'string', Rule::in(DisplaySetting::TIME_MODES)],
+            'auto_night_mode' => ['nullable', 'boolean'],
+        ]);
+
+        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
+        $before = DisplaySetting::normalizeSettings($setting->settings ?? []);
+
+        if ($request->filled('time_mode')) {
+            $timeMode = (string) $validated['time_mode'];
+            $autoNightMode = $timeMode === 'auto';
+        } elseif ($request->has('auto_night_mode')) {
+            $autoNightMode = $request->boolean('auto_night_mode');
+            $timeMode = $autoNightMode ? 'auto' : 'day';
+        } else {
+            $timeMode = (string) ($before['time_mode'] ?? 'auto');
+            $autoNightMode = $timeMode === 'auto';
+        }
+
+        $merged = array_merge($before, [
+            'theme' => $validated['theme'],
+            'time_mode' => $timeMode,
+            'auto_night_mode' => $autoNightMode,
+        ]);
+
+        $setting->update([
+            'settings' => $merged,
+            'version' => $setting->version + 1,
+            'updated_by' => $user->id,
+        ]);
+
+        $this->audit->record(
+            action: 'display.theme_updated',
+            mosqueId: $mosque->id,
+            actorUser: $user,
+            target: $setting,
+            before: ['theme' => $before['theme'], 'time_mode' => $before['time_mode']],
+            after: ['theme' => $merged['theme'], 'time_mode' => $merged['time_mode']],
+        );
+
+        $this->snapshotService->publish($mosque, $user);
+
+        return back()->with('status', 'Tema dan mode siang/malam berhasil diterapkan ke layar TV utama.');
+    }
+
     public function publishNow(Request $request): RedirectResponse
     {
         /** @var Mosque $mosque */
@@ -565,6 +644,7 @@ class DisplayController extends Controller
             'ticker_separator' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_SEPARATORS)],
             'ticker_font_scale' => ['nullable', 'string', Rule::in(DisplaySetting::TICKER_FONT_SCALES)],
             'theme' => ['nullable', 'string', Rule::in(DisplaySetting::THEMES)],
+            'time_mode' => ['nullable', 'string', Rule::in(DisplaySetting::TIME_MODES)],
             'auto_night_mode' => ['nullable', 'boolean'],
             'display_language' => ['required', 'in:id,en'],
             'show_ticker' => ['nullable', 'boolean'],
@@ -577,6 +657,18 @@ class DisplayController extends Controller
 
         $setting = $this->getOrCreateDisplaySetting($mosque, $user);
         $before = DisplaySetting::normalizeSettings($setting->settings ?? []);
+
+        if ($request->filled('time_mode')) {
+            $timeMode = (string) $validated['time_mode'];
+            $autoNightMode = $timeMode === 'auto';
+        } elseif ($request->has('auto_night_mode')) {
+            $autoNightMode = $request->boolean('auto_night_mode');
+            $timeMode = $autoNightMode ? 'auto' : 'day';
+        } else {
+            $timeMode = (string) ($before['time_mode'] ?? 'auto');
+            $autoNightMode = $timeMode === 'auto';
+        }
+
         $merged = array_merge($before, [
             'default_slide_duration_seconds' => (int) $validated['default_slide_duration_seconds'],
             'ticker_speed_px_per_sec' => (int) $validated['ticker_speed_px_per_sec'],
@@ -585,9 +677,8 @@ class DisplayController extends Controller
             'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '•',
             'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
             'theme' => $validated['theme'] ?? $before['theme'] ?? 'navy',
-            'auto_night_mode' => $request->has('auto_night_mode')
-                ? $request->boolean('auto_night_mode')
-                : (bool) ($before['auto_night_mode'] ?? true),
+            'time_mode' => $timeMode,
+            'auto_night_mode' => $autoNightMode,
             'display_language' => $validated['display_language'],
             'show_ticker' => $request->boolean('show_ticker'),
             'ticker_static_mode' => $request->boolean('ticker_static_mode'),
