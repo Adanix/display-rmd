@@ -190,6 +190,36 @@ class DisplaySnapshotService
         return $payload;
     }
 
+    public function debugSlidesEnabled(): bool
+    {
+        return (bool) config('masjid.display.debug_slides', false) && ! app()->isProduction();
+    }
+
+    /**
+     * Overlay developer debug data (full playlist including hidden slides) onto a live payload
+     * for / and /tv/player only; never affects admin preview.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function applyDebugSlides(Mosque $mosque, array $payload, ?CarbonInterface $nowUtc = null): array
+    {
+        if (! $this->debugSlidesEnabled()) {
+            return $payload;
+        }
+
+        $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : $this->clock->now();
+        $displaySettings = is_array($payload['display_settings'] ?? null) ? $payload['display_settings'] : [];
+
+        $payload['playlist'] = $this->playlistResolver->resolveForDebug($mosque, $displaySettings, $now);
+        $payload = $this->resignPayloadMediaUrls($mosque, $payload);
+        $payload['debug'] = [
+            'enabled' => true,
+        ];
+
+        return $payload;
+    }
+
     /**
      * @return array<string, mixed>
      */

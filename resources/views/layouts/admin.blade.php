@@ -22,96 +22,10 @@
     @php
         $user = auth()->user();
         $mosqueId = $currentMosque?->id;
-        $can = fn (string $perm): bool => $user !== null && $user->hasPermission($perm, $mosqueId);
-
-        $navGroups = [
-            [
-                'key' => 'tv',
-                'label' => __('masjid.nav.group_tv'),
-                'default_open' => true,
-                'items' => [
-                    ['route' => 'admin.display.index', 'active' => 'admin.display.index', 'label' => __('masjid.nav.display_overview'), 'icon' => 'tv', 'show' => $can('display.view')],
-                    ['route' => 'admin.display.preview', 'active' => 'admin.display.preview', 'label' => __('masjid.nav.display_preview'), 'icon' => 'eye', 'show' => $can('display.view')],
-                    ['route' => 'admin.display.playlist.index', 'active' => 'admin.display.playlist.*', 'label' => __('masjid.nav.playlist'), 'icon' => 'list', 'show' => $can('display.manage')],
-                    ['route' => 'admin.display.settings.edit', 'active' => 'admin.display.settings.*', 'label' => __('masjid.nav.display_settings'), 'icon' => 'sliders', 'show' => $can('display.manage')],
-                    ['route' => 'admin.devices.index', 'active' => 'admin.devices.*', 'label' => __('masjid.nav.devices'), 'icon' => 'tv', 'show' => $can('device.view') || $can('device.manage')],
-                ],
-            ],
-            [
-                'key' => 'routine',
-                'label' => __('masjid.nav.group_routine'),
-                'default_open' => true,
-                'items' => [
-                    ['route' => 'admin.prayer.schedule.index', 'active' => 'admin.prayer.schedule.*', 'label' => __('masjid.nav.prayer_schedule'), 'icon' => 'clock', 'show' => $can('prayer.view')],
-                    ['route' => 'admin.prayer.settings.edit', 'active' => 'admin.prayer.settings.*', 'label' => __('masjid.nav.prayer_settings'), 'icon' => 'sliders', 'show' => $can('prayer.manage')],
-                    ['route' => 'admin.friday-schedules.index', 'active' => 'admin.friday-schedules.*', 'label' => __('masjid.nav.friday_schedules'), 'icon' => 'calendar', 'show' => $can('content.view') || $can('content.manage')],
-                    ['route' => 'admin.kultum-schedules.index', 'active' => 'admin.kultum-schedules.*', 'label' => __('masjid.nav.kultum_schedules'), 'icon' => 'book', 'show' => $can('content.view') || $can('content.manage')],
-                    ['route' => 'admin.events.index', 'active' => 'admin.events.*', 'label' => __('masjid.nav.events'), 'icon' => 'calendar', 'show' => $can('content.view') || $can('content.draft') || $can('content.manage')],
-                    ['route' => 'admin.announcements.index', 'active' => 'admin.announcements.*', 'label' => __('masjid.nav.announcements'), 'icon' => 'megaphone', 'show' => $can('content.view') || $can('content.draft') || $can('content.manage')],
-                    ['route' => 'admin.media.index', 'active' => 'admin.media.*', 'label' => __('masjid.nav.media'), 'icon' => 'image', 'show' => $can('media.manage')],
-                ],
-            ],
-            [
-                'key' => 'services',
-                'label' => __('masjid.nav.group_services'),
-                'default_open' => false,
-                'items' => [
-                    ['route' => 'admin.serambi-bookings.index', 'active' => 'admin.serambi-bookings.*', 'label' => __('masjid.nav.serambi_bookings'), 'icon' => 'building', 'show' => $can('content.view') || $can('content.manage')],
-                    ['route' => 'admin.education.index', 'active' => 'admin.education.*', 'label' => __('masjid.nav.education'), 'icon' => 'book', 'show' => $can('education.manage') || $can('content.view')],
-                    ['route' => 'admin.phbi-events.index', 'active' => 'admin.phbi-events.*', 'label' => __('masjid.nav.phbi_events'), 'icon' => 'moon', 'show' => $can('content.view') || $can('content.manage')],
-                    ['route' => 'admin.ramadan.index', 'active' => 'admin.ramadan.index', 'label' => __('masjid.nav.ramadan'), 'icon' => 'moon', 'show' => $can('program.view') || $can('program.manage')],
-                    ['route' => 'admin.ramadan.finance', 'active' => 'admin.ramadan.finance', 'label' => __('masjid.nav.ramadan_finance'), 'icon' => 'wallet', 'show' => $can('finance.report') || $can('finance.view_aggregate')],
-                    ['route' => 'admin.qurban.index', 'active' => 'admin.qurban.*', 'label' => __('masjid.nav.qurban'), 'icon' => 'heart', 'show' => $can('program.view') || $can('program.manage')],
-                ],
-            ],
-            [
-                'key' => 'finance',
-                'label' => __('masjid.nav.group_finance_donation'),
-                'default_open' => false,
-                'items' => [
-                    ['route' => 'admin.finance.entries.index', 'active' => 'admin.finance.entries.*', 'label' => __('masjid.nav.finance_entries'), 'icon' => 'receipt', 'show' => $can('finance.manage')],
-                    ['route' => 'admin.finance.reports.index', 'active' => 'admin.finance.reports.*', 'label' => __('masjid.nav.finance_reports'), 'icon' => 'receipt', 'show' => $can('finance.report') || $can('finance.view_aggregate')],
-                    ['route' => 'admin.finance.accounts.index', 'active' => 'admin.finance.accounts.*', 'label' => __('masjid.nav.fund_accounts'), 'icon' => 'wallet', 'show' => $can('finance.manage')],
-                    ['route' => 'admin.finance.donation-instructions.index', 'active' => 'admin.finance.donation-instructions.*', 'label' => __('masjid.nav.donation_instructions'), 'icon' => 'qr', 'show' => $can('donation.manage') || $can('donation.approve') || $can('finance.view_aggregate')],
-                ],
-            ],
-            [
-                'key' => 'system',
-                'label' => __('masjid.nav.group_system'),
-                'default_open' => false,
-                'items' => [
-                    ['route' => 'admin.mosque-profile.edit', 'active' => 'admin.mosque-profile.*', 'label' => __('masjid.nav.mosque_profile'), 'icon' => 'building', 'show' => $can('mosque.manage') || $can('mosque.view')],
-                    ['route' => 'admin.users.index', 'active' => 'admin.users.*', 'label' => __('masjid.nav.users'), 'icon' => 'users', 'show' => $can('user.manage')],
-                    ['route' => 'admin.settings.edit', 'active' => 'admin.settings.*', 'label' => __('masjid.nav.system_settings'), 'icon' => 'settings', 'show' => $can('system.manage')],
-                    ['route' => 'admin.system.health', 'active' => 'admin.system.health', 'label' => __('masjid.nav.system_health'), 'icon' => 'activity', 'show' => $can('system.health')],
-                    ['route' => 'admin.audit-logs.index', 'active' => 'admin.audit-logs.*', 'label' => __('masjid.nav.audit_logs'), 'icon' => 'shield', 'show' => $can('audit.view')],
-                ],
-            ],
-        ];
-
-        $visibleGroups = [];
-        $initialOpenGroups = [];
-        foreach ($navGroups as $group) {
-            $visibleItems = array_values(array_filter($group['items'], fn ($item): bool => $item['show']));
-            if ($visibleItems === []) {
-                continue;
-            }
-            $hasActive = false;
-            foreach ($visibleItems as $item) {
-                if (request()->routeIs($item['active'])) {
-                    $hasActive = true;
-                    break;
-                }
-            }
-            if ($group['default_open'] || $hasActive) {
-                $initialOpenGroups[] = $group['key'];
-            }
-            $group['items'] = $visibleItems;
-            $group['has_active'] = $hasActive;
-            $group['labels'] = array_column($visibleItems, 'label');
-            $visibleGroups[] = $group;
-        }
-
+        $navData = \App\Support\AdminNavigation::sidebarGroupsFor($user, $mosqueId);
+        $visibleGroups = $navData['groups'];
+        $initialOpenGroups = $navData['initial_open_keys'];
+        $userRoleLabels = \App\Support\AdminNavigation::roleLabelsFor($user, $mosqueId);
         $isDashboardActive = request()->routeIs('admin.dashboard');
     @endphp
 
@@ -204,9 +118,18 @@
             </nav>
 
             @if ($user)
-                <div class="p-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)]/70 shrink-0">
-                    <p class="text-sm font-bold text-[var(--color-ink-primary)] truncate">{{ $user->name }}</p>
-                    <p class="text-xs text-[var(--color-ink-muted)] truncate">{{ $user->email }}</p>
+                <div class="p-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)]/70 shrink-0 space-y-1.5">
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-[var(--color-ink-primary)] truncate">{{ $user->name }}</p>
+                        <p class="text-xs text-[var(--color-ink-muted)] truncate">{{ $user->email }}</p>
+                    </div>
+                    @if ($userRoleLabels !== [])
+                        <div class="flex flex-wrap gap-1">
+                            @foreach ($userRoleLabels as $roleLabel)
+                                <x-ui.badge status="info" :label="$roleLabel" />
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endif
         </aside>
@@ -299,6 +222,22 @@
                         </div>
                     @endforeach
                 </nav>
+
+                @if ($user)
+                    <div class="p-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-canvas)]/70 shrink-0 space-y-1.5">
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-[var(--color-ink-primary)] truncate">{{ $user->name }}</p>
+                            <p class="text-xs text-[var(--color-ink-muted)] truncate">{{ $user->email }}</p>
+                        </div>
+                        @if ($userRoleLabels !== [])
+                            <div class="flex flex-wrap gap-1">
+                                @foreach ($userRoleLabels as $roleLabel)
+                                    <x-ui.badge status="info" :label="$roleLabel" />
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
 

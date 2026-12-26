@@ -47,10 +47,18 @@ class FridayScheduleController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        /** @var Mosque $mosque */
+        $mosque = $request->attributes->get('currentMosque');
+        $formData = $this->buildFridayFormData($mosque);
+
         return view('admin.friday-schedules.form', [
             'schedule' => new FridaySchedule(['status' => 'published']),
+            'fridayOptions' => $formData['options'],
+            'defaultFridayDate' => $formData['default_date'],
+            'takenUpcomingSchedules' => $formData['taken_upcoming'],
+            'allFridaysTaken' => $formData['all_taken'],
         ]);
     }
 
@@ -75,13 +83,16 @@ class FridayScheduleController extends Controller
         $imamName = isset($validated['imam_name']) && trim((string) $validated['imam_name']) !== ''
             ? trim((string) $validated['imam_name'])
             : $khatibName;
+        $muadzinName = isset($validated['muadzin_name']) && trim((string) $validated['muadzin_name']) !== ''
+            ? trim((string) $validated['muadzin_name'])
+            : null;
 
         $schedule = FridaySchedule::query()->create([
             'mosque_id' => $mosque->id,
             'friday_date' => $validated['friday_date'],
             'imam_name' => $imamName,
             'khatib_name' => $khatibName,
-            'muadzin_name' => trim($validated['muadzin_name']),
+            'muadzin_name' => $muadzinName,
             'bilal_name' => isset($validated['bilal_name']) && trim((string) $validated['bilal_name']) !== '' ? trim((string) $validated['bilal_name']) : null,
             'khutbah_theme' => isset($validated['khutbah_theme']) && trim((string) $validated['khutbah_theme']) !== '' ? trim((string) $validated['khutbah_theme']) : null,
             'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim((string) $validated['notes']) : null,
@@ -107,8 +118,14 @@ class FridayScheduleController extends Controller
         $mosque = $request->attributes->get('currentMosque');
         abort_unless($fridaySchedule->mosque_id === $mosque->id, 404);
 
+        $formData = $this->buildFridayFormData($mosque, $fridaySchedule);
+
         return view('admin.friday-schedules.form', [
             'schedule' => $fridaySchedule,
+            'fridayOptions' => $formData['options'],
+            'defaultFridayDate' => $formData['default_date'],
+            'takenUpcomingSchedules' => $formData['taken_upcoming'],
+            'allFridaysTaken' => $formData['all_taken'],
         ]);
     }
 
@@ -140,12 +157,15 @@ class FridayScheduleController extends Controller
         $imamName = isset($validated['imam_name']) && trim((string) $validated['imam_name']) !== ''
             ? trim((string) $validated['imam_name'])
             : $khatibName;
+        $muadzinName = isset($validated['muadzin_name']) && trim((string) $validated['muadzin_name']) !== ''
+            ? trim((string) $validated['muadzin_name'])
+            : null;
 
         $fridaySchedule->update([
             'friday_date' => $validated['friday_date'],
             'imam_name' => $imamName,
             'khatib_name' => $khatibName,
-            'muadzin_name' => trim($validated['muadzin_name']),
+            'muadzin_name' => $muadzinName,
             'bilal_name' => array_key_exists('bilal_name', $validated)
                 ? (trim((string) $validated['bilal_name']) !== '' ? trim((string) $validated['bilal_name']) : null)
                 : $fridaySchedule->bilal_name,
@@ -189,10 +209,90 @@ class FridayScheduleController extends Controller
     }
 
     /**
+     * Build Friday-only date options for the next 52 weeks (including the current editing record's date if outside that window).
+     *
+     * @return array{
+     *     options: list<array{date: string, label: string, is_taken: bool, existing_khatib: ?string, edit_url: ?string}>,
+     *     default_date: ?string,
+     *     taken_upcoming: list<array{date: string, label: string, is_taken: bool, existing_khatib: ?string, edit_url: ?string}>,
+     *     all_taken: bool
+     * }
+     */
+    private function buildFridayFormData(Mosque $mosque, ?FridaySchedule $editing = null): array
+    {
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        $today = CarbonImmutable::now($tz)->startOfDay();
+        $firstFriday = $today->dayOfWeekIso === CarbonImmutable::FRIDAY
+            ? $today
+            : $today->next(CarbonImmutable::FRIDAY);
+
+        /** @var array<string, CarbonImmutable> $candidateDates */
+        $candidateDates = [];
+        for ($i = 0; $i < 52; $i++) {
+            $dt = $firstFriday->addWeeks($i);
+            $candidateDates[$dt->format('Y-m-d')] = $dt;
+        }
+
+        if ($editing !== null && $editing->friday_date !== null) {
+            $editDateStr = $editing->friday_date->format('Y-m-d');
+            if (! isset($candidateDates[$editDateStr])) {
+                $candidateDates[$editDateStr] = CarbonImmutable::createFromFormat('Y-m-d', $editDateStr, $tz)->startOfDay();
+            }
+        }
+
+        ksort($candidateDates);
+
+        $existingByDate = FridaySchedule::query()
+            ->forMosque($mosque->id)
+            ->whereIn('friday_date', array_keys($candidateDates))
+            ->get()
+            ->keyBy(static fn (FridaySchedule $item): string => $item->friday_date->format('Y-m-d'));
+
+        $options = [];
+        $defaultDate = $editing?->friday_date?->format('Y-m-d');
+        $takenUpcoming = [];
+
+        foreach ($candidateDates as $dateStr => $carbonDate) {
+            /** @var FridaySchedule|null $existing */
+            $existing = $existingByDate->get($dateStr);
+            $isTaken = $existing !== null && ($editing === null || $existing->id !== $editing->id);
+
+            $option = [
+                'date' => $dateStr,
+                'label' => $carbonDate->translatedFormat('l, d F Y'),
+                'is_taken' => $isTaken,
+                'existing_khatib' => $isTaken ? $existing->khatib_name : null,
+                'edit_url' => $isTaken ? route('admin.friday-schedules.edit', $existing) : null,
+            ];
+
+            $options[] = $option;
+
+            if ($isTaken && count($takenUpcoming) < 6) {
+                $takenUpcoming[] = $option;
+            }
+
+            if ($editing === null && $defaultDate === null && ! $isTaken) {
+                $defaultDate = $dateStr;
+            }
+        }
+
+        $allTaken = $editing === null && $defaultDate === null;
+
+        return [
+            'options' => $options,
+            'default_date' => $defaultDate,
+            'taken_upcoming' => $takenUpcoming,
+            'all_taken' => $allTaken,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validateSchedule(Request $request, Mosque $mosque, ?string $ignoreId = null): array
     {
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+
         $prayerTimeRules = ['nullable', 'date_format:H:i'];
         if ($request->filled('khutbah_time') && $request->filled('prayer_time')) {
             $prayerTimeRules[] = 'after:khutbah_time';
@@ -201,22 +301,37 @@ class FridayScheduleController extends Controller
         return $request->validate([
             'friday_date' => [
                 'required',
-                'date',
-                function (string $attribute, mixed $value, \Closure $fail) use ($mosque, $ignoreId): void {
+                'date_format:Y-m-d',
+                function (string $attribute, mixed $value, \Closure $fail) use ($mosque, $ignoreId, $tz): void {
+                    $dateStr = (string) $value;
+                    $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $dateStr, $tz);
+
+                    if ($parsed === false || $parsed->format('Y-m-d') !== $dateStr) {
+                        $fail('Format tanggal jadwal Sholat Jumat tidak valid.');
+
+                        return;
+                    }
+
+                    if ($parsed->dayOfWeekIso !== CarbonImmutable::FRIDAY) {
+                        $fail('Tanggal jadwal harus jatuh pada hari Jumat.');
+
+                        return;
+                    }
+
                     $exists = FridaySchedule::query()
                         ->forMosque($mosque->id)
-                        ->whereDate('friday_date', (string) $value)
+                        ->whereDate('friday_date', $dateStr)
                         ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
                         ->exists();
 
                     if ($exists) {
-                        $fail('Jadwal Sholat Jumat untuk tanggal tersebut sudah ada.');
+                        $fail('Jadwal Sholat Jumat untuk tanggal tersebut sudah terisi. Silakan ubah pada jadwal yang sudah dibuat.');
                     }
                 },
             ],
             'khatib_name' => ['required', 'string', 'max:160'],
             'imam_name' => ['nullable', 'string', 'max:160'],
-            'muadzin_name' => ['required', 'string', 'max:160'],
+            'muadzin_name' => ['nullable', 'string', 'max:160'],
             'bilal_name' => ['nullable', 'string', 'max:160'],
             'khutbah_theme' => ['nullable', 'string', 'max:200'],
             'notes' => ['nullable', 'string', 'max:500'],

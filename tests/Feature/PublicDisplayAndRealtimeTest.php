@@ -107,7 +107,8 @@ class PublicDisplayAndRealtimeTest extends TestCase
     {
         $this->seed(DummyTestingDataSeeder::class);
 
-        $mosque = Mosque::query()->where('slug', 'masjid-al-ikhlas-karangkajen')->firstOrFail();
+        $mosque = Mosque::query()->where('slug', 'masjid-ad-dawah-pepe-tegal')->firstOrFail();
+        $this->assertSame("Masjid Ad-Da'wah Pepe Tegal", $mosque->name);
         $this->assertDatabaseHas('users', ['email' => 'admin@masjid-alikhlas.test']);
 
         $payload = $this->getJson('/display/snapshot')
@@ -294,5 +295,31 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertOk()
             ->assertSee('data-confirm-message=', false)
             ->assertDontSee('onsubmit="return confirm(', false);
+    }
+
+    public function test_public_display_uses_taman_masjid_full_background_image(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid Ad Da\'wah', 'timezone' => 'Asia/Jakarta']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        $expectedUrl = asset('assets/image/taman_masjid.jpeg');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-mode="public"', false)
+            ->assertSee('row-span-3', false)
+            ->assertDontSee('row-span-4', false)
+            ->assertSee('--tv-public-bg-image: url(\''.$expectedUrl.'\');', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.display.preview.frame'))
+            ->assertOk()
+            ->assertSee('data-mode="preview"', false)
+            ->assertSee('row-span-3', false)
+            ->assertDontSee('--tv-public-bg-image:', false);
     }
 }

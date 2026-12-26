@@ -20,7 +20,10 @@ class PlayerController extends Controller
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
 
-        $initialPayload = $this->snapshotService->currentLivePayload($mosque);
+        $initialPayload = $this->snapshotService->applyDebugSlides(
+            $mosque,
+            $this->snapshotService->currentLivePayload($mosque),
+        );
 
         return view('tv.player', [
             'device' => $device,
@@ -28,6 +31,7 @@ class PlayerController extends Controller
             'initialSnapshot' => $initialPayload,
             'isPreview' => false,
             'displayMode' => 'paired',
+            'debugSlides' => $this->snapshotService->debugSlidesEnabled(),
         ]);
     }
 

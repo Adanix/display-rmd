@@ -13,10 +13,10 @@ return [
         'default_location_name' => env('KHGT_DEFAULT_LOCATION_NAME', 'Pepe Tegal, Trirenggo, Bantul (486Q+G28)'),
         'default_latitude' => env('KHGT_DEFAULT_LATITUDE') !== null && env('KHGT_DEFAULT_LATITUDE') !== ''
             ? (float) env('KHGT_DEFAULT_LATITUDE')
-            : -7.88871,
+            : -7.8887136,
         'default_longitude' => env('KHGT_DEFAULT_LONGITUDE') !== null && env('KHGT_DEFAULT_LONGITUDE') !== ''
             ? (float) env('KHGT_DEFAULT_LONGITUDE')
-            : 110.33758,
+            : 110.3375875,
         'connect_timeout' => (int) env('KHGT_CONNECT_TIMEOUT', 5),
         'timeout' => (int) env('KHGT_TIMEOUT', 15),
         'max_retries' => (int) env('KHGT_MAX_RETRIES', 3),
@@ -61,6 +61,7 @@ return [
     ],
 
     'display' => [
+        'debug_slides' => (bool) env('MASJID_TV_DEBUG_SLIDES', false),
         'default_slide_duration_seconds' => 25,
         'min_slide_duration_seconds' => 15,
         'max_slide_duration_seconds' => 90,

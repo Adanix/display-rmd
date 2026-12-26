@@ -32,13 +32,14 @@
 
     $mode = $displayMode ?? 'paired';
     $isPreviewMode = $mode === 'preview' || (bool) ($isPreview ?? false);
+    $isDebugSlides = (bool) ($debugSlides ?? false) && ! $isPreviewMode;
     $displayLang = $initialSnapshot['display_settings']['display_language'] ?? 'id';
 @endphp
 
 @section('title', $mosque->name.' — Layar Informasi Masjid')
 @section('tv_theme', $activeTheme)
 @section('tv_time_mode', $initialTimeMode)
-@section('body_class', (! $isPreviewMode && ($initialSnapshot['display_settings']['hide_cursor_kiosk'] ?? true)) ? 'tv-kiosk-cursor-hidden' : '')
+@section('body_class', (! $isPreviewMode && ! $isDebugSlides && ($initialSnapshot['display_settings']['hide_cursor_kiosk'] ?? true)) ? 'tv-kiosk-cursor-hidden' : '')
 
 @section('content')
     <div class="tv-portrait-notice" role="status">
@@ -60,6 +61,12 @@
         data-diagnostics-url="{{ $mode === 'paired' ? route('tv.diagnostics') : '' }}"
         data-pair-url="{{ $mode === 'paired' ? route('tv.pair') : '' }}"
         data-app-version="{{ config('masjid.app_version', '1.0.0') }}"
+        @if ($isDebugSlides)
+            data-debug-slides="1"
+        @endif
+        @if ($mode === 'public')
+            style="--tv-public-bg-image: url('{{ asset('assets/image/taman_masjid.jpeg') }}');"
+        @endif
     >
         {{-- Full-bleed Stage Backdrop (visible behind header/prayer outer corners & gallery slides) --}}
         <div id="tvStageBackdrop" class="tv-stage-backdrop col-start-1 row-start-1 row-span-3 relative z-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]" aria-hidden="true"></div>
@@ -94,6 +101,11 @@
         {{-- 2. Main Region: Full-width spacious Slide Stage --}}
         <main id="tvMain" class="tv-main col-start-1 row-start-2 relative z-5 flex min-h-0 min-w-0 flex-col overflow-hidden">
             <section class="tv-slide-stage relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" aria-label="Informasi Masjid">
+                @if ($isDebugSlides)
+                    <div id="tvDebugHiddenBadge" class="tv-debug-hidden-badge hidden" role="status">
+                        TERSEMBUNYI — hanya tampil di mode debug
+                    </div>
+                @endif
                 <div id="tvSlideContent" class="tv-slide-content flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-hidden transition-opacity duration-400 ease-in-out"></div>
 
                 <div class="tv-slide-footer flex min-w-0 shrink-0 items-center justify-between">
@@ -247,6 +259,55 @@
         <p id="tvEmergencyBody" class="tv-mode-instruction tv-mode-instruction-spaced font-bold"></p>
         <p id="tvEmergencyExpiry" class="tv-overlay-emergency-expiry font-bold text-white/90"></p>
     </div>
+
+    @if ($isDebugSlides)
+        <button
+            id="tvDebugToggle"
+            type="button"
+            class="tv-debug-toggle fixed right-3 top-3 z-[60]"
+            aria-expanded="false"
+            aria-controls="tvDebugPanel"
+            title="Buka/tutup panel debug slide (F2)"
+        >DEBUG</button>
+
+        <aside
+            id="tvDebugPanel"
+            class="tv-debug-panel fixed right-3 top-14 z-[60] hidden"
+            aria-label="Panel Debug Slide"
+        >
+            <div class="tv-debug-header">
+                <span class="tv-debug-title">Debug Slide TV</span>
+                <span id="tvDebugRealMode" class="tv-debug-real-mode">Mode asli: Normal</span>
+            </div>
+
+            <div class="tv-debug-field">
+                <label for="tvDebugMode" class="tv-debug-label">Mode Tampilan</label>
+                <select id="tvDebugMode" class="tv-debug-select">
+                    <option value="NORMAL">Normal (paksa slide)</option>
+                    <option value="LIVE">Live (ikut jadwal asli)</option>
+                    <option value="PRE_ADHAN">Pra-Adzan</option>
+                    <option value="ADHAN">Adzan</option>
+                    <option value="IQAMAH">Iqamah</option>
+                    <option value="SALAH_DIM">Sholat / Redup</option>
+                    <option value="JUMUAH_KHUTBAH">Khutbah Jumat</option>
+                    <option value="EMERGENCY">Darurat</option>
+                </select>
+            </div>
+
+            <div class="tv-debug-field">
+                <label for="tvDebugSlide" class="tv-debug-label">Pilih Slide</label>
+                <select id="tvDebugSlide" class="tv-debug-select"></select>
+            </div>
+
+            <div class="tv-debug-controls">
+                <button id="tvDebugPrev" type="button" class="tv-debug-btn" title="Slide sebelumnya (←)">◀ Prev</button>
+                <button id="tvDebugPause" type="button" class="tv-debug-btn tv-debug-btn-accent" title="Jeda/lanjut rotasi (P)">Jeda</button>
+                <button id="tvDebugNext" type="button" class="tv-debug-btn" title="Slide berikutnya (→)">Next ▶</button>
+            </div>
+
+            <p class="tv-debug-hint">F2 panel · ←/→ slide · P jeda</p>
+        </aside>
+    @endif
 
     <script id="tvInitialSnapshot" type="application/json">@json($initialSnapshot)</script>
 @endsection

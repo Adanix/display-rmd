@@ -51,9 +51,13 @@ class SixSlidesAndRunningTextTest extends TestCase
         $reports = app(FinanceReportService::class);
 
         // 1. Friday Schedule (minimal fields: Tanggal, Imam & Khatib, Muadzin)
+        $nextFriday = $today->dayOfWeekIso === CarbonImmutable::FRIDAY
+            ? $today
+            : $today->next(CarbonImmutable::FRIDAY);
+
         $this->actingAs($this->admin)
             ->post(route('admin.friday-schedules.store'), [
-                'friday_date' => $today->addDays(2)->format('Y-m-d'),
+                'friday_date' => $nextFriday->format('Y-m-d'),
                 'khatib_name' => 'Ust. Ahmad Khatib',
                 'muadzin_name' => 'Sdr. Bilal Muadzin',
                 'status' => 'published',

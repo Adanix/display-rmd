@@ -72,23 +72,32 @@ class DummyTestingDataSeeder extends Seeder
         $nowUtc = CarbonImmutable::now('UTC');
         $todayLocal = $nowUtc->setTimezone($tz)->startOfDay();
 
-        // 1. Mosque Profile
-        $mosque = Mosque::query()->updateOrCreate(
-            ['slug' => 'masjid-al-ikhlas-karangkajen'],
-            [
-                'name' => 'Masjid Al-Ikhlas Karangkajen',
-                'short_address' => 'Jl. Karangkajen MG III No. 47, Mergangsan, Yogyakarta',
-                'full_address' => 'Jl. Karangkajen MG III No. 47, Brontokusuman, Mergangsan, Kota Yogyakarta, DIY 55153',
-                'contact_phone' => '(0274) 374-812',
-                'show_contact_on_tv' => true,
-                'latitude' => (float) config('masjid.khgt.default_latitude', -7.88871),
-                'longitude' => (float) config('masjid.khgt.default_longitude', 110.33758),
-                'timezone' => $tz,
-                'default_language' => 'id',
-                'display_language' => 'id',
-                'is_active' => true,
-            ]
-        );
+        // 1. Mosque Profile (rename legacy seeded slug in place if present so re-seeding stays idempotent)
+        $existingMosque = Mosque::query()
+            ->whereIn('slug', ['masjid-ad-dawah-pepe-tegal', 'masjid-al-ikhlas-karangkajen'])
+            ->first();
+
+        $mosqueData = [
+            'slug' => 'masjid-ad-dawah-pepe-tegal',
+            'name' => "Masjid Ad-Da'wah Pepe Tegal",
+            'short_address' => 'Pepe Tegal, Bogoran, Trirenggo, Bantul, DIY',
+            'full_address' => 'Pepe Tegal, Bogoran, Kalurahan Trirenggo, Kapanewon Bantul, Kabupaten Bantul, Daerah Istimewa Yogyakarta 55714',
+            'contact_phone' => '(0274) 374-812',
+            'show_contact_on_tv' => true,
+            'latitude' => (float) config('masjid.khgt.default_latitude', -7.8887136),
+            'longitude' => (float) config('masjid.khgt.default_longitude', 110.3375875),
+            'timezone' => $tz,
+            'default_language' => 'id',
+            'display_language' => 'id',
+            'is_active' => true,
+        ];
+
+        if ($existingMosque !== null) {
+            $existingMosque->update($mosqueData);
+            $mosque = $existingMosque;
+        } else {
+            $mosque = Mosque::query()->create($mosqueData);
+        }
 
         // 2. Display Settings & Prayer Rules (Core 6 slides enabled by default)
         $displaySettings = DisplaySetting::defaultSettings();
@@ -239,7 +248,7 @@ class DummyTestingDataSeeder extends Seeder
         $specs = [
             'logo' => [
                 'file' => 'logo-masjid-alikhlas.png',
-                'title' => 'Logo Masjid Al-Ikhlas Karangkajen',
+                'title' => "Logo Masjid Ad-Da'wah Pepe Tegal",
                 'kind' => 'logo',
                 'crop' => 'contain',
                 'gallery' => false,
@@ -548,7 +557,7 @@ class DummyTestingDataSeeder extends Seeder
                 'book_title' => 'Tafsir Al-Misbah (Juz 26)',
                 'start' => $todayLocal->addDays(2)->setTime(6, 0),
                 'end' => $todayLocal->addDays(2)->setTime(7, 30),
-                'venue' => 'Ruang Sholat Utama Masjid Al-Ikhlas',
+                'venue' => "Ruang Sholat Utama Masjid Ad-Da'wah Pepe Tegal",
                 'poster' => $assets['hall'],
                 'status' => ContentStatus::Published,
             ],
@@ -562,7 +571,7 @@ class DummyTestingDataSeeder extends Seeder
                 'book_title' => 'Fiqih Tarbiyah Islamiyah',
                 'start' => $todayLocal->addDays(4)->setTime(9, 0),
                 'end' => $todayLocal->addDays(4)->setTime(11, 0),
-                'venue' => 'Serambi Timur Masjid Al-Ikhlas',
+                'venue' => "Serambi Timur Masjid Ad-Da'wah Pepe Tegal",
                 'poster' => $assets['muslimah'],
                 'status' => ContentStatus::Published,
             ],
@@ -581,7 +590,7 @@ class DummyTestingDataSeeder extends Seeder
                 'status' => ContentStatus::Published,
             ],
             [
-                'title' => 'Kerja Bakti & Bakti Sosial Lingkungan Karangkajen',
+                'title' => 'Kerja Bakti & Bakti Sosial Lingkungan Pepe Tegal',
                 'body' => 'Kegiatan bersih-bersih serambi, tempat wudhu, dan saluran air sekitar masjid dilanjutkan pembagian paket sembako untuk warga lansia sekitar.',
                 'category' => EventCategory::Social,
                 'audience' => EventAudience::Umum,
@@ -590,7 +599,7 @@ class DummyTestingDataSeeder extends Seeder
                 'book_title' => null,
                 'start' => $todayLocal->addDays(6)->setTime(7, 0),
                 'end' => $todayLocal->addDays(6)->setTime(10, 0),
-                'venue' => 'Halaman & Serambi Masjid Al-Ikhlas',
+                'venue' => "Halaman & Serambi Masjid Ad-Da'wah Pepe Tegal",
                 'poster' => $assets['jumat'],
                 'status' => ContentStatus::Published,
             ],
@@ -676,7 +685,7 @@ class DummyTestingDataSeeder extends Seeder
             ],
             [
                 'title' => 'Layanan Ambulance & Pemulasaraan Jenazah Masjid',
-                'body' => 'Masjid Al-Ikhlas Karangkajen menyediakan layanan mobil ambulance gratis dan tim pemulasaraan jenazah bagi jamaah serta warga sekitar 24 jam.',
+                'body' => "Masjid Ad-Da'wah Pepe Tegal menyediakan layanan mobil ambulance gratis dan tim pemulasaraan jenazah bagi jamaah serta warga sekitar 24 jam.",
                 'category' => AnnouncementCategory::PublicService,
                 'severity' => NoticeSeverity::Standard,
                 'hours' => 720,
@@ -937,14 +946,14 @@ class DummyTestingDataSeeder extends Seeder
         DonationInstruction::query()->updateOrCreate(
             [
                 'mosque_id' => $mosque->id,
-                'recipient_name' => 'Yayasan Takmir Masjid Al-Ikhlas Karangkajen',
+                'recipient_name' => "Takmir Masjid Ad-Da'wah Pepe Tegal",
                 'purpose' => 'development',
             ],
             [
                 'fund_account_id' => $pemb->id,
                 'bank_name' => 'Bank Syariah Indonesia (BSI) — DATA TESTING',
                 'account_number_encrypted' => '7000000000',
-                'account_holder' => 'Yayasan Takmir Masjid Al-Ikhlas',
+                'account_holder' => "Takmir Masjid Ad-Da'wah Pepe Tegal",
                 'qris_media_id' => $qrisAsset?->id,
                 'instruction_text' => 'Data pengujian: QRIS di samping bersifat contoh non-aktif dan tidak dapat digunakan untuk transaksi pembayaran sungguhan.',
                 'is_pinned_qris' => true,
@@ -1017,7 +1026,7 @@ class DummyTestingDataSeeder extends Seeder
                 'target_cows' => 8,
                 'slaughter_starts_at' => CarbonImmutable::parse('2027-05-16 07:30:00', $tz)->utc(),
                 'distribution_starts_at' => CarbonImmutable::parse('2027-05-16 13:00:00', $tz)->utc(),
-                'venue' => 'Halaman Barat Masjid Al-Ikhlas',
+                'venue' => "Halaman Barat Masjid Ad-Da'wah Pepe Tegal",
                 'distribution_venue' => 'Serambi Timur & Pos RT 14–18',
                 'distribution_info' => 'Pengambilan kupon daging qurban sesuai jadwal masing-masing wilayah RT.',
                 'starts_at' => $todayLocal->subDay()->utc(),
@@ -1209,7 +1218,7 @@ class DummyTestingDataSeeder extends Seeder
                     'mc_name' => $bMc,
                     'date' => $fridayInfo['gregorian_date'],
                     'starts_at' => CarbonImmutable::parse($fridayInfo['gregorian_date'].' 16:30:00', $tz)->utc(),
-                    'venue' => 'Serambi Masjid Al-Ikhlas',
+                    'venue' => "Serambi Masjid Ad-Da'wah Pepe Tegal",
                     'notes' => 'Terbuka untuk seluruh jamaah dan warga sekitar.',
                     'status' => 'published',
                 ]
@@ -1241,9 +1250,9 @@ class DummyTestingDataSeeder extends Seeder
             ],
             [
                 'code' => 'SRB-SEED-0002',
-                'event_name' => 'Pertemuan Rutin Ibu-Ibu Aisyiyah Ranting Karangkajen',
+                'event_name' => 'Pertemuan Rutin Ibu-Ibu Aisyiyah Ranting Trirenggo',
                 'category' => SerambiBookingCategory::Pertemuan,
-                'organizer_name' => 'PRA Karangkajen',
+                'organizer_name' => 'PRA Trirenggo / Pepe Tegal',
                 'contact_name' => 'Ibu Hj. Siti Aminah',
                 'contact_phone' => '0813-2800-0202',
                 'area_name' => 'Serambi Masjid',
@@ -1258,7 +1267,7 @@ class DummyTestingDataSeeder extends Seeder
                 'code' => 'SRB-SEED-0003',
                 'event_name' => 'Musyawarah Pengurus Remaja Masjid & Pemuda RW 06',
                 'category' => SerambiBookingCategory::Pertemuan,
-                'organizer_name' => 'Angkatan Muda Masjid Al-Ikhlas',
+                'organizer_name' => "Angkatan Muda Masjid Ad-Da'wah Pepe Tegal",
                 'contact_name' => 'Sdr. Farhan Hakim',
                 'contact_phone' => '0856-4300-0303',
                 'area_name' => 'Serambi Utara',

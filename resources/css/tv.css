@@ -1450,3 +1450,300 @@
     }
 }
 }
+
+/* Unlayered public display (/) overrides: photo background strictly on the slide area; header, prayer dock, and footer keep theme defaults */
+.tv-shell[data-mode='public'] {
+    --tv-outline-width: max(2px, calc(0.18 * var(--tv-u)));
+    --tv-outline-thin: max(1.5px, calc(0.13 * var(--tv-u)));
+    --tv-outline-accent-width: max(3px, calc(0.32 * var(--tv-u)));
+}
+
+.tv-shell[data-mode='public'] .tv-main {
+    background-image:
+        linear-gradient(180deg, rgba(6, 14, 26, 0.22) 0%, rgba(6, 14, 26, 0.1) 50%, rgba(6, 14, 26, 0.22) 100%),
+        var(--tv-public-bg-image);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.tv-shell[data-mode='public'][data-time-mode='night'] .tv-main {
+    background-image:
+        linear-gradient(180deg, rgba(6, 14, 26, 0.34) 0%, rgba(6, 14, 26, 0.22) 50%, rgba(6, 14, 26, 0.34) 100%),
+        var(--tv-public-bg-image);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-stage {
+    --tv-hairline: var(--tv-outline-thin);
+    --color-ink-primary: #FFFFFF;
+    --color-ink-secondary: #F1F5F9;
+    --color-ink-muted: #E2E8F0;
+    --color-brand-primary: var(--color-header-accent);
+    --color-brand-on-primary: #0F2340;
+    --color-surface: rgba(8, 20, 38, 0.42);
+    --color-surface-subtle: rgba(8, 20, 38, 0.26);
+    --color-canvas: rgba(8, 20, 38, 0.26);
+    --color-border-subtle: rgba(255, 255, 255, 0.46);
+    --color-border-strong: rgba(255, 255, 255, 0.72);
+    --color-success-fg: #6EE7B7;
+    --color-danger-fg: #FCA5A5;
+
+    background-color: rgba(6, 14, 26, 0.2);
+    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.72);
+    border-top: var(--tv-outline-accent-width) solid var(--color-header-accent);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.36);
+    color: var(--color-ink-primary);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88), 0 1px 2px rgba(0, 0, 0, 0.96);
+}
+
+.tv-shell[data-mode='public'][data-time-mode='night'] .tv-slide-stage {
+    background-color: rgba(6, 14, 26, 0.28);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-footer {
+    background-color: rgba(8, 20, 38, 0.24);
+    border-top: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
+}
+
+.tv-shell[data-mode='public'] .tv-card-pad {
+    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.68);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.tv-shell[data-mode='public'] .tv-card-pad-accent {
+    border: max(2.5px, calc(0.22 * var(--tv-u))) solid var(--color-header-accent);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.48), 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.tv-shell[data-mode='public'] .tv-upcoming-box,
+.tv-shell[data-mode='public'] .tv-fin-panel,
+.tv-shell[data-mode='public'] .tv-kultum-table-wrap,
+.tv-shell[data-mode='public'] .tv-arabic-box,
+.tv-shell[data-mode='public'] .tv-slide-poster,
+.tv-shell[data-mode='public'] .tv-poster-frame {
+    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.62);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.tv-shell[data-mode='public'] .tv-upcoming-item,
+.tv-shell[data-mode='public'] .tv-ramadan-mc-box,
+.tv-shell[data-mode='public'] .tv-row-pad {
+    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.5);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-date-pill {
+    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.66);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.38);
+}
+
+.tv-shell[data-mode='public'] .tv-qris-box {
+    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.tv-shell[data-mode='public'] .tv-fin-panel-head {
+    border-bottom: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
+}
+
+.tv-shell[data-mode='public'] .tv-fin-total {
+    border-top: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
+}
+
+.tv-shell[data-mode='public'] .tv-fin-table th,
+.tv-shell[data-mode='public'] .tv-fin-table td,
+.tv-shell[data-mode='public'] .tv-kultum-table th,
+.tv-shell[data-mode='public'] .tv-kultum-table td {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.34);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-category,
+.tv-shell[data-mode='public'] .tv-fin-balance-pill,
+.tv-shell[data-mode='public'] .tv-slide-pill,
+.tv-shell[data-mode='public'] .tv-ramadan-badge-now,
+.tv-shell[data-mode='public'] .tv-ramadan-badge-next,
+.tv-shell[data-mode='public'] .tv-slide-date-pill.bg-\[var\(--color-brand-primary\)\] {
+    text-shadow: none;
+    border: var(--tv-outline-thin) solid rgba(15, 35, 64, 0.32);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-counter {
+    background-color: rgba(8, 20, 38, 0.36);
+    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.62);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    color: #FFFFFF;
+}
+
+.tv-shell[data-mode='public'] .tv-slide-dot {
+    background-color: rgba(255, 255, 255, 0.62);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.tv-shell[data-mode='public'] .tv-slide-dot-active {
+    background-color: var(--color-header-accent);
+}
+
+/* Developer-only TV Slide Debug Panel & Hidden Slide Indicator (active only when MASJID_TV_DEBUG_SLIDES=true & non-production) */
+.tv-debug-hidden-badge {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.75rem;
+    z-index: 20;
+    pointer-events: none;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    background-color: #D97706;
+    border: 2px solid #FEF3C7;
+    color: #FFFFFF;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    text-shadow: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+
+.tv-debug-hidden-badge:not(.hidden) {
+    display: inline-flex;
+}
+
+.tv-debug-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 9999px;
+    background-color: rgba(15, 23, 42, 0.92);
+    border: 2px solid #F59E0B;
+    color: #FDE68A;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+    cursor: pointer;
+    text-shadow: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.tv-debug-toggle:hover {
+    background-color: #1E293B;
+}
+
+.tv-debug-panel {
+    width: min(26rem, 92vw);
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.75rem;
+    background-color: rgba(15, 23, 42, 0.95);
+    border: 2px solid #F59E0B;
+    color: #F8FAFC;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    text-shadow: none;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+}
+
+.tv-debug-panel:not(.hidden) {
+    display: flex;
+}
+
+.tv-debug-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.tv-debug-title {
+    font-weight: 800;
+    color: #FDE68A;
+    letter-spacing: 0.03em;
+}
+
+.tv-debug-real-mode {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #CBD5E1;
+    background-color: rgba(51, 65, 85, 0.8);
+    padding: 0.18rem 0.5rem;
+    border-radius: 9999px;
+}
+
+.tv-debug-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.tv-debug-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #CBD5E1;
+}
+
+.tv-debug-select {
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.45rem;
+    background-color: #1E293B;
+    border: 1px solid rgba(148, 163, 184, 0.48);
+    color: #F8FAFC;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tv-debug-select:focus {
+    outline: 2px solid #F59E0B;
+    outline-offset: 1px;
+}
+
+.tv-debug-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+}
+
+.tv-debug-btn {
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.45rem;
+    background-color: #334155;
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    color: #F8FAFC;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.tv-debug-btn:hover {
+    background-color: #475569;
+}
+
+.tv-debug-btn-accent {
+    background-color: #D97706;
+    border-color: #FBBF24;
+    color: #FFFFFF;
+}
+
+.tv-debug-btn-accent:hover {
+    background-color: #B45309;
+}
+
+.tv-debug-hint {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #94A3B8;
+    text-align: center;
+}

@@ -60,11 +60,86 @@ class SecurityAndRbacTest extends TestCase
         $this->actingAs($this->treasurer)->get(route('admin.users.index'))->assertForbidden();
         $this->actingAs($this->treasurer)->post(route('admin.emergency-overrides.store'), [])->assertForbidden();
 
-        // Admin / Takmir cannot access finance ledger or user management, but CAN access events & display
+        // Admin / Takmir cannot access finance ledger, finance reports, audit logs, or user management, but CAN access events & display
         $this->actingAs($this->takmir)->get(route('admin.events.index'))->assertOk();
         $this->actingAs($this->takmir)->get(route('admin.display.index'))->assertOk();
+        $this->actingAs($this->takmir)->get(route('admin.friday-schedules.index'))->assertOk();
         $this->actingAs($this->takmir)->get(route('admin.finance.entries.index'))->assertForbidden();
+        $this->actingAs($this->takmir)->get(route('admin.finance.reports.index'))->assertForbidden();
+        $this->actingAs($this->takmir)->get(route('admin.audit-logs.index'))->assertForbidden();
         $this->actingAs($this->takmir)->get(route('admin.users.index'))->assertForbidden();
+
+        // Treasurer is restricted to Finance & Donation (+ receipt/QRIS media)
+        $this->actingAs($this->treasurer)->get(route('admin.finance.reports.index'))->assertOk();
+        $this->actingAs($this->treasurer)->get(route('admin.ramadan.finance'))->assertOk();
+        $this->actingAs($this->treasurer)->get(route('admin.media.index'))->assertOk();
+        $this->actingAs($this->treasurer)->get(route('admin.display.index'))->assertForbidden();
+        $this->actingAs($this->treasurer)->get(route('admin.friday-schedules.index'))->assertForbidden();
+        $this->actingAs($this->treasurer)->get(route('admin.events.index'))->assertForbidden();
+        $this->actingAs($this->treasurer)->get(route('admin.mosque-profile.edit'))->assertForbidden();
+        $this->actingAs($this->treasurer)->get(route('admin.audit-logs.index'))->assertForbidden();
+
+        // Content Editor is restricted to Content, Media & Education (not worship schedules, serambi, TV, or finance)
+        $this->actingAs($this->editor)->get(route('admin.events.index'))->assertOk();
+        $this->actingAs($this->editor)->get(route('admin.announcements.index'))->assertOk();
+        $this->actingAs($this->editor)->get(route('admin.education.index'))->assertOk();
+        $this->actingAs($this->editor)->get(route('admin.media.index'))->assertOk();
+        $this->actingAs($this->editor)->get(route('admin.friday-schedules.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.kultum-schedules.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.phbi-events.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.serambi-bookings.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.display.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.ramadan.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.mosque-profile.edit'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.audit-logs.index'))->assertForbidden();
+    }
+
+    public function test_dashboard_and_sidebar_separate_menus_by_role_department(): void
+    {
+        // Bendahara sees only Finance & Donation section + Finance Media link
+        $this->actingAs($this->treasurer)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Bidang Keuangan &amp; Donasi', false)
+            ->assertSee('Media Kwitansi &amp; QRIS', false)
+            ->assertDontSee('Bidang Layar TV &amp; Perangkat', false)
+            ->assertDontSee('Bidang Ibadah &amp; Dakwah', false)
+            ->assertDontSee('Bidang Konten, Publikasi &amp; Media', false)
+            ->assertDontSee('Bidang Layanan &amp; Program Musiman', false)
+            ->assertDontSee('Bidang Administrasi &amp; Sistem', false);
+
+        // Editor Konten sees only Content, Publication & Media section
+        $this->actingAs($this->editor)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Bidang Konten, Publikasi &amp; Media', false)
+            ->assertDontSee('Bidang Keuangan &amp; Donasi', false)
+            ->assertDontSee('Bidang Layar TV &amp; Perangkat', false)
+            ->assertDontSee('Bidang Ibadah &amp; Dakwah', false)
+            ->assertDontSee('Bidang Layanan &amp; Program Musiman', false)
+            ->assertDontSee('Bidang Administrasi &amp; Sistem', false);
+
+        // Admin / Takmir sees operational departments, excluding Finance & Donations
+        $this->actingAs($this->takmir)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Bidang Layar TV &amp; Perangkat', false)
+            ->assertSee('Bidang Ibadah &amp; Dakwah', false)
+            ->assertSee('Bidang Konten, Publikasi &amp; Media', false)
+            ->assertSee('Bidang Layanan &amp; Program Musiman', false)
+            ->assertSee('Bidang Administrasi &amp; Sistem', false)
+            ->assertDontSee('Bidang Keuangan &amp; Donasi', false);
+
+        // Super Admin sees all 6 separated department sections
+        $this->actingAs($this->superAdmin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Bidang Layar TV &amp; Perangkat', false)
+            ->assertSee('Bidang Ibadah &amp; Dakwah', false)
+            ->assertSee('Bidang Konten, Publikasi &amp; Media', false)
+            ->assertSee('Bidang Layanan &amp; Program Musiman', false)
+            ->assertSee('Bidang Keuangan &amp; Donasi', false)
+            ->assertSee('Bidang Administrasi &amp; Sistem', false);
     }
 
     public function test_super_admin_can_render_every_dashboard_screen_cleanly(): void

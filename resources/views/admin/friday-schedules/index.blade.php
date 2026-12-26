@@ -53,7 +53,13 @@
                 <tr>
                     <td class="px-4 py-3 font-bold whitespace-nowrap">{{ $item->friday_date->translatedFormat('l, d M Y') }}</td>
                     <td class="px-4 py-3 font-bold">{{ $item->khatib_name }}</td>
-                    <td class="px-4 py-3">{{ $item->muadzin_name }}</td>
+                    <td class="px-4 py-3">
+                        @if (filled($item->muadzin_name))
+                            {{ $item->muadzin_name }}
+                        @else
+                            <span class="text-sm italic text-[var(--color-ink-muted)]">Menyesuaikan jamaah</span>
+                        @endif
+                    </td>
                     <td class="px-4 py-3"><x-ui.badge :status="$item->status" /></td>
                     <td class="px-4 py-3">
                         @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
@@ -85,7 +91,14 @@
                         <x-ui.badge :status="$item->status" />
                     </div>
                     <p class="text-[15px]"><strong>Imam &amp; Khatib:</strong> {{ $item->khatib_name }}</p>
-                    <p class="text-[15px]"><strong>Muadzin:</strong> {{ $item->muadzin_name }}</p>
+                    <p class="text-[15px]">
+                        <strong>Muadzin:</strong>
+                        @if (filled($item->muadzin_name))
+                            {{ $item->muadzin_name }}
+                        @else
+                            <span class="italic text-[var(--color-ink-muted)]">Menyesuaikan jamaah</span>
+                        @endif
+                    </p>
                     @if (auth()->user()->hasPermission('content.manage', $currentMosque->id))
                         <div class="flex flex-wrap gap-2 pt-2">
                             <x-ui.button size="sm" variant="secondary" :href="route('admin.friday-schedules.edit', $item)">{{ __('masjid.actions.edit') }}</x-ui.button>

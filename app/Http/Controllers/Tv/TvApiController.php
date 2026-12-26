@@ -83,16 +83,24 @@ class TvApiController extends Controller
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
 
-        $payload = $this->snapshotService->currentLivePayload($mosque);
-        $etagSource = implode('|', [
+        $payload = $this->snapshotService->applyDebugSlides(
+            $mosque,
+            $this->snapshotService->currentLivePayload($mosque),
+        );
+        $debugEnabled = (bool) ($payload['debug']['enabled'] ?? false);
+        $etagParts = [
             (string) ($payload['snapshot_version'] ?? ''),
             (string) ($payload['checksum'] ?? ''),
             (string) ($payload['prayer_schedule']['local_date'] ?? ''),
             (string) ($payload['prayer_state']['state'] ?? ''),
             (string) ($payload['emergency_override']['id'] ?? ''),
             (string) ($payload['display_settings']['skip_nonce'] ?? 0),
-        ]);
-        $etag = '"'.substr(hash('sha256', $etagSource), 0, 24).'"';
+            (string) (int) $debugEnabled,
+        ];
+        if ($debugEnabled) {
+            $etagParts[] = hash('sha256', (string) json_encode($payload['playlist'] ?? []));
+        }
+        $etag = '"'.substr(hash('sha256', implode('|', $etagParts)), 0, 24).'"';
 
         if ($request->headers->get('If-None-Match') === $etag) {
             return response()->json(null, 304, [

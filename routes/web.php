@@ -152,9 +152,9 @@ Route::prefix('admin')
             Route::post('/prayer/settings/search-location', [PrayerSettingsController::class, 'searchLocation'])->name('prayer.settings.search-location');
         });
 
-        // Friday Schedule (Imam & Khatib, Muadzin, Tanggal)
+        // Friday Schedule (Imam & Khatib, Muadzin opsional, Tanggal)
         Route::get('/friday-schedules', [FridayScheduleController::class, 'index'])
-            ->middleware('permission:content.view')
+            ->middleware('permission:content.manage')
             ->name('friday-schedules.index');
         Route::middleware('permission:content.manage')->group(function (): void {
             Route::get('/friday-schedules/create', [FridayScheduleController::class, 'create'])->name('friday-schedules.create');
@@ -166,7 +166,7 @@ Route::prefix('admin')
 
         // Kultum Schedules (Malam Ahad Ba'da Maghrib & Jumat Pagi Ba'da Subuh)
         Route::get('/kultum-schedules', [KultumScheduleController::class, 'index'])
-            ->middleware('permission:content.view')
+            ->middleware('permission:content.manage')
             ->name('kultum-schedules.index');
         Route::middleware('permission:content.manage')->group(function (): void {
             Route::get('/kultum-schedules/create', [KultumScheduleController::class, 'create'])->name('kultum-schedules.create');
@@ -178,7 +178,7 @@ Route::prefix('admin')
 
         // PHBI Countdowns (Menuju Hari Besar Islam)
         Route::get('/phbi-events', [PhbiEventController::class, 'index'])
-            ->middleware('permission:content.view')
+            ->middleware('permission:content.manage')
             ->name('phbi-events.index');
         Route::middleware('permission:content.manage')->group(function (): void {
             Route::post('/phbi-events', [PhbiEventController::class, 'store'])->name('phbi-events.store');
@@ -287,7 +287,7 @@ Route::prefix('admin')
 
         // Serambi Masjid Bookings (Rapat, Pertemuan, dsb.)
         Route::get('/serambi-bookings', [SerambiBookingController::class, 'index'])
-            ->middleware('permission:content.view')
+            ->middleware('permission:content.manage')
             ->name('serambi-bookings.index');
         Route::middleware('permission:content.manage')->group(function (): void {
             Route::post('/serambi-bookings', [SerambiBookingController::class, 'store'])->name('serambi-bookings.store');

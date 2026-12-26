@@ -52,6 +52,29 @@ const DEFAULT_SLIDE_LABELS_ID = {
 
 const ALLOWED_THEMES = new Set(['navy', 'paper', 'nusantara', 'walnut']);
 
+const DEBUG_MODE_STORAGE_KEY = 'mdis_tv_debug_mode';
+const DEBUG_SIM_MODES = new Set([
+    'NORMAL',
+    'LIVE',
+    'PRE_ADHAN',
+    'ADHAN',
+    'IQAMAH',
+    'SALAH_DIM',
+    'JUMUAH_KHUTBAH',
+    'EMERGENCY',
+]);
+const DEBUG_MODE_LABELS_ID = {
+    NORMAL: 'Normal',
+    LIVE: 'Live',
+    PRE_ADHAN: 'Pra-Adzan',
+    ADHAN: 'Adzan',
+    IQAMAH: 'Iqamah',
+    SALAH_DIM: 'Sholat / Redup',
+    JUMUAH_KHUTBAH: 'Khutbah Jumat',
+    JUMUAH_DIM: 'Sholat Jumat / Redup',
+    EMERGENCY: 'Darurat',
+};
+
 const DEFAULT_TV_LABELS_ID = {
     next_prayer: 'Sholat Berikutnya',
     current_badge: 'SEKARANG',
@@ -241,8 +264,30 @@ async function initTvPlayer() {
     }
 
     const isPreviewMode = root.dataset.mode === 'preview';
+    const isDebugMode = !isPreviewMode && root.dataset.debugSlides === '1';
+    const isSimEnabled = isPreviewMode || isDebugMode;
     const isPublicMode = root.dataset.mode === 'public' || isPreviewMode;
     const versionUrl = isPreviewMode ? '' : (root.dataset.versionUrl || '');
+
+    const readSavedDebugMode = () => {
+        try {
+            const saved = window.localStorage.getItem(DEBUG_MODE_STORAGE_KEY);
+            if (saved && DEBUG_SIM_MODES.has(saved)) {
+                return saved;
+            }
+        } catch {
+            // Ignore storage access errors in restricted browsers
+        }
+        return 'NORMAL';
+    };
+
+    const saveDebugMode = (mode) => {
+        try {
+            window.localStorage.setItem(DEBUG_MODE_STORAGE_KEY, mode);
+        } catch {
+            // Ignore storage access errors in restricted browsers
+        }
+    };
 
     if (!isPreviewMode) {
         await saveSnapshot(snapshot);
@@ -263,12 +308,18 @@ async function initTvPlayer() {
     let lastChecksum = String(snapshot.checksum ?? '');
     let lastEmergencyKey = snapshot.emergency_override ? `${snapshot.emergency_override.id}` : '';
     let lastLocalDate = String(snapshot.prayer_schedule?.local_date ?? '');
+    let lastDebugPlaylistSig = isDebugMode
+        ? JSON.stringify((snapshot.playlist || []).map((s) => `${s.slide_key}:${s.debug_hidden ? 1 : 0}`))
+        : '';
     let isFetchingSnapshot = false;
     let slideTimer = null;
     let lastMode = 'NORMAL';
-    let previewSimMode = 'LIVE';
+    let lastRealMode = 'NORMAL';
+    let lastRealPrayer = null;
+    let previewSimMode = isDebugMode ? readSavedDebugMode() : 'LIVE';
     let previewAutoPlay = true;
     let previewSimStartMs = performance.now();
+    let lastDebugOptionsSig = '';
     let tickerOffset = 0;
     let tickerStaticIdx = 0;
     let lastTickerSwapMs = performance.now();
@@ -315,6 +366,15 @@ async function initTvPlayer() {
         emergencyTitle: document.getElementById('tvEmergencyTitle'),
         emergencyBody: document.getElementById('tvEmergencyBody'),
         emergencyExpiry: document.getElementById('tvEmergencyExpiry'),
+        debugToggle: document.getElementById('tvDebugToggle'),
+        debugPanel: document.getElementById('tvDebugPanel'),
+        debugRealMode: document.getElementById('tvDebugRealMode'),
+        debugMode: document.getElementById('tvDebugMode'),
+        debugSlide: document.getElementById('tvDebugSlide'),
+        debugPrev: document.getElementById('tvDebugPrev'),
+        debugPause: document.getElementById('tvDebugPause'),
+        debugNext: document.getElementById('tvDebugNext'),
+        debugHiddenBadge: document.getElementById('tvDebugHiddenBadge'),
     };
 
     function tvLabel(key) {
@@ -634,6 +694,7 @@ async function initTvPlayer() {
 
         if (slide.type === 'friday_schedule') {
             const localeTag = activeLocaleTag();
+            const hasMuadzin = Boolean(String(d.muadzin_name || '').trim());
             const upcomingRows = (d.upcoming || [])
                 .filter((u) => u.friday_date && u.friday_date !== d.friday_date)
                 .slice(0, 3);
@@ -644,13 +705,16 @@ async function initTvPlayer() {
                     <div class="tv-upcoming-box bg-[var(--color-surface)]">
                         <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_upcoming'))}</p>
                         <div class="grid ${upcomingColsClass} tv-gap-sm">
-                            ${upcomingRows.map((u) => `
-                                <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                    <p class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</p>
-                                    <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(u.khatib_name)}</p>
-                                    <p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(u.muadzin_name)}</p>
-                                </div>
-                            `).join('')}
+                            ${upcomingRows.map((u) => {
+                                const upcomingMuadzin = String(u.muadzin_name || '').trim();
+                                return `
+                                    <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
+                                        <p class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</p>
+                                        <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(u.khatib_name)}</p>
+                                        ${upcomingMuadzin ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</p>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
                         </div>
                     </div>
                 `
@@ -662,15 +726,17 @@ async function initTvPlayer() {
                         <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
                         <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatDayDateForLocale(d.friday_date, localeTag))}</span>
                     </div>
-                    <div class="grid flex-1 min-h-0 grid-cols-2 tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-center bg-[var(--color-surface)] tv-gap-sm">
+                    <div class="grid flex-1 min-h-0 ${hasMuadzin ? 'grid-cols-2' : 'grid-cols-1'} tv-gap-md items-stretch">
+                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-center ${hasMuadzin ? '' : 'items-center text-center'} bg-[var(--color-surface)] tv-gap-sm">
                             <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('friday_khatib'))}</p>
                             <p class="tv-friday-officer font-bold text-[var(--color-ink-primary)]">${escapeHtml(d.khatib_name)}</p>
                         </div>
-                        <div class="tv-card-pad flex min-w-0 flex-col justify-center bg-[var(--color-surface)] tv-gap-sm">
-                            <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}</p>
-                            <p class="tv-friday-officer font-bold text-[var(--color-ink-primary)]">${escapeHtml(d.muadzin_name)}</p>
-                        </div>
+                        ${hasMuadzin ? `
+                            <div class="tv-card-pad flex min-w-0 flex-col justify-center bg-[var(--color-surface)] tv-gap-sm">
+                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}</p>
+                                <p class="tv-friday-officer font-bold text-[var(--color-ink-primary)]">${escapeHtml(d.muadzin_name)}</p>
+                            </div>
+                        ` : ''}
                     </div>
                     ${upcomingHtml}
                 </div>
@@ -1160,8 +1226,169 @@ async function initTvPlayer() {
         }, window.location.origin);
     }
 
+    function syncDebugStatus() {
+        if (!isDebugMode) {
+            return;
+        }
+        const realLabel = DEBUG_MODE_LABELS_ID[lastRealMode] || lastRealMode;
+        const prayerSuffix = lastRealPrayer ? ` (${prayerNameLabel(lastRealPrayer)})` : '';
+        if (els.debugRealMode) {
+            els.debugRealMode.textContent = `Mode asli: ${realLabel}${prayerSuffix}`;
+        }
+        if (els.debugMode && els.debugMode.value !== previewSimMode) {
+            els.debugMode.value = previewSimMode;
+        }
+        if (els.debugPause) {
+            els.debugPause.textContent = previewAutoPlay ? 'Jeda' : 'Lanjut';
+            els.debugPause.setAttribute('aria-pressed', previewAutoPlay ? 'false' : 'true');
+        }
+        if (els.debugToggle) {
+            const simLabel = DEBUG_MODE_LABELS_ID[previewSimMode] || previewSimMode;
+            els.debugToggle.textContent = `DEBUG · ${simLabel}`;
+        }
+    }
+
+    function syncDebugSlideOptions(slides) {
+        if (!isDebugMode || !els.debugSlide) {
+            return;
+        }
+        const sig = slides
+            .map((s, idx) => `${idx}:${s.slide_key || ''}:${s.title || ''}:${s.debug_hidden ? 1 : 0}`)
+            .join('|');
+
+        if (sig !== lastDebugOptionsSig) {
+            lastDebugOptionsSig = sig;
+            if (slides.length === 0) {
+                els.debugSlide.innerHTML = '<option value="" disabled>(Tidak ada slide)</option>';
+                els.debugSlide.disabled = true;
+            } else {
+                els.debugSlide.disabled = false;
+                els.debugSlide.innerHTML = slides
+                    .map((s, idx) => {
+                        const hiddenTag = s.debug_hidden ? '[TERSEMBUNYI] ' : '';
+                        const title = s.title || slideTypeLabel(s.type);
+                        return `<option value="${idx}">#${idx + 1} ${escapeHtml(hiddenTag)}${escapeHtml(title)} (${escapeHtml(s.type || '')})</option>`;
+                    })
+                    .join('');
+            }
+        }
+
+        if (slides.length > 0) {
+            els.debugSlide.value = String(currentSlideIdx);
+        }
+    }
+
+    function initDebugPanel() {
+        if (!isDebugMode) {
+            return;
+        }
+
+        const togglePanel = () => {
+            if (!els.debugPanel || !els.debugToggle) {
+                return;
+            }
+            const willOpen = els.debugPanel.classList.contains('hidden');
+            els.debugPanel.classList.toggle('hidden', !willOpen);
+            els.debugToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        };
+
+        const goPrevSlide = () => {
+            const activeSlides = getActivePlaylist();
+            if (activeSlides.length > 0) {
+                currentSlideIdx = (currentSlideIdx - 1 + activeSlides.length) % activeSlides.length;
+                renderCurrentSlide();
+            }
+        };
+
+        const goNextSlide = () => {
+            const activeSlides = getActivePlaylist();
+            if (activeSlides.length > 0) {
+                currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
+                renderCurrentSlide();
+            }
+        };
+
+        const toggleAutoPlay = () => {
+            previewAutoPlay = !previewAutoPlay;
+            const activeSlides = getActivePlaylist();
+            const active = activeSlides[currentSlideIdx];
+            scheduleNextSlide(active?.duration_seconds || snapshot.display_settings?.default_slide_duration_seconds || 25);
+            syncDebugStatus();
+        };
+
+        if (els.debugToggle) {
+            els.debugToggle.addEventListener('click', togglePanel);
+        }
+
+        if (els.debugMode) {
+            els.debugMode.value = previewSimMode;
+            els.debugMode.addEventListener('change', (e) => {
+                const nextMode = String(e.target.value || 'NORMAL');
+                if (!DEBUG_SIM_MODES.has(nextMode)) {
+                    return;
+                }
+                previewSimMode = nextMode;
+                previewSimStartMs = performance.now();
+                saveDebugMode(previewSimMode);
+                updateClockAndState();
+                syncDebugStatus();
+            });
+        }
+
+        if (els.debugSlide) {
+            els.debugSlide.addEventListener('change', (e) => {
+                const activeSlides = getActivePlaylist();
+                const idx = Number(e.target.value);
+                if (activeSlides.length > 0 && Number.isInteger(idx) && idx >= 0 && idx < activeSlides.length) {
+                    currentSlideIdx = idx;
+                    renderCurrentSlide();
+                }
+            });
+        }
+
+        if (els.debugPrev) {
+            els.debugPrev.addEventListener('click', goPrevSlide);
+        }
+        if (els.debugNext) {
+            els.debugNext.addEventListener('click', goNextSlide);
+        }
+        if (els.debugPause) {
+            els.debugPause.addEventListener('click', toggleAutoPlay);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'F2') {
+                e.preventDefault();
+                togglePanel();
+                return;
+            }
+
+            if (e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+
+            const tag = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase();
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+                return;
+            }
+
+            if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                goPrevSlide();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                goNextSlide();
+            } else if (e.key === 'p' || e.key === 'P') {
+                e.preventDefault();
+                toggleAutoPlay();
+            }
+        });
+
+        syncDebugStatus();
+    }
+
     function resolveSimulatedPrayerState(resolved, nowMs) {
-        if (!isPreviewMode || previewSimMode === 'LIVE') {
+        if (!isSimEnabled || previewSimMode === 'LIVE') {
             return resolved;
         }
 
@@ -1257,6 +1484,9 @@ async function initTvPlayer() {
         if (slides.length === 0) {
             if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
             root.classList.remove('tv-is-gallery');
+            if (els.debugHiddenBadge) {
+                els.debugHiddenBadge.classList.add('hidden');
+            }
             els.slideCategory.textContent = tvLabel('mosque_identity');
             els.slideCounter.textContent = '';
             els.slideDots.innerHTML = '';
@@ -1267,6 +1497,7 @@ async function initTvPlayer() {
                     <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(snapshot.mosque?.short_address || '')}</p>
                 </div>
             `;
+            syncDebugSlideOptions(slides);
             postPreviewState();
             return;
         }
@@ -1277,6 +1508,7 @@ async function initTvPlayer() {
 
         const slide = slides[currentSlideIdx];
         lastActiveSlideSignature = computeDynamicSlideSignature(slide, nowMs);
+        syncDebugSlideOptions(slides);
         els.slideContent.style.opacity = '0';
 
         window.setTimeout(() => {
@@ -1286,6 +1518,9 @@ async function initTvPlayer() {
             }
             root.classList.remove('tv-is-gallery');
             root.classList.toggle('tv-is-poster', isPoster);
+            if (els.debugHiddenBadge) {
+                els.debugHiddenBadge.classList.toggle('hidden', !Boolean(slide.debug_hidden));
+            }
             els.slideContent.innerHTML = renderSlideHtml(slide);
             els.slideCategory.textContent = isPoster ? (slide.title || slideTypeLabel(slide.type)) : slideTypeLabel(slide.type);
 
@@ -1317,7 +1552,7 @@ async function initTvPlayer() {
         }
         const safeMs = Math.max(15, Math.min(90, Number(durationSec) || 25)) * 1000;
         slideTimer = window.setTimeout(() => {
-            const paused = isPreviewMode
+            const paused = isSimEnabled
                 ? !previewAutoPlay
                 : Boolean(snapshot.display_settings?.playlist_paused);
             const activeSlides = getActivePlaylist();
@@ -1331,7 +1566,7 @@ async function initTvPlayer() {
     }
 
     async function maybePlayAdhanAudio(eventKey) {
-        if (isPreviewMode) {
+        if (isPreviewMode || (isDebugMode && previewSimMode !== 'LIVE')) {
             return;
         }
         if (!clock.isClockTrustworthy()) {
@@ -1380,7 +1615,7 @@ async function initTvPlayer() {
             els.emergencyBody.textContent = state.emergency.body;
             els.emergencyExpiry.textContent = `${tvLabel('active_until')} ${new Date(state.emergency.ends_at).toLocaleTimeString(activeLocaleTag(), { hour: '2-digit', minute: '2-digit' })}`;
             setOverlayVisible(els.emergencyOverlay, true);
-            if (lastMode !== 'EMERGENCY') {
+            if (lastMode !== 'EMERGENCY' && !(isDebugMode && previewSimMode !== 'LIVE')) {
                 client.sendAck('emergency_displayed', snapshot.snapshot_version, state.emergency.id);
             }
         } else if (state.mode === 'SALAH_DIM' || state.mode === 'JUMUAH_DIM') {
@@ -1468,10 +1703,13 @@ async function initTvPlayer() {
         els.hijriDate.textContent = snapshot.calendar?.hijri_date || '';
 
         const rawResolved = resolveClientPrayerState(snapshot, nowMs);
-        const resolved = isPreviewMode ? resolveSimulatedPrayerState(rawResolved, nowMs) : rawResolved;
+        lastRealMode = rawResolved.mode;
+        lastRealPrayer = rawResolved.activePrayer || null;
+        const resolved = isSimEnabled ? resolveSimulatedPrayerState(rawResolved, nowMs) : rawResolved;
         renderPrayerRows(resolved);
         applyModeOverlays(resolved);
         updateQuoteBar(false);
+        syncDebugStatus();
 
         // Live rollover for time-bound slides (Tarawih / Kuliah Subuh / Buka Bersama / Serambi Booking)
         if (resolved.mode === 'NORMAL') {
@@ -1547,6 +1785,9 @@ async function initTvPlayer() {
             const latest = await client.fetchSnapshot();
             if (!latest) return;
 
+            const previousSlides = getActivePlaylist();
+            const previousSlideKey = previousSlides[currentSlideIdx]?.slide_key || '';
+
             clock.sync(latest.server_now);
             const versionChanged = latest.snapshot_version !== snapshot.snapshot_version;
             const checksumChanged = String(latest.checksum ?? '') !== lastChecksum;
@@ -1555,11 +1796,16 @@ async function initTvPlayer() {
             const newSkipNonce = Number(latest.display_settings?.skip_nonce ?? 0);
             const skipTriggered = newSkipNonce > lastSkipNonce;
             const newLocalDate = String(latest.prayer_schedule?.local_date ?? '');
+            const newDebugPlaylistSig = isDebugMode
+                ? JSON.stringify((latest.playlist || []).map((s) => `${s.slide_key}:${s.debug_hidden ? 1 : 0}`))
+                : '';
+            const debugPlaylistChanged = isDebugMode && newDebugPlaylistSig !== lastDebugPlaylistSig;
 
             snapshot = latest;
             lastChecksum = String(snapshot.checksum ?? '');
             lastEmergencyKey = newEmergencyKey;
             lastLocalDate = newLocalDate;
+            lastDebugPlaylistSig = newDebugPlaylistSig;
 
             await saveSnapshot(snapshot);
             precacheMediaUrls(collectMediaUrls(snapshot));
@@ -1571,8 +1817,14 @@ async function initTvPlayer() {
                 lastSkipNonce = newSkipNonce;
                 currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
                 renderCurrentSlide();
-            } else if (versionChanged || checksumChanged || emergencyChanged) {
+            } else if (versionChanged || checksumChanged || emergencyChanged || debugPlaylistChanged) {
                 lastSkipNonce = newSkipNonce;
+                if (isDebugMode && previousSlideKey) {
+                    const preservedIdx = activeSlides.findIndex((s) => s.slide_key === previousSlideKey);
+                    if (preservedIdx >= 0) {
+                        currentSlideIdx = preservedIdx;
+                    }
+                }
                 if (currentSlideIdx >= activeSlides.length) {
                     currentSlideIdx = 0;
                 }
@@ -1625,7 +1877,7 @@ async function initTvPlayer() {
         }
         const res = await client.sendHeartbeat({
             last_snapshot_version: snapshot.snapshot_version,
-            current_prayer_state: lastMode,
+            current_prayer_state: isDebugMode ? lastRealMode : lastMode,
             clock_offset_ms: clock.offsetMs(),
         });
         if (res?.server_now) {
@@ -1742,6 +1994,7 @@ async function initTvPlayer() {
         sendHeartbeatLoop();
     });
 
+    initDebugPanel();
     applyMosqueHeader();
     precacheMediaUrls(collectMediaUrls(snapshot));
     renderCurrentSlide();

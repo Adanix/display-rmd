@@ -47,7 +47,49 @@ class PlaylistResolver
     {
         $normalized = DisplaySetting::normalizeSettings($displaySettings);
         $enabledTypes = $normalized['enabled_slide_types'];
-        $disabledKeys = $normalized['disabled_slide_keys'];
+        $disabledKeysLookup = $this->disabledSlideKeysLookup($mosque, $normalized);
+
+        $candidates = $this->discoverSlides($mosque, $normalized, $nowUtc);
+        $activeSlides = [];
+
+        foreach ($candidates as $slide) {
+            if (! $this->isSlideVisible($slide, $enabledTypes, $disabledKeysLookup)) {
+                continue;
+            }
+
+            $activeSlides[] = $slide;
+        }
+
+        return $activeSlides;
+    }
+
+    /**
+     * Resolve ALL discoverable slides for developer debug mode, flagging the ones hidden by visibility toggles.
+     *
+     * @param  array<string, mixed>  $displaySettings
+     * @return list<array<string, mixed>>
+     */
+    public function resolveForDebug(Mosque $mosque, array $displaySettings, CarbonInterface $nowUtc): array
+    {
+        $normalized = DisplaySetting::normalizeSettings($displaySettings);
+        $enabledTypes = $normalized['enabled_slide_types'];
+        $disabledKeysLookup = $this->disabledSlideKeysLookup($mosque, $normalized);
+
+        return array_values(array_map(
+            fn (array $slide): array => $slide + [
+                'debug_hidden' => ! $this->isSlideVisible($slide, $enabledTypes, $disabledKeysLookup),
+            ],
+            $this->discoverSlides($mosque, $normalized, $nowUtc),
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $normalizedSettings
+     * @return array<string, bool>
+     */
+    private function disabledSlideKeysLookup(Mosque $mosque, array $normalizedSettings): array
+    {
+        $disabledKeys = $normalizedSettings['disabled_slide_keys'];
 
         $entries = PlaylistEntry::query()
             ->forMosque($mosque->id)
@@ -60,27 +102,25 @@ class PlaylistResolver
                 $disabledKeys[] = $key;
             }
         }
-        $disabledKeysLookup = array_fill_keys(array_unique($disabledKeys), true);
 
-        $candidates = $this->discoverSlides($mosque, $normalized, $nowUtc);
-        $activeSlides = [];
+        return array_fill_keys(array_unique($disabledKeys), true);
+    }
 
-        foreach ($candidates as $slide) {
-            $slideKey = (string) ($slide['slide_key'] ?? '');
-            $slideType = (string) ($slide['type'] ?? '');
+    /**
+     * @param  array<string, mixed>  $slide
+     * @param  array<string, bool>  $enabledTypes
+     * @param  array<string, bool>  $disabledKeysLookup
+     */
+    private function isSlideVisible(array $slide, array $enabledTypes, array $disabledKeysLookup): bool
+    {
+        $slideKey = (string) ($slide['slide_key'] ?? '');
+        $slideType = (string) ($slide['type'] ?? '');
 
-            if ($slideKey === '' || isset($disabledKeysLookup[$slideKey])) {
-                continue;
-            }
-
-            if (! (bool) ($enabledTypes[$slideType] ?? true)) {
-                continue;
-            }
-
-            $activeSlides[] = $slide;
+        if ($slideKey === '' || isset($disabledKeysLookup[$slideKey])) {
+            return false;
         }
 
-        return $activeSlides;
+        return (bool) ($enabledTypes[$slideType] ?? true);
     }
 
     /**
@@ -621,7 +661,7 @@ class PlaylistResolver
     }
 
     /**
-     * @param  list<array{friday_date: string, khatib_name: string, muadzin_name: string}>  $upcoming
+     * @param  list<array{friday_date: string, khatib_name: string, muadzin_name: ?string}>  $upcoming
      * @return array<string, mixed>
      */
     private function buildFridaySlide(FridaySchedule $friday, int $duration, string $tz, array $upcoming = []): array
