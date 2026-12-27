@@ -825,51 +825,70 @@ async function initTvPlayer() {
 
         if (slide.type === 'friday_schedule') {
             const localeTag = activeLocaleTag();
-            const hasMuadzin = Boolean(String(d.muadzin_name || '').trim());
+            const muadzinName = String(d.muadzin_name || '').trim();
+            const hasMuadzin = Boolean(muadzinName);
             const upcomingRows = (d.upcoming || [])
                 .filter((u) => u.friday_date && u.friday_date !== d.friday_date)
                 .slice(0, 3);
+            const hasUpcoming = upcomingRows.length > 0;
 
-            const upcomingColsClass = upcomingRows.length === 1 ? 'grid-cols-1' : (upcomingRows.length === 2 ? 'grid-cols-2' : 'grid-cols-3');
-            const upcomingHtml = upcomingRows.length > 0
+            const calendarIcon = `
+                <svg class="tv-friday-date-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+            `;
+
+            const upcomingPanelHtml = hasUpcoming
                 ? `
-                    <div class="tv-upcoming-box bg-[var(--color-surface)]">
-                        <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('friday_upcoming'))}</p>
-                        <div class="grid ${upcomingColsClass} tv-gap-sm">
+                    <aside class="tv-friday-panel tv-friday-upcoming-panel flex min-h-0 min-w-0 flex-col">
+                        <div class="tv-friday-panel-header tv-friday-upcoming-header">
+                            <p class="tv-friday-upcoming-title font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_upcoming'))}</p>
+                        </div>
+                        <div class="tv-friday-divider"></div>
+                        <div class="tv-friday-upcoming-list flex flex-1 min-h-0 flex-col ${upcomingRows.length >= 3 ? 'tv-friday-upcoming-list-3' : ''}">
                             ${upcomingRows.map((u) => {
                                 const upcomingMuadzin = String(u.muadzin_name || '').trim();
                                 return `
-                                    <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                        <p class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</p>
-                                        <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(u.khatib_name)}</p>
-                                        ${upcomingMuadzin ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</p>` : ''}
+                                    <div class="tv-friday-subcard tv-friday-upcoming-card min-w-0 flex flex-col justify-center">
+                                        <span class="tv-friday-pill tv-friday-pill-sm self-start font-bold">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</span>
+                                        <p class="tv-friday-upcoming-name font-bold">${escapeHtml(u.khatib_name)}</p>
+                                        ${upcomingMuadzin ? `<p class="tv-friday-upcoming-muadzin truncate font-medium">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</p>` : ''}
                                     </div>
                                 `;
                             }).join('')}
                         </div>
-                    </div>
+                    </aside>
                 `
-                : (d.notes ? `<p class="tv-slide-meta font-medium text-[var(--color-ink-secondary)]">${escapeHtml(d.notes)}</p>` : '');
+                : '';
 
             return `
-                <div class="flex h-full min-h-0 flex-col justify-between tv-gap-md">
-                    <div class="flex flex-wrap items-baseline justify-between tv-gap-sm">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatDayDateForLocale(d.friday_date, localeTag))}</span>
-                    </div>
-                    <div class="grid flex-1 min-h-0 ${hasMuadzin ? 'grid-cols-2' : 'grid-cols-1'} tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-center ${hasMuadzin ? '' : 'items-center text-center'} bg-[var(--color-surface)] tv-gap-sm">
-                            <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('friday_khatib'))}</p>
-                            <p class="tv-friday-officer font-bold text-[var(--color-ink-primary)]">${escapeHtml(d.khatib_name)}</p>
+                <div class="tv-friday-layout ${hasUpcoming ? 'tv-friday-layout-split' : 'tv-friday-layout-single'} h-full min-h-0">
+                    <section class="tv-friday-panel tv-friday-main-panel flex min-h-0 min-w-0 flex-col">
+                        <div class="tv-friday-panel-header flex flex-wrap items-center justify-between tv-gap-sm">
+                            <h2 class="tv-friday-heading font-bold">${escapeHtml(slide.title)}</h2>
+                            <span class="tv-friday-pill tv-friday-date-pill inline-flex items-center font-bold">
+                                ${calendarIcon}
+                                <span>${escapeHtml(formatDayDateForLocale(d.friday_date, localeTag))}</span>
+                            </span>
                         </div>
-                        ${hasMuadzin ? `
-                            <div class="tv-card-pad flex min-w-0 flex-col justify-center bg-[var(--color-surface)] tv-gap-sm">
-                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('friday_muadzin'))}</p>
-                                <p class="tv-friday-officer font-bold text-[var(--color-ink-primary)]">${escapeHtml(d.muadzin_name)}</p>
+                        <div class="tv-friday-divider"></div>
+                        <div class="tv-friday-officers-grid grid flex-1 min-h-0 ${hasMuadzin ? 'grid-cols-2' : 'grid-cols-1'} items-stretch">
+                            <div class="tv-friday-subcard tv-friday-officer-card flex min-h-0 min-w-0 flex-col items-center justify-center text-center">
+                                <span class="tv-friday-pill tv-friday-role-pill font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_khatib'))}</span>
+                                <p class="tv-friday-officer ${hasMuadzin ? '' : 'tv-friday-officer-solo'} font-bold">${escapeHtml(d.khatib_name)}</p>
                             </div>
-                        ` : ''}
-                    </div>
-                    ${upcomingHtml}
+                            ${hasMuadzin ? `
+                                <div class="tv-friday-subcard tv-friday-officer-card flex min-h-0 min-w-0 flex-col items-center justify-center text-center">
+                                    <span class="tv-friday-pill tv-friday-role-pill font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_muadzin'))}</span>
+                                    <p class="tv-friday-officer font-bold">${escapeHtml(muadzinName)}</p>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </section>
+                    ${upcomingPanelHtml}
                 </div>
             `;
         }
@@ -1661,6 +1680,7 @@ async function initTvPlayer() {
         if (slides.length === 0) {
             if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
             root.classList.remove('tv-is-gallery');
+            root.classList.remove('tv-is-friday-split');
             if (els.debugHiddenBadge) {
                 els.debugHiddenBadge.classList.add('hidden');
             }
@@ -1692,6 +1712,7 @@ async function initTvPlayer() {
             }
             root.classList.remove('tv-is-gallery');
             root.classList.toggle('tv-is-poster', isPoster);
+            root.classList.toggle('tv-is-friday-split', slide.type === 'friday_schedule');
             if (els.debugHiddenBadge) {
                 els.debugHiddenBadge.classList.toggle('hidden', !Boolean(slide.debug_hidden));
             }
@@ -2061,7 +2082,7 @@ async function initTvPlayer() {
         }
         try {
             const res = await fetch(versionUrl, {
-                credentials: 'same-origin',
+                credentials: isPublicMode ? 'omit' : 'same-origin',
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });

@@ -43,7 +43,7 @@ class LoginController extends Controller
                 ->withErrors(['email' => __('auth.failed')]);
         }
 
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
         $request->session()->put('auth_login_at', now()->timestamp);
         $request->session()->put('auth_last_activity', now()->timestamp);
 

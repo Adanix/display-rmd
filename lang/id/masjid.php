@@ -347,6 +347,7 @@ return [
         'critical_confirm' => 'Pesan ini akan menginterupsi tampilan TV saat ini, termasuk mode ibadah. Lanjutkan hanya untuk masalah keselamatan mendesak.',
         'end_after_start' => 'Waktu selesai harus lebih lambat dari waktu mulai.',
         'session_expiring' => 'Sesi Anda akan segera berakhir karena tidak ada aktivitas.',
+        'session_expired' => 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.',
         'extend_session' => 'Perpanjang sesi',
         'not_available' => 'Belum tersedia',
         'today' => 'Hari ini',

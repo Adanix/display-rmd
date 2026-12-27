@@ -165,7 +165,7 @@ class MediaProcessingService
         $ttl = (int) config('masjid.media.signed_url_ttl_minutes', 120);
 
         return URL::temporarySignedRoute(
-            'tv.media.show',
+            'display.media.show',
             now()->addMinutes($ttl),
             ['media' => $asset->id, 'variant' => $variant]
         );

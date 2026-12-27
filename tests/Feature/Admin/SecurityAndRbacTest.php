@@ -235,6 +235,34 @@ class SecurityAndRbacTest extends TestCase
         AuditLog::query()->findOrFail($log->id)->delete();
     }
 
+    public function test_idle_timeout_is_disabled_by_default_and_uses_expired_message_when_enabled(): void
+    {
+        config([
+            'session.lifetime' => 43200,
+            'masjid.security.idle_timeout_minutes' => 0,
+            'masjid.security.absolute_session_hours' => 0,
+        ]);
+
+        $this->post(route('login.store'), [
+            'email' => $this->superAdmin->email,
+            'password' => 'MasjidSecure#2026',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->travel(15)->hours();
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee('idleGuard(', false);
+
+        // When explicitly enabled via config/env, expired idle session redirects with session_expired message
+        config(['masjid.security.idle_timeout_minutes' => 30]);
+        $this->travel(31)->minutes();
+
+        $this->get(route('admin.display.playlist.index'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('masjid.messages.session_expired'));
+    }
+
     private function createUserWithRole(string $roleSlug): User
     {
         $user = User::factory()->create(['is_active' => true]);

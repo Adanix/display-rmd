@@ -283,20 +283,23 @@
                 </div>
             </header>
 
-            {{-- Session Idle Guard --}}
-            <div
-                x-data="idleGuard({{ (int) config('masjid.security.idle_timeout_minutes', 30) }}, '{{ route('admin.dashboard') }}')"
-                x-show="warningVisible"
-                x-cloak
-                class="admin-gutter pt-4"
-            >
-                <x-ui.alert tone="warning" :title="__('masjid.messages.session_expiring')">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <span>Sisa waktu sekitar <strong x-text="remainingSeconds"></strong> detik.</span>
-                        <x-ui.button size="sm" @click="extendSession()">{{ __('masjid.messages.extend_session') }}</x-ui.button>
-                    </div>
-                </x-ui.alert>
-            </div>
+            {{-- Session Idle Guard (active only when MASJID_SESSION_IDLE_MINUTES > 0) --}}
+            @php $idleTimeoutMinutes = (int) config('masjid.security.idle_timeout_minutes', 0); @endphp
+            @if ($idleTimeoutMinutes > 0)
+                <div
+                    x-data="idleGuard({{ $idleTimeoutMinutes }}, '{{ route('admin.dashboard') }}')"
+                    x-show="warningVisible"
+                    x-cloak
+                    class="admin-gutter pt-4"
+                >
+                    <x-ui.alert tone="warning" :title="__('masjid.messages.session_expiring')">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <span>Sisa waktu sekitar <strong x-text="remainingSeconds"></strong> detik.</span>
+                            <x-ui.button size="sm" @click="extendSession()">{{ __('masjid.messages.extend_session') }}</x-ui.button>
+                        </div>
+                    </x-ui.alert>
+                </div>
+            @endif
 
             <main id="main-content" class="flex-1 admin-gutter py-6 w-full max-w-[90rem] mx-auto space-y-6">
                 @if (session('status'))

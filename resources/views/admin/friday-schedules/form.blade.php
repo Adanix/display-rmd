@@ -84,8 +84,6 @@
                 <x-ui.input name="muadzin_name" label="Nama Muadzin (Opsional)" :value="$schedule->muadzin_name" help="Opsional — kosongkan bila petugas adzan menyesuaikan jamaah yang hadir. Kolom Muadzin akan disembunyikan di Layar TV jika kosong." />
             </div>
 
-            <x-ui.textarea name="notes" label="Catatan Singkat (Opsional)" rows="2" :value="$schedule->notes" />
-
             <div class="flex flex-wrap justify-end gap-3 pt-3 border-t border-[var(--color-border-subtle)]">
                 <x-ui.button variant="secondary" :href="route('admin.friday-schedules.index')">{{ __('masjid.actions.cancel') }}</x-ui.button>
                 <x-ui.button type="submit" :disabled="! empty($allFridaysTaken)">Simpan Jadwal Jumat</x-ui.button>

@@ -26,7 +26,7 @@ export class SnapshotClient {
 
     async fetchSnapshot() {
         const res = await fetch(this.snapshotUrl, {
-            credentials: 'same-origin',
+            credentials: this.isPublicMode ? 'omit' : 'same-origin',
             headers: { Accept: 'application/json' },
             cache: 'no-store',
         });

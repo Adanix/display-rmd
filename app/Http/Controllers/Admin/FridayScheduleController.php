@@ -172,7 +172,9 @@ class FridayScheduleController extends Controller
             'khutbah_theme' => array_key_exists('khutbah_theme', $validated)
                 ? (trim((string) $validated['khutbah_theme']) !== '' ? trim((string) $validated['khutbah_theme']) : null)
                 : $fridaySchedule->khutbah_theme,
-            'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim((string) $validated['notes']) : null,
+            'notes' => array_key_exists('notes', $validated)
+                ? (trim((string) $validated['notes']) !== '' ? trim((string) $validated['notes']) : null)
+                : $fridaySchedule->notes,
             'khutbah_starts_at' => $khutbahAt,
             'prayer_starts_at' => $prayerAt,
             'status' => $validated['status'],

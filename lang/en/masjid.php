@@ -347,6 +347,7 @@ return [
         'critical_confirm' => 'This message will interrupt the current TV display, including worship mode. Continue only for an immediate safety issue.',
         'end_after_start' => 'The end time must be later than the start time.',
         'session_expiring' => 'Your session will expire soon due to inactivity.',
+        'session_expired' => 'Your session has expired due to inactivity. Please sign in again.',
         'extend_session' => 'Extend session',
         'not_available' => 'Not available',
         'today' => 'Today',

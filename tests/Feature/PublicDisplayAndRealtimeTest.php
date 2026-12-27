@@ -5,15 +5,18 @@ namespace Tests\Feature;
 use App\Enums\NoticeSeverity;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
+use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\Role;
 use App\Models\RunningText;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
+use App\Services\Media\MediaProcessingService;
 use Database\Seeders\DummyTestingDataSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -321,5 +324,138 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertSee('data-mode="preview"', false)
             ->assertSee('row-span-3', false)
             ->assertDontSee('--tv-public-bg-image:', false);
+    }
+
+    public function test_public_display_and_signed_media_are_stateless_and_do_not_overwrite_admin_session(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid An-Nur']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        Storage::disk('local')->put("mosques/{$mosque->id}/media/poster/tv.jpg", 'fake-poster-bytes');
+        Storage::disk('local')->put("mosques/{$mosque->id}/media/receipt/orig.jpg", 'fake-receipt-bytes');
+
+        $poster = MediaAsset::query()->create([
+            'mosque_id' => $mosque->id,
+            'title' => 'Poster Kajian',
+            'kind' => 'poster',
+            'storage_disk' => 'local',
+            'object_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'derivative_tv_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'derivative_thumb_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'mime_type' => 'image/jpeg',
+            'size_bytes' => 17,
+            'checksum' => hash('sha256', 'fake-poster-bytes'),
+            'status' => 'approved',
+            'uploaded_by' => $admin->id,
+            'approved_by' => $admin->id,
+        ]);
+
+        $receipt = MediaAsset::query()->create([
+            'mosque_id' => $mosque->id,
+            'title' => 'Kwitansi Privat',
+            'kind' => 'receipt',
+            'storage_disk' => 'local',
+            'object_key' => "mosques/{$mosque->id}/media/receipt/orig.jpg",
+            'derivative_tv_key' => "mosques/{$mosque->id}/media/receipt/orig.jpg",
+            'derivative_thumb_key' => "mosques/{$mosque->id}/media/receipt/orig.jpg",
+            'mime_type' => 'image/jpeg',
+            'size_bytes' => 18,
+            'checksum' => hash('sha256', 'fake-receipt-bytes'),
+            'status' => 'approved',
+            'uploaded_by' => $admin->id,
+            'approved_by' => $admin->id,
+        ]);
+
+        $signedPosterUrl = app(MediaProcessingService::class)->signedTvUrl($poster, 'tv');
+        $signedPosterPath = (string) parse_url($signedPosterUrl, PHP_URL_PATH).'?'.(string) parse_url($signedPosterUrl, PHP_URL_QUERY);
+        $this->assertSame('/display/media/'.$poster->id.'/tv', parse_url($signedPosterUrl, PHP_URL_PATH));
+
+        // 1. Public display & signed media endpoints MUST NOT emit any Set-Cookie headers
+        foreach (['/', '/display/version', '/display/snapshot', $signedPosterPath] as $uri) {
+            $res = $this->get($uri);
+            $res->assertOk();
+            $this->assertSame([], $res->headers->getCookies(), "Expected zero Set-Cookie headers on {$uri}");
+        }
+
+        // 2. Unsigned access to stateless display media route is denied
+        $this->get(route('display.media.show', ['media' => $poster->id, 'variant' => 'tv']))->assertForbidden();
+
+        // 3. Receipt media is ALWAYS denied on stateless display media route even if signed and authenticated
+        $signedReceiptUrl = URL::temporarySignedRoute('display.media.show', now()->addMinutes(5), [
+            'media' => $receipt->id,
+            'variant' => 'tv',
+        ]);
+        $signedReceiptPath = (string) parse_url($signedReceiptUrl, PHP_URL_PATH).'?'.(string) parse_url($signedReceiptUrl, PHP_URL_QUERY);
+        $this->actingAs($admin)->get($signedReceiptPath)->assertForbidden();
+
+        // 4. Legacy /tv/media route remains accessible for authenticated admin thumbnails & receipts
+        $this->actingAs($admin)
+            ->get(route('tv.media.show', ['media' => $poster->id, 'variant' => 'thumb']))
+            ->assertOk();
+        $this->actingAs($admin)
+            ->get(route('tv.media.show', ['media' => $receipt->id, 'variant' => 'original']))
+            ->assertOk();
+    }
+
+    public function test_background_tv_polling_with_stale_guest_cookie_does_not_overwrite_admin_session(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid An-Nur']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        Storage::disk('local')->put("mosques/{$mosque->id}/media/poster/tv.jpg", 'fake-poster-bytes');
+        $poster = MediaAsset::query()->create([
+            'mosque_id' => $mosque->id,
+            'title' => 'Poster Kajian',
+            'kind' => 'poster',
+            'storage_disk' => 'local',
+            'object_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'derivative_tv_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'derivative_thumb_key' => "mosques/{$mosque->id}/media/poster/tv.jpg",
+            'mime_type' => 'image/jpeg',
+            'size_bytes' => 17,
+            'checksum' => hash('sha256', 'fake-poster-bytes'),
+            'status' => 'approved',
+            'uploaded_by' => $admin->id,
+            'approved_by' => $admin->id,
+        ]);
+
+        $signedPosterUrl = app(MediaProcessingService::class)->signedTvUrl($poster, 'tv');
+        $signedPosterPath = (string) parse_url($signedPosterUrl, PHP_URL_PATH).'?'.(string) parse_url($signedPosterUrl, PHP_URL_QUERY);
+
+        $sessionCookieName = (string) config('session.cookie');
+        $loginPage = $this->get(route('login'))->assertOk();
+        $guestCookie = collect($loginPage->headers->getCookies())
+            ->firstWhere(fn ($c) => $c->getName() === $sessionCookieName);
+        $this->assertNotNull($guestCookie);
+
+        $loginRes = $this->post(route('login.store'), [
+            'email' => $admin->email,
+            'password' => 'MasjidSecure#2026',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $authCookie = collect($loginRes->headers->getCookies())
+            ->firstWhere(fn ($c) => $c->getName() === $sessionCookieName);
+        $this->assertNotNull($authCookie);
+        $this->assertNotSame($guestCookie->getValue(), $authCookie->getValue());
+
+        // Background TV polling carrying the stale pre-login guest cookie emits zero Set-Cookie headers
+        foreach (['/display/version', '/display/snapshot', $signedPosterPath] as $pollUri) {
+            $pollRes = $this->withUnencryptedCookie($sessionCookieName, (string) $guestCookie->getValue())->get($pollUri);
+            $pollRes->assertOk();
+            $this->assertSame([], $pollRes->headers->getCookies(), "Background poll {$pollUri} must not set cookies");
+        }
+
+        // Subsequent admin menu navigation using the authenticated session cookie remains authenticated
+        $this->withUnencryptedCookie($sessionCookieName, (string) $authCookie->getValue())
+            ->get(route('admin.display.playlist.index'))
+            ->assertOk();
     }
 }

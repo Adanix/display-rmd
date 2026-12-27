@@ -25,9 +25,23 @@ class TvMediaController extends Controller
             }
         }
 
+        return $this->streamMedia($media, $variant, allowOriginal: $request->user() !== null);
+    }
+
+    public function showSigned(Request $request, MediaAsset $media, string $variant = 'tv'): StreamedResponse
+    {
+        if ($media->kind === 'receipt' || ! $request->hasValidSignature()) {
+            abort(403);
+        }
+
+        return $this->streamMedia($media, $variant, allowOriginal: false);
+    }
+
+    private function streamMedia(MediaAsset $media, string $variant, bool $allowOriginal): StreamedResponse
+    {
         $key = match ($variant) {
             'thumb' => $media->derivative_thumb_key ?: $media->derivative_tv_key ?: $media->object_key,
-            'original' => $request->user() !== null ? $media->object_key : ($media->derivative_tv_key ?: $media->object_key),
+            'original' => $allowOriginal ? $media->object_key : ($media->derivative_tv_key ?: $media->object_key),
             default => $media->derivative_tv_key ?: $media->object_key,
         };
 

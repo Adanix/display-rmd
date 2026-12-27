@@ -33,18 +33,38 @@ use App\Http\Controllers\Tv\PairingController;
 use App\Http\Controllers\Tv\PlayerController;
 use App\Http\Controllers\Tv\PublicDisplayController;
 use App\Http\Controllers\Tv\TvMediaController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-// Public TV Display directly at root (no pairing code required)
-Route::get('/', [PublicDisplayController::class, 'show'])->name('home');
-Route::prefix('display')->name('display.')->group(function (): void {
-    Route::get('/version', [PublicDisplayController::class, 'version'])
-        ->middleware('throttle:180,1')
-        ->name('version');
-    Route::get('/snapshot', [PublicDisplayController::class, 'snapshot'])
-        ->middleware('throttle:60,1')
-        ->name('snapshot');
-});
+$statelessWebMiddleware = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    ShareErrorsFromSession::class,
+    PreventRequestForgery::class,
+];
+
+// Public TV Display directly at root (no pairing code required, stateless so admin cookies are never overwritten)
+Route::get('/', [PublicDisplayController::class, 'show'])
+    ->withoutMiddleware($statelessWebMiddleware)
+    ->name('home');
+Route::prefix('display')
+    ->name('display.')
+    ->withoutMiddleware($statelessWebMiddleware)
+    ->group(function (): void {
+        Route::get('/version', [PublicDisplayController::class, 'version'])
+            ->middleware('throttle:180,1')
+            ->name('version');
+        Route::get('/snapshot', [PublicDisplayController::class, 'snapshot'])
+            ->middleware('throttle:60,1')
+            ->name('snapshot');
+        Route::get('/media/{media}/{variant?}', [TvMediaController::class, 'showSigned'])
+            ->name('media.show');
+    });
 
 Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 
@@ -78,7 +98,7 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
 // TV Display Player public & paired-device routes (isolated from admin auth)
-Route::prefix('tv')->name('tv.')->group(function (): void {
+Route::prefix('tv')->name('tv.')->group(function () use ($statelessWebMiddleware): void {
     Route::get('/pair', [PairingController::class, 'show'])->name('pair');
     Route::post('/pair', [PairingController::class, 'store'])
         ->middleware('throttle:tv-pairing')
@@ -86,10 +106,12 @@ Route::prefix('tv')->name('tv.')->group(function (): void {
 
     Route::get('/media/{media}/{variant?}', [TvMediaController::class, 'show'])->name('media.show');
 
-    Route::middleware('tv.device')->group(function (): void {
-        Route::get('/player', [PlayerController::class, 'show'])->name('player');
-        Route::get('/diagnostics', [PlayerController::class, 'diagnostics'])->name('diagnostics');
-    });
+    Route::middleware('tv.device')
+        ->withoutMiddleware($statelessWebMiddleware)
+        ->group(function (): void {
+            Route::get('/player', [PlayerController::class, 'show'])->name('player');
+            Route::get('/diagnostics', [PlayerController::class, 'diagnostics'])->name('diagnostics');
+        });
 });
 
 // Authenticated Admin Dashboard routes

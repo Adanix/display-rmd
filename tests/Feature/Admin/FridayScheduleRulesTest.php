@@ -67,6 +67,7 @@ class FridayScheduleRulesTest extends TestCase
             ->assertSee('Sudah terisi (Ust. Terisi)')
             ->assertSee(route('admin.friday-schedules.edit', $existing), false)
             ->assertSee('Nama Muadzin (Opsional)')
+            ->assertDontSee('name="notes"', false)
             ->getContent();
 
         $this->assertIsString($html);

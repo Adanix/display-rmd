@@ -18,8 +18,9 @@ class SetLocaleMiddleware
         $supported = config('masjid.supported_locales', ['id', 'en']);
         $default = (string) config('masjid.default_locale', 'id');
 
-        $locale = $request->user()?->locale
-            ?? $request->session()->get('locale');
+        $locale = $request->hasSession()
+            ? ($request->user()?->locale ?? $request->session()->get('locale'))
+            : null;
 
         if (! is_string($locale) || ! in_array($locale, $supported, true)) {
             $mosqueLocale = null;

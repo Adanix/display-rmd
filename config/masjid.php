@@ -95,8 +95,8 @@ return [
 
     'security' => [
         'min_password_length' => 12,
-        'idle_timeout_minutes' => (int) env('MASJID_SESSION_IDLE_MINUTES', 30),
-        'absolute_session_hours' => (int) env('MASJID_SESSION_ABSOLUTE_HOURS', 12),
+        'idle_timeout_minutes' => (int) env('MASJID_SESSION_IDLE_MINUTES', 0),
+        'absolute_session_hours' => (int) env('MASJID_SESSION_ABSOLUTE_HOURS', 0),
         'tv_cookie_name' => 'mdis_tv_device_token',
     ],
 

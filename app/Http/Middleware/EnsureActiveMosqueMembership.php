@@ -20,18 +20,21 @@ class EnsureActiveMosqueMembership
 
         if ($request->hasSession()) {
             $nowTs = now()->timestamp;
-            $idleLimit = ((int) config('masjid.security.idle_timeout_minutes', 30)) * 60;
-            $absoluteLimit = ((int) config('masjid.security.absolute_session_hours', 12)) * 3600;
+            $idleLimit = max(0, (int) config('masjid.security.idle_timeout_minutes', 0)) * 60;
+            $absoluteLimit = max(0, (int) config('masjid.security.absolute_session_hours', 0)) * 3600;
 
             $loginAt = (int) $request->session()->get('auth_login_at', $nowTs);
             $lastActivity = (int) $request->session()->get('auth_last_activity', $nowTs);
 
-            if (($nowTs - $lastActivity) > $idleLimit || ($nowTs - $loginAt) > $absoluteLimit) {
+            $idleExpired = $idleLimit > 0 && ($nowTs - $lastActivity) > $idleLimit;
+            $absoluteExpired = $absoluteLimit > 0 && ($nowTs - $loginAt) > $absoluteLimit;
+
+            if ($idleExpired || $absoluteExpired) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                return redirect()->route('login')->with('status', __('masjid.messages.session_expiring'));
+                return redirect()->route('login')->with('status', __('masjid.messages.session_expired'));
             }
 
             $request->session()->put('auth_last_activity', $nowTs);

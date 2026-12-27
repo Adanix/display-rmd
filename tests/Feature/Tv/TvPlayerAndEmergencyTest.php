@@ -44,8 +44,9 @@ class TvPlayerAndEmergencyTest extends TestCase
 
         $this->assertNotSame('', $rawToken);
 
-        // Paired TV renders player & diagnostics cleanly without admin CSS/JS or removed clutter elements
+        // Paired TV renders player & diagnostics cleanly without admin CSS/JS, session cookies, or removed clutter elements
         $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
+        $this->assertSame([], $playerRes->headers->getCookies(), 'Expected zero Set-Cookie headers on /tv/player');
         $playerRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
@@ -111,6 +112,7 @@ class TvPlayerAndEmergencyTest extends TestCase
             ->assertStatus(304);
 
         $diagRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.diagnostics'));
+        $this->assertSame([], $diagRes->headers->getCookies(), 'Expected zero Set-Cookie headers on /tv/diagnostics');
         $diagRes->assertOk()
             ->assertSee('DIAGNOSTIK PERANGKAT TV')
             ->assertDontSee($rawToken);

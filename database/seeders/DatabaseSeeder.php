@@ -10,6 +10,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RbacSeeder::class,
+            MosqueIdentitySeeder::class,
             DefaultFundAccountSeeder::class,
         ]);
     }

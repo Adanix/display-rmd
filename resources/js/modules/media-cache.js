@@ -108,7 +108,7 @@ export async function precacheMediaUrls(urls) {
             try {
                 const existing = await cache.match(url);
                 if (!existing) {
-                    const res = await fetch(url, { credentials: 'same-origin' });
+                    const res = await fetch(url, { credentials: 'omit' });
                     if (res.ok) {
                         await cache.put(url, res);
                     }

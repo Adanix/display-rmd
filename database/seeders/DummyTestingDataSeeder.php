@@ -73,9 +73,9 @@ class DummyTestingDataSeeder extends Seeder
         $nowUtc = CarbonImmutable::now('UTC');
         $todayLocal = $nowUtc->setTimezone($tz)->startOfDay();
 
-        // 1. Mosque Profile (rename legacy seeded slug in place if present so re-seeding stays idempotent)
+        // 1. Mosque Profile
         $existingMosque = Mosque::query()
-            ->whereIn('slug', ['masjid-ad-dawah-pepe-tegal', 'masjid-al-ikhlas-karangkajen'])
+            ->where('slug', 'masjid-ad-dawah-pepe-tegal')
             ->first();
 
         $mosqueData = [
@@ -248,8 +248,9 @@ class DummyTestingDataSeeder extends Seeder
 
         $specs = [
             'logo' => [
-                'file' => 'logo-masjid-alikhlas.png',
+                'file' => 'logo-masjid-ad-dawah.png',
                 'title' => "Logo Masjid Ad-Da'wah Pepe Tegal",
+                'legacy_titles' => ['Logo Masjid Al-Ikhlas Karangkajen'],
                 'kind' => 'logo',
                 'crop' => 'contain',
                 'gallery' => false,
@@ -294,6 +295,13 @@ class DummyTestingDataSeeder extends Seeder
         $loaded = [];
 
         foreach ($specs as $key => $spec) {
+            foreach ($spec['legacy_titles'] ?? [] as $legacyTitle) {
+                MediaAsset::query()
+                    ->forMosque($mosque->id)
+                    ->where('title', $legacyTitle)
+                    ->update(['title' => $spec['title']]);
+            }
+
             $existing = MediaAsset::query()
                 ->forMosque($mosque->id)
                 ->where('title', $spec['title'])

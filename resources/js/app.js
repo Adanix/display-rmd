@@ -352,12 +352,15 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    Alpine.data('idleGuard', (idleMinutes = 30, pingUrl = '') => ({
+    Alpine.data('idleGuard', (idleMinutes = 0, pingUrl = '') => ({
         warningVisible: false,
         remainingSeconds: 120,
         lastActivity: Date.now(),
         timer: null,
         init() {
+            if (Number(idleMinutes) <= 0) {
+                return;
+            }
             const reset = () => {
                 this.lastActivity = Date.now();
                 if (this.warningVisible) {
