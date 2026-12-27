@@ -7,6 +7,7 @@ enum ContentType: string
     case Event = 'event';
     case FridaySchedule = 'friday_schedule';
     case FinanceSummary = 'finance_summary';
+    case FinanceBalance = 'finance_balance';
     case Fundraising = 'fundraising';
     case DonationInstruction = 'donation_instruction';
     case Education = 'education';

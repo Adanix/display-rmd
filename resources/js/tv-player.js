@@ -31,6 +31,7 @@ const PRAYER_NAMES_ID = {
 
 const DEFAULT_SLIDE_LABELS_ID = {
     friday_schedule: 'Jadwal Sholat Jumat',
+    finance_balance: 'Rekap Saldo',
     finance_summary: 'Laporan Keuangan',
     kultum_malam_ahad: 'Kultum Malam Ahad',
     kultum_jumat_pagi: 'Kultum Jumat Pagi',
@@ -105,6 +106,13 @@ const DEFAULT_TV_LABELS_ID = {
     income: 'Pemasukan',
     expense: 'Pengeluaran',
     closing_balance: 'Saldo Akhir',
+    total_income_label: 'Total Pemasukan',
+    total_expense_label: 'Total Pengeluaran',
+    current_year_badge: 'Tahun Ini',
+    current_month_badge: 'Bulan Ini',
+    previous_year_label: 'Tahun Kemarin',
+    annual_year_prefix: 'Tahun',
+    annual_comparison_title: 'Perbandingan Tahun Sebelumnya',
     received_cows: 'Jumlah Sapi Diterima',
     cows_unit: 'Ekor',
     target_label: 'Target',
@@ -206,6 +214,20 @@ function formatShortDateForLocale(isoDate, localeTag) {
     }
 }
 
+function normalizeIndonesianWeekday(formatted, localeTag) {
+    if (String(localeTag || '').toLowerCase().startsWith('id')) {
+        return String(formatted ?? '').replace(/\bMinggu\b/g, 'Ahad');
+    }
+    return String(formatted ?? '');
+}
+
+function sanitizeHijriDateText(raw) {
+    return String(raw ?? '')
+        .replace(/\s*\bKHGT\b\s*/gi, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+}
+
 function formatDayDateForLocale(isoDate, localeTag) {
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate))) {
         return String(isoDate ?? '');
@@ -213,13 +235,14 @@ function formatDayDateForLocale(isoDate, localeTag) {
     try {
         const [y, m, d] = String(isoDate).split('-').map(Number);
         const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-        return new Intl.DateTimeFormat(localeTag, {
+        const formatted = new Intl.DateTimeFormat(localeTag, {
             timeZone: 'UTC',
             weekday: 'long',
             day: 'numeric',
             month: 'long',
             year: 'numeric',
         }).format(dt);
+        return normalizeIndonesianWeekday(formatted, localeTag);
     } catch {
         return String(isoDate);
     }
@@ -325,8 +348,6 @@ async function initTvPlayer() {
     let lastTickerSwapMs = performance.now();
     let lastTickerFrameMs = null;
     let tickerPauseUntilMs = 0;
-    let quoteIdx = 0;
-    let lastQuoteSwapMs = performance.now();
     let currentFormattedClock = '--:--';
     let lastActiveSlideSignature = '';
 
@@ -341,19 +362,16 @@ async function initTvPlayer() {
         clock: document.getElementById('tvClock'),
         clockHour: document.getElementById('tvClockHour'),
         clockMinute: document.getElementById('tvClockMinute'),
+        clockHandHour: document.getElementById('tvClockHandHour'),
+        clockHandMinute: document.getElementById('tvClockHandMinute'),
         gregorianDate: document.getElementById('tvGregorianDate'),
         hijriDate: document.getElementById('tvHijriDate'),
         nextPrayerName: document.getElementById('tvNextPrayerName'),
         nextPrayerCountdown: document.getElementById('tvNextPrayerCountdown'),
         slideContent: document.getElementById('tvSlideContent'),
-        slideCategory: document.getElementById('tvSlideCategory'),
-        slideCounter: document.getElementById('tvSlideCounter'),
-        slideDots: document.getElementById('tvSlideProgressDots'),
         footer: document.getElementById('tvFooter'),
         tickerViewport: document.getElementById('tvTickerViewport'),
         tickerTrack: document.getElementById('tvTickerTrack'),
-        quoteBar: document.getElementById('tvQuoteBar'),
-        quoteText: document.getElementById('tvQuoteText'),
         worshipOverlay: document.getElementById('tvWorshipOverlay'),
         overlaySubtitle: document.getElementById('tvOverlaySubtitle'),
         overlayTitle: document.getElementById('tvOverlayTitle'),
@@ -374,8 +392,154 @@ async function initTvPlayer() {
         debugPrev: document.getElementById('tvDebugPrev'),
         debugPause: document.getElementById('tvDebugPause'),
         debugNext: document.getElementById('tvDebugNext'),
+        debugAudioTest: document.getElementById('tvDebugAudioTest'),
         debugHiddenBadge: document.getElementById('tvDebugHiddenBadge'),
+        adhanAudioHint: document.getElementById('tvAdhanAudioHint'),
     };
+
+    const ADHAN_BEEP_DURATION_SECONDS = 30;
+    const ADHAN_BEEP_CYCLE_MS = 1200;
+    const ADHAN_BEEP_FREQ_HZ = 880;
+    let sharedAudioCtx = null;
+    let adhanBeepInterval = null;
+    let adhanBeepStopTimer = null;
+    let adhanActiveGainNodes = [];
+    let adhanPendingEvent = null;
+
+    function getOrCreateAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+            return null;
+        }
+        if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+            sharedAudioCtx = new AudioCtx();
+        }
+        return sharedAudioCtx;
+    }
+
+    function unlockSharedAudio() {
+        try {
+            const ctx = getOrCreateAudioContext();
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+        } catch {
+            // Audio unavailable
+        }
+    }
+
+    function syncAdhanAudioHint(visible) {
+        if (els.adhanAudioHint) {
+            els.adhanAudioHint.classList.toggle('hidden', !visible);
+        }
+    }
+
+    function syncDebugAudioButton() {
+        if (!els.debugAudioTest) {
+            return;
+        }
+        const active = adhanBeepInterval !== null;
+        els.debugAudioTest.textContent = active ? 'Hentikan Tes Bunyi Adzan' : 'Tes Bunyi Adzan (30 dtk)';
+        els.debugAudioTest.classList.toggle('tv-debug-btn-accent', !active);
+    }
+
+    function stopAdhanBeepAlert() {
+        if (adhanBeepInterval !== null) {
+            window.clearInterval(adhanBeepInterval);
+            adhanBeepInterval = null;
+        }
+        if (adhanBeepStopTimer !== null) {
+            window.clearTimeout(adhanBeepStopTimer);
+            adhanBeepStopTimer = null;
+        }
+        const now = sharedAudioCtx?.currentTime ?? 0;
+        for (const gain of adhanActiveGainNodes) {
+            try {
+                gain.gain.cancelScheduledValues(now);
+                gain.gain.setValueAtTime(0, now);
+            } catch {
+                // Ignore already disconnected node
+            }
+        }
+        adhanActiveGainNodes = [];
+        adhanPendingEvent = null;
+        syncAdhanAudioHint(false);
+        syncDebugAudioButton();
+    }
+
+    function playSingleTone(ctx, startOffsetSec, durationSec = 0.16) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t0 = ctx.currentTime + startOffsetSec;
+        const peak = 0.22;
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(ADHAN_BEEP_FREQ_HZ, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+        gain.gain.setValueAtTime(peak, t0 + Math.max(0.02, durationSec - 0.025));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        adhanActiveGainNodes.push(gain);
+        osc.onended = () => {
+            adhanActiveGainNodes = adhanActiveGainNodes.filter((g) => g !== gain);
+            try {
+                osc.disconnect();
+                gain.disconnect();
+            } catch {
+                // Ignore disconnect failure
+            }
+        };
+        osc.start(t0);
+        osc.stop(t0 + durationSec + 0.02);
+    }
+
+    function playDoubleBeepTitTit(ctx) {
+        // Double-beep "tit tit": 0.16s ON, 0.12s gap, 0.16s ON (within a 1.2s cycle)
+        playSingleTone(ctx, 0, 0.16);
+        playSingleTone(ctx, 0.28, 0.16);
+    }
+
+    async function startAdhanBeepAlert(durationSec = ADHAN_BEEP_DURATION_SECONDS) {
+        const safeDurationMs = Math.max(1000, Math.min(ADHAN_BEEP_DURATION_SECONDS * 1000, Math.round(durationSec * 1000)));
+        stopAdhanBeepAlert();
+
+        const ctx = getOrCreateAudioContext();
+        if (!ctx) {
+            return false;
+        }
+        try {
+            if (ctx.state === 'suspended') {
+                await Promise.race([
+                    ctx.resume(),
+                    new Promise((resolve) => window.setTimeout(resolve, 350)),
+                ]);
+            }
+        } catch {
+            return false;
+        }
+        if (ctx.state !== 'running') {
+            return false;
+        }
+
+        playDoubleBeepTitTit(ctx);
+        adhanBeepInterval = window.setInterval(() => {
+            if (!sharedAudioCtx || sharedAudioCtx.state !== 'running') {
+                stopAdhanBeepAlert();
+                return;
+            }
+            playDoubleBeepTitTit(sharedAudioCtx);
+        }, ADHAN_BEEP_CYCLE_MS);
+
+        adhanBeepStopTimer = window.setTimeout(() => {
+            stopAdhanBeepAlert();
+        }, safeDurationMs);
+
+        syncDebugAudioButton();
+        return true;
+    }
 
     function tvLabel(key) {
         return snapshot?.ui_labels?.tv?.[key] ?? DEFAULT_TV_LABELS_ID[key] ?? key;
@@ -523,39 +687,6 @@ async function initTvPlayer() {
         const nextLabelEl = document.getElementById('tvNextPrayerLabel');
         if (nextLabelEl) {
             nextLabelEl.textContent = tvLabel('next_prayer');
-        }
-
-        updateQuoteBar(true);
-    }
-
-    function updateQuoteBar(force = false) {
-        if (!els.quoteBar || !els.quoteText) {
-            return;
-        }
-        const eduSlides = (snapshot.playlist || [])
-            .filter((s) => s.type === 'education' && String(s.data?.translation || '').trim() !== '')
-            .map((s) => {
-                const tr = String(s.data.translation).trim();
-                const ref = String(s.data.reference || s.data.source_name || '').trim();
-                return ref ? `“${tr}” (${ref})` : `“${tr}”`;
-            })
-            .sort((a, b) => a.length - b.length);
-
-        if (eduSlides.length === 0) {
-            els.quoteText.textContent = '';
-            els.quoteBar.classList.add('hidden');
-            els.quoteBar.classList.remove('flex');
-            return;
-        }
-
-        els.quoteBar.classList.remove('hidden');
-        els.quoteBar.classList.add('flex');
-        const nowPerf = performance.now();
-        if (force || els.quoteText.textContent === '' || nowPerf - lastQuoteSwapMs >= 20000) {
-            quoteIdx = quoteIdx % eduSlides.length;
-            els.quoteText.textContent = eduSlides[quoteIdx];
-            quoteIdx = (quoteIdx + 1) % eduSlides.length;
-            lastQuoteSwapMs = nowPerf;
         }
     }
 
@@ -748,8 +879,8 @@ async function initTvPlayer() {
             const incomeRows = (d.income_entries || []).slice(0, 5);
             const expenseRows = (d.expense_entries || []).slice(0, 5);
 
-            const renderFinanceTable = (title, rows, totalFormatted, toneClass) => `
-                <div class="tv-fin-panel flex min-h-0 min-w-0 flex-col justify-between bg-[var(--color-surface)]">
+            const renderFinanceTable = (title, rows, toneClass) => `
+                <div class="tv-fin-panel flex min-h-0 min-w-0 flex-col bg-[var(--color-surface)]">
                     <div class="tv-fin-panel-head flex items-center justify-between ${toneClass}">
                         <span class="font-bold">${escapeHtml(title)}</span>
                         <span class="tv-fin-subnote font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('latest_5_note'))}</span>
@@ -767,19 +898,15 @@ async function initTvPlayer() {
                                 ${rows.length > 0
                                     ? rows.map((r) => `
                                         <tr>
-                                            <td class="whitespace-nowrap font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(r.date, localeTag))}</td>
-                                            <td class="tv-fin-desc font-medium text-[var(--color-ink-primary)]">${escapeHtml(r.description)}</td>
-                                            <td class="whitespace-nowrap text-right font-bold tabular-nums ${toneClass}">${escapeHtml(r.formatted_amount)}</td>
+                                            <td class="whitespace-nowrap align-top font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(r.date, localeTag))}</td>
+                                            <td class="tv-fin-desc align-top font-medium text-[var(--color-ink-primary)]">${escapeHtml(r.description)}</td>
+                                            <td class="whitespace-nowrap align-top text-right font-bold tabular-nums ${toneClass}">${escapeHtml(r.formatted_amount)}</td>
                                         </tr>
                                     `).join('')
                                     : `<tr><td colspan="3" class="text-center font-medium text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('no_entries'))}</td></tr>`
                                 }
                             </tbody>
                         </table>
-                    </div>
-                    <div class="tv-fin-total flex items-center justify-between font-bold">
-                        <span>${escapeHtml(tvLabel('total_col'))} ${escapeHtml(title)}</span>
-                        <span class="tabular-nums ${toneClass}">${escapeHtml(totalFormatted || 'Rp 0')}</span>
                     </div>
                 </div>
             `;
@@ -789,17 +916,55 @@ async function initTvPlayer() {
                     <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
                         <div class="min-w-0">
                             <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                            <p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.period_label || '')}</p>
-                        </div>
-                        <div class="tv-fin-balance-pill bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)] font-bold">
-                            <span class="tv-text-label uppercase opacity-80">${escapeHtml(tvLabel('closing_balance'))}: </span>
-                            <span class="tabular-nums">${escapeHtml(d.closing_balance || 'Rp 0')}</span>
+                            ${d.period_label ? `<p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.period_label)}</p>` : ''}
                         </div>
                     </div>
                     <div class="grid flex-1 min-h-0 grid-cols-2 tv-gap-md">
-                        ${renderFinanceTable(tvLabel('income'), incomeRows, d.total_income, 'text-[var(--color-success-fg)]')}
-                        ${renderFinanceTable(tvLabel('expense'), expenseRows, d.total_expense, 'text-[var(--color-danger-fg)]')}
+                        ${renderFinanceTable(tvLabel('income'), incomeRows, 'text-[var(--color-success-fg)]')}
+                        ${renderFinanceTable(tvLabel('expense'), expenseRows, 'text-[var(--color-danger-fg)]')}
                     </div>
+                </div>
+            `;
+        }
+
+        if (slide.type === 'finance_balance') {
+            const primary = d.primary || null;
+            if (!primary) {
+                return '';
+            }
+            const periodLabel = primary.period_label || `${tvLabel('annual_year_prefix')} ${primary.year}`;
+            const periodBadgeText = primary.is_current_month
+                ? `${tvLabel('current_month_badge')} · ${periodLabel}`
+                : periodLabel;
+
+            return `
+                <div class="flex h-full min-h-0 flex-col tv-gap-md">
+                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
+                        <div class="min-w-0">
+                            <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
+                            <p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(primary.label || periodLabel)}</p>
+                        </div>
+                        <span class="tv-slide-date-pill bg-[var(--color-brand-primary)] font-bold text-[var(--color-brand-on-primary)]">${escapeHtml(periodBadgeText)}</span>
+                    </div>
+
+                    <div class="grid flex-1 min-h-0 grid-cols-3 tv-gap-md">
+                        <div class="tv-fin-balance-card tv-fin-balance-income flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-surface)]">
+                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide text-[var(--color-success-fg)]">${escapeHtml(tvLabel('total_income_label'))}</p>
+                            <p class="tv-fin-balance-period font-bold text-[var(--color-ink-secondary)]">${escapeHtml(periodLabel)}</p>
+                            <p class="tv-fin-balance-amount font-black tabular-nums text-[var(--color-success-fg)]">${escapeHtml(primary.formatted_income || 'Rp 0')}</p>
+                        </div>
+                        <div class="tv-fin-balance-card tv-fin-balance-expense flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-surface)]">
+                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide text-[var(--color-danger-fg)]">${escapeHtml(tvLabel('total_expense_label'))}</p>
+                            <p class="tv-fin-balance-period font-bold text-[var(--color-ink-secondary)]">${escapeHtml(periodLabel)}</p>
+                            <p class="tv-fin-balance-amount font-black tabular-nums text-[var(--color-danger-fg)]">${escapeHtml(primary.formatted_expense || 'Rp 0')}</p>
+                        </div>
+                        <div class="tv-fin-balance-card tv-fin-balance-closing flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)]">
+                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide opacity-95">${escapeHtml(tvLabel('closing_balance'))}</p>
+                            <p class="tv-fin-balance-amount font-black tabular-nums">${escapeHtml(primary.formatted_closing_balance || 'Rp 0')}</p>
+                        </div>
+                    </div>
+
+                    ${primary.notes ? `<p class="tv-fin-balance-note shrink-0 font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(primary.notes)}</p>` : ''}
                 </div>
             `;
         }
@@ -1355,6 +1520,15 @@ async function initTvPlayer() {
         if (els.debugPause) {
             els.debugPause.addEventListener('click', toggleAutoPlay);
         }
+        if (els.debugAudioTest) {
+            els.debugAudioTest.addEventListener('click', async () => {
+                if (adhanBeepInterval !== null) {
+                    stopAdhanBeepAlert();
+                } else {
+                    await startAdhanBeepAlert(ADHAN_BEEP_DURATION_SECONDS);
+                }
+            });
+        }
 
         window.addEventListener('keydown', (e) => {
             if (e.key === 'F2') {
@@ -1418,10 +1592,13 @@ async function initTvPlayer() {
 
         if (previewSimMode === 'ADHAN') {
             const total = 240;
+            const startedAtMs = Date.now() - elapsedSec * 1000;
             return {
                 ...resolved,
                 mode: 'ADHAN',
                 activePrayer: targetPrayer,
+                stateEventKey: `debug:${targetPrayer}:ADHAN:${Math.round(previewSimStartMs)}`,
+                stateStartedAtMs: startedAtMs,
                 emergency: null,
                 remainingSeconds: Math.max(1, total - (elapsedSec % total)),
             };
@@ -1487,9 +1664,6 @@ async function initTvPlayer() {
             if (els.debugHiddenBadge) {
                 els.debugHiddenBadge.classList.add('hidden');
             }
-            els.slideCategory.textContent = tvLabel('mosque_identity');
-            els.slideCounter.textContent = '';
-            els.slideDots.innerHTML = '';
             lastActiveSlideSignature = '';
             els.slideContent.innerHTML = `
                 <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
@@ -1522,12 +1696,6 @@ async function initTvPlayer() {
                 els.debugHiddenBadge.classList.toggle('hidden', !Boolean(slide.debug_hidden));
             }
             els.slideContent.innerHTML = renderSlideHtml(slide);
-            els.slideCategory.textContent = isPoster ? (slide.title || slideTypeLabel(slide.type)) : slideTypeLabel(slide.type);
-
-            els.slideCounter.textContent = `${currentSlideIdx + 1} / ${slides.length}`;
-            els.slideDots.innerHTML = slides.slice(0, 12).map((_, idx) =>
-                `<span class="tv-slide-dot rounded-full transition-all duration-200 ${idx === currentSlideIdx ? 'tv-slide-dot-active' : ''}"></span>`
-            ).join('');
 
             const imgs = els.slideContent.querySelectorAll('img');
             imgs.forEach((img) => {
@@ -1565,37 +1733,47 @@ async function initTvPlayer() {
         }, safeMs);
     }
 
-    async function maybePlayAdhanAudio(eventKey) {
-        if (isPreviewMode || (isDebugMode && previewSimMode !== 'LIVE')) {
+    async function maybePlayAdhanAudio(eventKey, stateStartedAtMs = null) {
+        if (isPreviewMode) {
             return;
         }
-        if (!clock.isClockTrustworthy()) {
+        const isSimulatedAdhan = isDebugMode && previewSimMode === 'ADHAN';
+        if (isDebugMode && previewSimMode !== 'LIVE' && !isSimulatedAdhan) {
+            return;
+        }
+        if (!isSimulatedAdhan && !clock.isClockTrustworthy()) {
             return;
         }
         if (snapshot.prayer_schedule?.rules?.enabled_audio?.adhan_enabled === false) {
             return;
         }
-        if (await hasPlayedAudioKey(eventKey)) {
+
+        let remainingDurationSec = ADHAN_BEEP_DURATION_SECONDS;
+        if (!isSimulatedAdhan && typeof stateStartedAtMs === 'number' && Number.isFinite(stateStartedAtMs)) {
+            const elapsedSec = Math.max(0, (clock.nowMs() - stateStartedAtMs) / 1000);
+            remainingDurationSec = ADHAN_BEEP_DURATION_SECONDS - elapsedSec;
+            if (remainingDurationSec <= 1) {
+                return;
+            }
+        }
+
+        if (!isSimulatedAdhan && await hasPlayedAudioKey(eventKey)) {
             return;
         }
-        await markAudioKeyPlayed(eventKey);
 
-        try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AudioCtx();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(440, ctx.currentTime);
-            gain.gain.setValueAtTime(0.12, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            osc.stop(ctx.currentTime + 1.2);
-            client.sendAck('audio_played', snapshot.snapshot_version, eventKey);
-        } catch {
-            client.sendAck('audio_unavailable', snapshot.snapshot_version, eventKey, 'Autoplay blocked');
+        const started = await startAdhanBeepAlert(remainingDurationSec);
+        if (started) {
+            syncAdhanAudioHint(false);
+            if (!isSimulatedAdhan) {
+                await markAudioKeyPlayed(eventKey);
+                client.sendAck('audio_played', snapshot.snapshot_version, eventKey);
+            }
+        } else {
+            adhanPendingEvent = { eventKey, stateStartedAtMs, isSimulatedAdhan };
+            syncAdhanAudioHint(true);
+            if (!isSimulatedAdhan) {
+                client.sendAck('audio_unavailable', snapshot.snapshot_version, eventKey, 'Autoplay blocked');
+            }
         }
     }
 
@@ -1609,6 +1787,10 @@ async function initTvPlayer() {
         setOverlayVisible(els.worshipOverlay, false);
         setOverlayVisible(els.dimOverlay, false);
         setOverlayVisible(els.emergencyOverlay, false);
+
+        if (lastMode === 'ADHAN' && state.mode !== 'ADHAN') {
+            stopAdhanBeepAlert();
+        }
 
         if (state.mode === 'EMERGENCY' && state.emergency) {
             els.emergencyTitle.textContent = state.emergency.title;
@@ -1643,7 +1825,7 @@ async function initTvPlayer() {
             els.overlayMeta.textContent = snapshot.mosque?.name || '';
             setOverlayVisible(els.worshipOverlay, true);
             if (lastMode !== 'ADHAN' && state.stateEventKey) {
-                maybePlayAdhanAudio(state.stateEventKey);
+                maybePlayAdhanAudio(state.stateEventKey, state.stateStartedAtMs ?? null);
             }
         } else if (state.mode === 'IQAMAH') {
             const pName = prayerNameLabel(state.activePrayer);
@@ -1673,21 +1855,30 @@ async function initTvPlayer() {
         const locale = (snapshot.display_settings?.display_language || 'id') === 'en' ? 'en-GB' : 'id-ID';
         const dateObj = new Date(nowMs);
 
+        let currentSecondNum = dateObj.getSeconds();
         try {
-            currentFormattedClock = new Intl.DateTimeFormat('en-GB', {
+            const hmsParts = new Intl.DateTimeFormat('en-GB', {
                 timeZone: tz,
                 hour: '2-digit',
                 minute: '2-digit',
+                second: '2-digit',
                 hour12: false,
-            }).format(dateObj);
+            }).formatToParts(dateObj);
+            const rawHour = hmsParts.find((p) => p.type === 'hour')?.value ?? '00';
+            const normHour = rawHour === '24' ? '00' : rawHour;
+            const rawMin = hmsParts.find((p) => p.type === 'minute')?.value ?? '00';
+            const rawSec = hmsParts.find((p) => p.type === 'second')?.value ?? '00';
+            currentFormattedClock = `${normHour}:${rawMin}`;
+            currentSecondNum = Number(rawSec) || 0;
 
-            els.gregorianDate.textContent = new Intl.DateTimeFormat(locale, {
+            const rawGregorian = new Intl.DateTimeFormat(locale, {
                 timeZone: tz,
                 weekday: 'long',
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
             }).format(dateObj);
+            els.gregorianDate.textContent = normalizeIndonesianWeekday(rawGregorian, locale);
         } catch {
             currentFormattedClock = dateObj.toTimeString().slice(0, 5);
         }
@@ -1699,8 +1890,33 @@ async function initTvPlayer() {
         } else if (els.clock) {
             els.clock.textContent = currentFormattedClock;
         }
+        if (hh && mm) {
+            const hourNum = Number(hh) || 0;
+            const minuteNum = Number(mm) || 0;
+            const hourDeg = ((hourNum % 12) * 30) + (minuteNum * 0.5);
+            const minuteDeg = (minuteNum * 6) + (currentSecondNum * 0.1);
+            if (els.clockHandHour) {
+                els.clockHandHour.setAttribute('transform', `rotate(${hourDeg} 24 24)`);
+            }
+            if (els.clockHandMinute) {
+                els.clockHandMinute.setAttribute('transform', `rotate(${minuteDeg} 24 24)`);
+            }
+        }
 
-        els.hijriDate.textContent = snapshot.calendar?.hijri_date || '';
+        const cal = snapshot.calendar || {};
+        let resolvedHijri = cal.hijri_date || '';
+        if (cal.hijri_rollover_policy === 'after_maghrib') {
+            const localIsoToday = getLocalIsoDate(nowMs, tz);
+            const maghribMs = cal.maghrib_at_utc ? Date.parse(cal.maghrib_at_utc) : NaN;
+            if (cal.gregorian_date && localIsoToday !== cal.gregorian_date) {
+                resolvedHijri = cal.hijri_date_after_maghrib || cal.hijri_date || '';
+            } else if (!Number.isNaN(maghribMs) && nowMs >= maghribMs && cal.hijri_date_after_maghrib) {
+                resolvedHijri = cal.hijri_date_after_maghrib;
+            } else if (cal.hijri_date_before_maghrib) {
+                resolvedHijri = cal.hijri_date_before_maghrib;
+            }
+        }
+        els.hijriDate.textContent = sanitizeHijriDateText(resolvedHijri);
 
         const rawResolved = resolveClientPrayerState(snapshot, nowMs);
         lastRealMode = rawResolved.mode;
@@ -1708,7 +1924,6 @@ async function initTvPlayer() {
         const resolved = isSimEnabled ? resolveSimulatedPrayerState(rawResolved, nowMs) : rawResolved;
         renderPrayerRows(resolved);
         applyModeOverlays(resolved);
-        updateQuoteBar(false);
         syncDebugStatus();
 
         // Live rollover for time-bound slides (Tarawih / Kuliah Subuh / Buka Bersama / Serambi Booking)
@@ -1993,6 +2208,28 @@ async function initTvPlayer() {
         pollSnapshot(true);
         sendHeartbeatLoop();
     });
+
+    // Unlock shared AudioContext on first interaction and retry pending Adhan beep if autoplay was blocked
+    const onFirstAudioGesture = () => {
+        unlockSharedAudio();
+        if (adhanPendingEvent && lastMode === 'ADHAN') {
+            const pending = adhanPendingEvent;
+            adhanPendingEvent = null;
+            maybePlayAdhanAudio(pending.eventKey, pending.stateStartedAtMs);
+        }
+    };
+    window.addEventListener('pointerdown', onFirstAudioGesture, { passive: true });
+    window.addEventListener('keydown', onFirstAudioGesture, { passive: true });
+    if (els.adhanAudioHint) {
+        els.adhanAudioHint.addEventListener('click', () => {
+            unlockSharedAudio();
+            if (adhanPendingEvent) {
+                const pending = adhanPendingEvent;
+                adhanPendingEvent = null;
+                maybePlayAdhanAudio(pending.eventKey, pending.stateStartedAtMs);
+            }
+        });
+    }
 
     initDebugPanel();
     applyMosqueHeader();

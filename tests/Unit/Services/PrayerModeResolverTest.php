@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services;
 
 use App\Enums\PrayerDisplayState;
+use App\Models\CalendarDay;
 use App\Models\FridaySchedule;
 use App\Models\Mosque;
 use App\Models\PrayerRule;
@@ -239,5 +240,228 @@ class PrayerModeResolverTest extends TestCase
                 && $request['start_date'] === '2026-12-17'
                 && $request['end_date'] === '2026-12-19';
         });
+    }
+
+    public function test_calendar_resets_gregorian_at_wib_midnight_and_rolls_hijri_after_maghrib_with_stale_dummy_guard(): void
+    {
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        // Real KHGT record for today, stale dummy fixture for tomorrow
+        CalendarDay::query()->create([
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2026-12-27',
+            'hijri_date' => '18 Rajab 1448 H KHGT',
+            'hijri_day' => 18,
+            'hijri_month' => 7,
+            'hijri_month_name' => 'Rajab',
+            'hijri_year' => 1448,
+            'source' => 'khgt',
+            'source_payload' => ['source' => 'official_database'],
+            'verified_at' => now()->utc(),
+        ]);
+
+        CalendarDay::query()->create([
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2026-12-28',
+            'hijri_date' => '13 Jumadil Akhir 1448 H',
+            'hijri_day' => 13,
+            'hijri_month' => 6,
+            'hijri_month_name' => 'Jumadil Akhir',
+            'hijri_year' => 1448,
+            'source' => 'khgt',
+            'source_payload' => ['source' => 'dummy_testing_fixture'],
+            'verified_at' => now()->utc(),
+        ]);
+
+        $schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2026-12-27',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '03:53',
+            'subuh_time' => '04:03',
+            'syuruq_time' => '05:16',
+            'dhuha_time' => '05:43',
+            'dzuhur_time' => '11:37',
+            'ashar_time' => '15:05',
+            'maghrib_time' => '17:56',
+            'isya_time' => '19:11',
+            'maghrib_at_utc' => CarbonImmutable::parse('2026-12-27 17:56:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'test-cal',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $service = app(CalendarService::class);
+        $mosque->load('prayerRule');
+
+        // Before Maghrib (17:55 WIB = 10:55 UTC): stays on 18 Rajab 1448 H (KHGT suffix stripped for display)
+        $beforeMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2026-12-27 10:55:00', 'UTC'),
+            $schedule,
+        );
+        $this->assertSame('2026-12-27', $beforeMaghrib['gregorian_date']);
+        $this->assertSame('18 Rajab 1448 H', $beforeMaghrib['hijri_date']);
+        $this->assertSame('19 Rajab 1448 H', $beforeMaghrib['hijri_date_after_maghrib']);
+
+        // After Maghrib (18:00 WIB = 11:00 UTC): Gregorian stays 2026-12-27, Hijri rolls to 19 Rajab 1448 H (ignores stale dummy tomorrow)
+        $afterMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2026-12-27 11:00:00', 'UTC'),
+            $schedule,
+        );
+        $this->assertSame('2026-12-27', $afterMaghrib['gregorian_date']);
+        $this->assertSame('19 Rajab 1448 H', $afterMaghrib['hijri_date']);
+        $this->assertStringNotContainsString('KHGT', (string) $afterMaghrib['hijri_date']);
+        $this->assertSame('after_maghrib', $afterMaghrib['hijri_rollover_policy']);
+
+        // At 00:00 WIB (2026-12-27 17:00:00 UTC): Gregorian resets to 2026-12-28,
+        // and stale dummy row (13 Jumadil Akhir) is ignored in favor of advancing from official 18 Rajab -> 19 Rajab 1448 H!
+        $midnightWib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2026-12-27 17:00:00', 'UTC'),
+            null,
+        );
+        $this->assertSame('2026-12-28', $midnightWib['gregorian_date']);
+        $this->assertSame('19 Rajab 1448 H', $midnightWib['hijri_date']);
+        $this->assertSame('20 Rajab 1448 H', $midnightWib['hijri_date_after_maghrib']);
+    }
+
+    public function test_calendar_annual_khgt_sync_persists_all_days_and_rolls_hijri_after_maghrib(): void
+    {
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        $annualPayload = [
+            'success' => true,
+            'data' => [
+                [
+                    'hijri_month' => 'Rajab',
+                    'hijri_month_name' => 'Rajab',
+                    'hijri_year' => 1448,
+                    'calendar_mode' => 'khgt_default',
+                    'source' => 'official_database',
+                    'days' => [
+                        ['gregorian_date' => 27, 'gregorian_month' => 11, 'gregorian_year' => 2026, 'hijri_date' => 18, 'pasaran' => 'Wage'],
+                        ['gregorian_date' => 28, 'gregorian_month' => 11, 'gregorian_year' => 2026, 'hijri_date' => 19, 'pasaran' => 'Kliwon'],
+                        ['gregorian_date' => 29, 'gregorian_month' => 11, 'gregorian_year' => 2026, 'hijri_date' => 20, 'pasaran' => 'Legi'],
+                        ['gregorian_date' => 8, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 30, 'pasaran' => 'Kliwon'],
+                    ],
+                ],
+                [
+                    'hijri_month' => 'Syaban',
+                    'hijri_month_name' => 'Syaban',
+                    'hijri_year' => 1448,
+                    'calendar_mode' => 'khgt_default',
+                    'source' => 'official_database',
+                    'days' => [
+                        ['gregorian_date' => 9, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 1, 'pasaran' => 'Legi'],
+                    ],
+                ],
+                [
+                    'hijri_month' => 'Muharam',
+                    'hijri_month_name' => 'Muharam',
+                    'hijri_year' => 1449,
+                    'calendar_mode' => 'khgt_default',
+                    'source' => 'official_database',
+                    'days' => [
+                        ['gregorian_date' => 6, 'gregorian_month' => 5, 'gregorian_year' => 2027, 'hijri_date' => 1, 'pasaran' => 'Pon'],
+                    ],
+                ],
+            ],
+        ];
+
+        $service = app(CalendarService::class);
+        $count = $service->persistAnnualPayload($mosque, $annualPayload);
+        $this->assertSame(6, $count);
+
+        $dec28Schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2026-12-28',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '03:57',
+            'subuh_time' => '04:07',
+            'syuruq_time' => '05:21',
+            'dhuha_time' => '05:48',
+            'dzuhur_time' => '11:42',
+            'ashar_time' => '15:09',
+            'maghrib_time' => '18:00',
+            'isya_time' => '19:16',
+            'maghrib_at_utc' => CarbonImmutable::parse('2026-12-28 18:00:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'dec28-khgt',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $mosque->load('prayerRule');
+
+        // 2026-12-28 00:05 WIB (before Maghrib): 19 Rajab 1448 H
+        $earlyMorning = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2026-12-28 00:05:00', 'Asia/Jakarta')->utc(),
+            $dec28Schedule,
+        );
+        $this->assertSame('2026-12-28', $earlyMorning['gregorian_date']);
+        $this->assertSame('19 Rajab 1448 H', $earlyMorning['hijri_date']);
+        $this->assertSame('20 Rajab 1448 H', $earlyMorning['hijri_date_after_maghrib']);
+
+        // 2026-12-28 18:01 WIB (after Maghrib): rolls to 20 Rajab 1448 H
+        $afterMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2026-12-28 18:01:00', 'Asia/Jakarta')->utc(),
+            $dec28Schedule,
+        );
+        $this->assertSame('2026-12-28', $afterMaghrib['gregorian_date']);
+        $this->assertSame('20 Rajab 1448 H', $afterMaghrib['hijri_date']);
+
+        // Month boundary (30 Rajab -> 1 Syaban) after Maghrib on 2027-01-08
+        $jan8Schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-08',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '04:01',
+            'subuh_time' => '04:11',
+            'syuruq_time' => '05:26',
+            'dhuha_time' => '05:53',
+            'dzuhur_time' => '11:47',
+            'ashar_time' => '15:13',
+            'maghrib_time' => '18:05',
+            'isya_time' => '19:21',
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-08 18:05:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan8-khgt',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $jan8AfterMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2027-01-08 18:06:00', 'Asia/Jakarta')->utc(),
+            $jan8Schedule,
+        );
+        $this->assertSame('30 Rajab 1448 H', $jan8AfterMaghrib['hijri_date_before_maghrib']);
+        $this->assertSame('1 Syaban 1448 H', $jan8AfterMaghrib['hijri_date']);
+
+        // Verify KHGT spelling "Muharam" maps to month 1
+        $muharam = CalendarDay::query()->forMosque($mosque->id)->whereDate('gregorian_date', '2027-06-06')->firstOrFail();
+        $this->assertSame(1, $muharam->hijri_month);
+        $this->assertSame('1 Muharam 1449 H', $muharam->hijri_date);
     }
 }

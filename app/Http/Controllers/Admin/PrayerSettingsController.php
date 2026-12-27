@@ -118,7 +118,7 @@ class PrayerSettingsController extends Controller
             'show_dim_clock' => $request->boolean('show_dim_clock'),
             'enabled_audio' => [
                 'tarhim_enabled' => $request->boolean('tarhim_enabled'),
-                'adhan_enabled' => $request->boolean('adhan_enabled', true),
+                'adhan_enabled' => $request->boolean('adhan_enabled'),
                 'fallback_beep' => $request->boolean('fallback_beep'),
             ],
             'updated_by' => $user->id,

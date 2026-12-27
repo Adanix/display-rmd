@@ -5,11 +5,15 @@ namespace App\Services\Prayer;
 use App\Models\CalendarDay;
 use App\Models\Mosque;
 use App\Models\PrayerSchedule;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Str;
+use Throwable;
 
 class CalendarService
 {
     private const MONTH_NUMBER_MAP = [
+        'muharam' => 1,
         'muharram' => 1,
         'safar' => 2,
         'rabiul awal' => 3,
@@ -27,19 +31,155 @@ class CalendarService
         'syawal' => 10,
         'syawwal' => 10,
         'dzulqadah' => 11,
+        'dzulqodah' => 11,
         'dzulkaidah' => 11,
         'zulkaidah' => 11,
         'dzulhijjah' => 12,
+        'dzulhijah' => 12,
         'zulhijjah' => 12,
+        'zulhijah' => 12,
+    ];
+
+    /** @var array<int, string> */
+    private const MONTH_NAME_BY_NUMBER = [
+        1 => 'Muharam',
+        2 => 'Safar',
+        3 => 'Rabiul Awal',
+        4 => 'Rabiul Akhir',
+        5 => 'Jumadil Awal',
+        6 => 'Jumadil Akhir',
+        7 => 'Rajab',
+        8 => 'Syaban',
+        9 => 'Ramadhan',
+        10 => 'Syawal',
+        11 => 'Zulkaidah',
+        12 => 'Zulhijah',
     ];
 
     public function __construct(private readonly KhgtApiClient $khgtClient) {}
 
+    /**
+     * Sync full official KHGT Hijri calendar for the current local year (plus next year near year-end),
+     * falling back to `/api/calendar/today` if the annual endpoint is unavailable.
+     */
     public function syncTodayFromKhgt(Mosque $mosque): ?CalendarDay
     {
+        $timezone = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        $localNow = CarbonImmutable::now($timezone);
+        $currentYear = (int) $localNow->format('Y');
+        $yearsToSync = (int) $localNow->format('n') >= 11
+            ? [$currentYear, $currentYear + 1]
+            : [$currentYear];
+
+        $syncedCount = 0;
+        foreach ($yearsToSync as $year) {
+            try {
+                $syncedCount += $this->syncAnnualFromKhgt($mosque, $year);
+            } catch (Throwable) {
+                // Fall through to today endpoint below if annual fetch fails
+            }
+        }
+
+        if ($syncedCount > 0) {
+            return $this->findExactCalendarDay($mosque, $localNow->format('Y-m-d'));
+        }
+
         $payload = $this->khgtClient->fetchTodayCalendar($mosque);
 
         return $this->persistTodayPayload($mosque, $payload);
+    }
+
+    public function syncAnnualFromKhgt(Mosque $mosque, int $year): int
+    {
+        $payload = $this->khgtClient->fetchAnnualCalendar($mosque, $year);
+
+        return $this->persistAnnualPayload($mosque, $payload);
+    }
+
+    /**
+     * Persist every Gregorian -> Hijri date mapping from KHGT `/api/calendar/{year}` response.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function persistAnnualPayload(Mosque $mosque, array $payload): int
+    {
+        $months = $payload['data'] ?? null;
+        if (! is_array($months) || $months === []) {
+            return 0;
+        }
+
+        $nowStr = now()->utc()->format('Y-m-d H:i:s');
+        $byDate = [];
+
+        foreach ($months as $month) {
+            if (! is_array($month)) {
+                continue;
+            }
+
+            $monthName = trim((string) ($month['hijri_month_name'] ?? $month['hijri_month'] ?? ''));
+            $hijriYear = isset($month['hijri_year']) ? (int) $month['hijri_year'] : 0;
+            $rawDays = $month['days'] ?? null;
+
+            if ($monthName === '' || $hijriYear < 1300 || ! is_array($rawDays)) {
+                continue;
+            }
+
+            $monthNumber = self::MONTH_NUMBER_MAP[strtolower($monthName)] ?? 1;
+            $calendarMode = is_string($month['calendar_mode'] ?? null) ? $month['calendar_mode'] : 'khgt_default';
+            $apiSource = is_string($month['source'] ?? null) ? $month['source'] : 'official_database';
+
+            foreach ($rawDays as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+
+                $hDay = isset($cell['hijri_date']) ? (int) $cell['hijri_date'] : 0;
+                $gDay = isset($cell['gregorian_date']) ? (int) $cell['gregorian_date'] : 0;
+                $gMonthZero = isset($cell['gregorian_month']) ? (int) $cell['gregorian_month'] : -1;
+                $gYear = isset($cell['gregorian_year']) ? (int) $cell['gregorian_year'] : 0;
+
+                if ($hDay < 1 || $hDay > 30 || $gDay < 1 || $gDay > 31 || $gMonthZero < 0 || $gMonthZero > 11 || $gYear < 1900) {
+                    continue;
+                }
+
+                $gregorianDate = CarbonImmutable::create($gYear, $gMonthZero + 1, $gDay)->format('Y-m-d');
+
+                $byDate[$gregorianDate] = [
+                    'id' => (string) Str::ulid(),
+                    'mosque_id' => $mosque->id,
+                    'gregorian_date' => $gregorianDate,
+                    'hijri_date' => "{$hDay} {$monthName} {$hijriYear} H",
+                    'hijri_day' => $hDay,
+                    'hijri_month_name' => $monthName,
+                    'hijri_year' => $hijriYear,
+                    'hijri_month' => $monthNumber,
+                    'source' => 'khgt',
+                    'source_payload' => json_encode([
+                        'source' => $apiSource,
+                        'calendar_mode' => $calendarMode,
+                        'pasaran' => is_string($cell['pasaran'] ?? null) ? trim($cell['pasaran']) : null,
+                    ], JSON_UNESCAPED_UNICODE),
+                    'verified_at' => $nowStr,
+                    'created_at' => $nowStr,
+                    'updated_at' => $nowStr,
+                ];
+            }
+        }
+
+        if ($byDate === []) {
+            return 0;
+        }
+
+        $rows = array_values($byDate);
+        foreach (array_chunk($rows, 200) as $chunk) {
+            CalendarDay::query()->upsert(
+                $chunk,
+                ['mosque_id', 'gregorian_date', 'source'],
+                ['hijri_date', 'hijri_day', 'hijri_month_name', 'hijri_year', 'hijri_month', 'source_payload', 'verified_at', 'updated_at'],
+            );
+        }
+
+        return count($rows);
     }
 
     /**
@@ -82,43 +222,226 @@ class CalendarService
     }
 
     /**
-     * @return array{timezone: string, gregorian_date: string, hijri_date: ?string, calendar_source: string, verified_at: ?string}
+     * Resolve Gregorian (resets at 00:00 local/WIB) and Hijriah (rolls over after Maghrib by default).
+     *
+     * @return array{
+     *     timezone: string,
+     *     gregorian_date: string,
+     *     hijri_date: ?string,
+     *     hijri_date_before_maghrib: ?string,
+     *     hijri_date_after_maghrib: ?string,
+     *     hijri_rollover_policy: string,
+     *     maghrib_at_utc: ?string,
+     *     calendar_source: string,
+     *     verified_at: ?string
+     * }
      */
     public function resolveForDisplay(Mosque $mosque, CarbonInterface $nowUtc, ?PrayerSchedule $todaySchedule = null): array
     {
-        $timezone = $mosque->prayerRule?->timezone ?: $mosque->timezone;
+        $timezone = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $localNow = $nowUtc->copy()->setTimezone($timezone);
-        $targetDate = $localNow->format('Y-m-d');
+        $todayDate = $localNow->format('Y-m-d');
+        $tomorrowDate = $localNow->copy()->addDay()->format('Y-m-d');
 
-        $rolloverPolicy = $mosque->prayerRule?->hijri_rollover_policy ?? 'civil_midnight';
-        if (
-            $rolloverPolicy === 'after_maghrib'
-            && $todaySchedule?->maghrib_at_utc !== null
-            && $nowUtc->gte($todaySchedule->maghrib_at_utc)
-        ) {
-            $targetDate = $localNow->addDay()->format('Y-m-d');
-        }
+        $todayDay = $this->findCalendarDay($mosque, $todayDate);
+        $tomorrowDay = $this->findExactCalendarDay($mosque, $tomorrowDate);
 
-        $day = CalendarDay::query()
-            ->forMosque($mosque->id)
-            ->whereDate('gregorian_date', $targetDate)
-            ->where('source', $mosque->calendar_policy)
-            ->first();
+        $beforeMaghribHijri = $this->sanitizeHijriDisplay($this->resolveHijriStringForDate($mosque, $todayDate, $todayDay));
+        $afterMaghribHijri = $this->sanitizeHijriDisplay($this->resolveNextHijriDate($mosque, $todayDate, $todayDay, $tomorrowDay, $beforeMaghribHijri));
 
-        if ($day === null) {
-            $day = CalendarDay::query()
-                ->forMosque($mosque->id)
-                ->whereDate('gregorian_date', '<=', $targetDate)
-                ->orderByDesc('gregorian_date')
-                ->first();
-        }
+        $rolloverPolicy = $mosque->prayerRule?->hijri_rollover_policy ?? 'after_maghrib';
+        $isPastMaghrib = $todaySchedule?->maghrib_at_utc !== null
+            && $nowUtc->gte($todaySchedule->maghrib_at_utc);
+
+        $activeHijri = ($rolloverPolicy === 'after_maghrib' && $isPastMaghrib)
+            ? ($afterMaghribHijri ?? $beforeMaghribHijri)
+            : $beforeMaghribHijri;
 
         return [
             'timezone' => $timezone,
-            'gregorian_date' => $localNow->format('Y-m-d'),
-            'hijri_date' => $day?->hijri_date,
+            'gregorian_date' => $todayDate,
+            'hijri_date' => $activeHijri,
+            'hijri_date_before_maghrib' => $beforeMaghribHijri,
+            'hijri_date_after_maghrib' => $afterMaghribHijri ?? $beforeMaghribHijri,
+            'hijri_rollover_policy' => $rolloverPolicy,
+            'maghrib_at_utc' => $todaySchedule?->maghrib_at_utc?->utc()->toIso8601String(),
             'calendar_source' => $mosque->calendar_policy,
-            'verified_at' => $day?->verified_at?->utc()->toIso8601String(),
+            'verified_at' => $todayDay?->verified_at?->utc()->toIso8601String(),
         ];
+    }
+
+    private function findExactCalendarDay(Mosque $mosque, string $date): ?CalendarDay
+    {
+        $day = CalendarDay::query()
+            ->forMosque($mosque->id)
+            ->whereDate('gregorian_date', $date)
+            ->where('source', $mosque->calendar_policy)
+            ->first();
+
+        if ($day !== null) {
+            return $day;
+        }
+
+        return CalendarDay::query()
+            ->forMosque($mosque->id)
+            ->whereDate('gregorian_date', $date)
+            ->first();
+    }
+
+    private function findCalendarDay(Mosque $mosque, string $date): ?CalendarDay
+    {
+        $exact = $this->findExactCalendarDay($mosque, $date);
+
+        if ($exact !== null && ! $this->isDummyFixture($exact)) {
+            return $exact;
+        }
+
+        // Prefer a recent official non-dummy row over stale dummy fixture rows
+        $recentOfficial = CalendarDay::query()
+            ->forMosque($mosque->id)
+            ->whereDate('gregorian_date', '<=', $date)
+            ->orderByDesc('gregorian_date')
+            ->limit(15)
+            ->get()
+            ->first(fn (CalendarDay $candidate): bool => ! $this->isDummyFixture($candidate));
+
+        if ($recentOfficial !== null) {
+            return $recentOfficial;
+        }
+
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        return CalendarDay::query()
+            ->forMosque($mosque->id)
+            ->whereDate('gregorian_date', '<=', $date)
+            ->orderByDesc('gregorian_date')
+            ->first();
+    }
+
+    private function resolveHijriStringForDate(Mosque $mosque, string $targetDate, ?CalendarDay $anchorDay): ?string
+    {
+        if ($anchorDay === null) {
+            return null;
+        }
+
+        $anchorDateStr = $anchorDay->gregorian_date->format('Y-m-d');
+        if ($anchorDateStr === $targetDate) {
+            return (string) $anchorDay->hijri_date;
+        }
+
+        $dayDiff = (int) CarbonImmutable::parse($anchorDateStr)->diffInDays(CarbonImmutable::parse($targetDate), false);
+        if ($dayDiff <= 0 || $dayDiff > 30) {
+            return (string) $anchorDay->hijri_date;
+        }
+
+        return $this->advanceHijriDate($anchorDay, $dayDiff);
+    }
+
+    private function resolveNextHijriDate(
+        Mosque $mosque,
+        string $todayDate,
+        ?CalendarDay $todayDay,
+        ?CalendarDay $tomorrowDay,
+        ?string $todayResolvedHijri,
+    ): ?string {
+        if ($todayDay === null) {
+            return $tomorrowDay?->hijri_date;
+        }
+
+        $todayAnchorIsExact = $todayDay->gregorian_date->format('Y-m-d') === $todayDate;
+
+        if ($todayAnchorIsExact && $tomorrowDay !== null && $this->isConsistentNextDay($todayDay, $tomorrowDay)) {
+            return $tomorrowDay->hijri_date;
+        }
+
+        if ($tomorrowDay !== null && ! $this->isDummyFixture($tomorrowDay)) {
+            return $tomorrowDay->hijri_date;
+        }
+
+        $anchorDateStr = $todayDay->gregorian_date->format('Y-m-d');
+        $tomorrowDateStr = CarbonImmutable::parse($todayDate)->addDay()->format('Y-m-d');
+        $dayDiff = (int) CarbonImmutable::parse($anchorDateStr)->diffInDays(CarbonImmutable::parse($tomorrowDateStr), false);
+
+        if ($dayDiff > 0 && $dayDiff <= 31) {
+            return $this->advanceHijriDate($todayDay, $dayDiff);
+        }
+
+        return $todayResolvedHijri;
+    }
+
+    private function isDummyFixture(CalendarDay $day): bool
+    {
+        return ($day->source_payload['source'] ?? null) === 'dummy_testing_fixture';
+    }
+
+    private function isConsistentNextDay(CalendarDay $today, CalendarDay $tomorrow): bool
+    {
+        if (! $this->isDummyFixture($today) && $this->isDummyFixture($tomorrow)) {
+            return false;
+        }
+
+        if ($today->hijri_day === null || $tomorrow->hijri_day === null) {
+            return true;
+        }
+
+        if (
+            $tomorrow->hijri_year === $today->hijri_year
+            && $tomorrow->hijri_month === $today->hijri_month
+            && $tomorrow->hijri_day === $today->hijri_day + 1
+        ) {
+            return true;
+        }
+
+        $expectedNextMonth = $today->hijri_month === 12 ? 1 : $today->hijri_month + 1;
+        $expectedNextYear = $today->hijri_month === 12 ? $today->hijri_year + 1 : $today->hijri_year;
+
+        return $today->hijri_day >= 29
+            && $tomorrow->hijri_day === 1
+            && $tomorrow->hijri_month === $expectedNextMonth
+            && $tomorrow->hijri_year === $expectedNextYear;
+    }
+
+    private function advanceHijriDate(CalendarDay $anchor, int $daysToAdd): string
+    {
+        if ($anchor->hijri_day === null || $daysToAdd <= 0) {
+            return (string) $anchor->hijri_date;
+        }
+
+        $day = (int) $anchor->hijri_day;
+        $month = (int) $anchor->hijri_month;
+        $year = (int) $anchor->hijri_year;
+        $monthName = $anchor->hijri_month_name ?: (self::MONTH_NAME_BY_NUMBER[$month] ?? 'Rajab');
+
+        for ($i = 0; $i < $daysToAdd; $i++) {
+            $maxDay = ($month % 2 === 1) ? 30 : 29;
+            if ($day < $maxDay) {
+                $day++;
+            } else {
+                $day = 1;
+                if ($month >= 12) {
+                    $month = 1;
+                    $year++;
+                } else {
+                    $month++;
+                }
+                $monthName = self::MONTH_NAME_BY_NUMBER[$month] ?? 'Muharam';
+            }
+        }
+
+        return "{$day} {$monthName} {$year} H";
+    }
+
+    private function sanitizeHijriDisplay(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $cleaned = preg_replace('/\s*\bKHGT\b\s*/i', ' ', $value) ?? $value;
+        $cleaned = trim((string) (preg_replace('/\s{2,}/', ' ', $cleaned) ?? $cleaned));
+
+        return $cleaned !== '' ? $cleaned : null;
     }
 }

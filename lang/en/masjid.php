@@ -34,6 +34,7 @@ return [
         'group_finance' => 'Finance',
         'fund_accounts' => 'Fund Accounts',
         'finance_entries' => 'Finance Ledger',
+        'finance_annual_summaries' => 'Balance Summary',
         'finance_reports' => 'Finance Reports',
         'donation_instructions' => 'Donation Instructions',
         'group_seasonal' => 'Seasonal Programs',
@@ -91,6 +92,7 @@ return [
 
     'slide_types' => [
         'friday_schedule' => 'Friday Prayer Schedule',
+        'finance_balance' => 'Balance Summary',
         'finance_summary' => 'Finance Summary',
         'kultum_malam_ahad' => 'Sunday Eve Kultum',
         'kultum_jumat_pagi' => 'Friday Morning Kultum',
@@ -112,7 +114,8 @@ return [
 
     'slide_type_descriptions' => [
         'friday_schedule' => 'Slide #1: Friday Prayer officers (Imam & Khatib, Muadzin, Date).',
-        'finance_summary' => 'Slide #2: Latest 5 income & expense tables with total balance.',
+        'finance_balance' => 'Slide #2a: Monthly total income & expense with perpetual closing balance (manual input). Shown before Finance Summary.',
+        'finance_summary' => 'Slide #2b: Simple tables of latest 5 income & 5 expense entries.',
         'kultum_malam_ahad' => 'Slide #3: Sunday Eve after-Maghrib lecture speakers & dates.',
         'kultum_jumat_pagi' => 'Slide #4: Friday Morning after-Subuh lecture speakers & dates.',
         'phbi_countdown' => 'Slide #5: Countdowns to official Islamic holidays.',
@@ -386,6 +389,13 @@ return [
         'income' => 'Income',
         'expense' => 'Expense',
         'closing_balance' => 'Closing Balance',
+        'total_income_label' => 'Total Income',
+        'total_expense_label' => 'Total Expense',
+        'current_year_badge' => 'This Year',
+        'current_month_badge' => 'This Month',
+        'previous_year_label' => 'Last Year',
+        'annual_year_prefix' => 'Year',
+        'annual_comparison_title' => 'Previous Year Comparison',
         'received_cows' => 'Received Cows',
         'cows_unit' => 'Head',
         'target_label' => 'Target',

@@ -15,7 +15,7 @@
         <x-admin.form-section title="Lokasi & Sumber Jadwal" description="Koordinat dan kebijakan kalender wajib disetujui takmir sebelum jadwal dipublikasikan.">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <x-ui.select name="source" label="Sumber Jadwal Resmi" :value="$rule->source" :options="['khgt' => 'API KHGT Muhammadiyah', 'manual' => 'Manual Terverifikasi']" required />
-                <x-ui.select name="hijri_rollover_policy" label="Pergantian Tanggal Hijriah" :value="$rule->hijri_rollover_policy" :options="['civil_midnight' => 'Tengah malam sipil (00:00 — baku KHGT)', 'after_maghrib' => 'Setelah waktu Maghrib']" required />
+                <x-ui.select name="hijri_rollover_policy" label="Pergantian Tanggal Hijriah" :value="$rule->hijri_rollover_policy" :options="['after_maghrib' => 'Setelah waktu Maghrib (disarankan)', 'civil_midnight' => 'Tengah malam sipil (00:00 — baku KHGT)']" required />
                 <x-ui.input name="location_name" label="Nama Lokasi / Kota Masjid" :value="$rule->location_name" />
                 <x-ui.input name="timezone" label="Zona Waktu IANA" :value="$rule->timezone" required help="Contoh: Asia/Jakarta, Asia/Makassar, Asia/Jayapura." />
                 <x-ui.input name="latitude" label="Lintang" type="number" step="0.0000001" :value="$rule->latitude" required />
@@ -80,7 +80,7 @@
                 </label>
                 <label class="flex items-center gap-3 min-h-11 cursor-pointer">
                     <input type="checkbox" name="adhan_enabled" value="1" @checked($rule->enabled_audio['adhan_enabled'] ?? true) class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                    <span class="font-bold text-[15px]">Aktifkan audio Adzan (setelah TV dikomisioning)</span>
+                    <span class="font-bold text-[15px]">Aktifkan bunyi penanda masuk waktu Adzan ("tit tit" durasi 30 detik)</span>
                 </label>
                 <label class="flex items-center gap-3 min-h-11 cursor-pointer">
                     <input type="checkbox" name="show_dim_clock" value="1" @checked($rule->show_dim_clock) class="w-5 h-5 accent-[var(--color-brand-primary)]">

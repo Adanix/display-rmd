@@ -75,6 +75,28 @@
         <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 grid-cols-[24%_minmax(0,1fr)_30%] items-stretch overflow-hidden bg-[var(--color-header-bg)] text-[var(--color-header-ink)]">
             <div class="tv-header-clock flex min-w-0 items-center justify-center">
                 <div class="tv-header-clock-box flex items-center justify-center">
+                    <svg id="tvAnalogClock" class="tv-analog-clock shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                        <circle cx="24" cy="24" r="21" class="tv-analog-face" />
+                        <line x1="24" y1="5.2" x2="24" y2="9.4" class="tv-analog-tick-major" />
+                        <line x1="42.8" y1="24" x2="38.6" y2="24" class="tv-analog-tick-major" />
+                        <line x1="24" y1="42.8" x2="24" y2="38.6" class="tv-analog-tick-major" />
+                        <line x1="5.2" y1="24" x2="9.4" y2="24" class="tv-analog-tick-major" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(30 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(60 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(120 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(150 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(210 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(240 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(300 24 24)" class="tv-analog-tick-minor" />
+                        <line x1="24" y1="5.5" x2="24" y2="7.6" transform="rotate(330 24 24)" class="tv-analog-tick-minor" />
+                        <g id="tvClockHandHour" transform="rotate(0 24 24)">
+                            <line x1="24" y1="24" x2="24" y2="13.5" class="tv-analog-hand-hour" />
+                        </g>
+                        <g id="tvClockHandMinute" transform="rotate(0 24 24)">
+                            <line x1="24" y1="24" x2="24" y2="8.5" class="tv-analog-hand-minute" />
+                        </g>
+                        <circle cx="24" cy="24" r="2.2" class="tv-analog-pivot" />
+                    </svg>
                     <div id="tvClock" class="tv-clock whitespace-nowrap font-bold leading-none tabular-nums text-[var(--color-header-ink)]" aria-live="off"><span id="tvClockHour">--</span><span class="tv-clock-colon" aria-hidden="true">:</span><span id="tvClockMinute">--</span></div>
                 </div>
             </div>
@@ -107,14 +129,6 @@
                     </div>
                 @endif
                 <div id="tvSlideContent" class="tv-slide-content flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-hidden transition-opacity duration-400 ease-in-out"></div>
-
-                <div class="tv-slide-footer flex min-w-0 shrink-0 items-center justify-between">
-                    <div id="tvSlideCategory" class="tv-slide-category truncate font-bold">Informasi Masjid</div>
-                    <div class="tv-slide-footer-meta flex shrink-0 items-center">
-                        <div id="tvSlideProgressDots" class="tv-slide-dots flex items-center"></div>
-                        <span id="tvSlideCounter" class="tv-slide-counter font-bold tabular-nums"></span>
-                    </div>
-                </div>
             </section>
         </main>
 
@@ -137,60 +151,6 @@
                         role="listitem"
                         class="tv-prayer-card tv-prayer-tone-{{ $pKey }} relative isolate flex min-w-0 flex-col items-center justify-center overflow-hidden text-center transition-all duration-300"
                     >
-                        <span class="tv-prayer-card-icon tv-prayer-card-bg-icon" aria-hidden="true">
-                            @switch($pKey)
-                                @case('imsak')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M18.5 14.5A7.5 7.5 0 0 1 9.5 5.5a7.5 7.5 0 1 0 9 9Z"/>
-                                        <path d="M17 5v3M15.5 6.5h3"/>
-                                    </svg>
-                                    @break
-                                @case('subuh')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M3 18h18"/>
-                                        <path d="M7 18a5 5 0 0 1 10 0"/>
-                                        <path d="M12 6v3M6.5 10.5l2 1.5M17.5 10.5l-2 1.5"/>
-                                    </svg>
-                                    @break
-                                @case('syuruq')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M3 18h18"/>
-                                        <path d="M7 18a5 5 0 0 1 10 0"/>
-                                        <path d="M12 4v5M9.5 6.5 12 4l2.5 2.5"/>
-                                        <path d="M5 12l1.8 1.2M19 12l-1.8 1.2"/>
-                                    </svg>
-                                    @break
-                                @case('dzuhur')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <circle cx="12" cy="12" r="4.2"/>
-                                        <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>
-                                    </svg>
-                                    @break
-                                @case('ashar')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M3 19h18"/>
-                                        <circle cx="12" cy="12.5" r="3.8"/>
-                                        <path d="M12 4.5v2.2M6.2 7.2l1.6 1.5M17.8 7.2l-1.6 1.5M4.5 13h2M17.5 13h2"/>
-                                    </svg>
-                                    @break
-                                @case('maghrib')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M3 18h18"/>
-                                        <path d="M7 18a5 5 0 0 1 10 0"/>
-                                        <path d="M12 9V4M9.5 7 12 9.5 14.5 7"/>
-                                        <path d="M5 13l1.8 1M19 13l-1.8 1"/>
-                                    </svg>
-                                    @break
-                                @case('isya')
-                                    <svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="tv-prayer-bg-svg">
-                                        <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>
-                                        <circle cx="17" cy="6.5" r="1" fill="currentColor" stroke="none"/>
-                                        <circle cx="19.5" cy="9.5" r="0.85" fill="currentColor" stroke="none"/>
-                                    </svg>
-                                    @break
-                            @endswitch
-                        </span>
-
                         <div class="tv-prayer-card-body relative z-10 flex h-full w-full min-w-0 flex-col items-center justify-center">
                             @if ($isObligatory)
                                 <div class="tv-prayer-card-top flex items-center justify-center">
@@ -225,7 +185,7 @@
             </div>
         </section>
 
-        {{-- 4. Stacked Bottom Bars: Running Text Ticker (with INFO badge) + Centered Quote/Hadits Bar --}}
+        {{-- 4. Bottom Bar: Calm Running Text Ticker (with soft INFO badge) --}}
         <div class="tv-bottom-bars col-start-1 row-start-4 relative z-10 flex min-w-0 flex-col overflow-hidden">
             <footer id="tvFooter" class="tv-footer flex h-[6dvh] min-w-0 items-center overflow-hidden bg-[var(--color-ticker-bg)] font-semibold text-[var(--color-ticker-ink)]" aria-label="Pengumuman berjalan">
                 <span class="tv-ticker-badge shrink-0 font-extrabold uppercase tracking-wider" aria-hidden="true">INFO</span>
@@ -233,10 +193,6 @@
                     <div id="tvTickerTrack" class="inline-flex items-center whitespace-nowrap will-change-transform"></div>
                 </div>
             </footer>
-
-            <div id="tvQuoteBar" class="tv-quote-bar hidden h-[5.5dvh] min-w-0 items-center justify-center overflow-hidden bg-[var(--color-quote-bg)] text-center text-[var(--color-quote-ink)]" aria-label="Kutipan Islami">
-                <p id="tvQuoteText" class="tv-quote-text m-0 w-full truncate font-semibold"></p>
-            </div>
         </div>
     </div>
 
@@ -247,6 +203,9 @@
         <div id="tvOverlayCountdown" class="tv-iqamah-countdown hidden font-bold leading-none tabular-nums text-[var(--color-brand-primary)]"></div>
         <p id="tvOverlayInstruction" class="tv-mode-instruction font-bold"></p>
         <p id="tvOverlayMeta" class="tv-overlay-meta font-bold text-[var(--color-ink-secondary)]"></p>
+        <button id="tvAdhanAudioHint" type="button" class="tv-adhan-audio-hint hidden">
+            Klik untuk mengaktifkan bunyi Adzan ("tit tit" 30 detik)
+        </button>
     </div>
 
     <div id="tvDimOverlay" class="tv-overlay fixed inset-0 z-50 hidden flex-col items-center justify-center bg-[var(--color-dim-black)] text-center text-[var(--color-dim-ink)] transition-opacity duration-400 ease-in-out" role="status">
@@ -304,6 +263,10 @@
                 <button id="tvDebugPause" type="button" class="tv-debug-btn tv-debug-btn-accent" title="Jeda/lanjut rotasi (P)">Jeda</button>
                 <button id="tvDebugNext" type="button" class="tv-debug-btn" title="Slide berikutnya (→)">Next ▶</button>
             </div>
+
+            <button id="tvDebugAudioTest" type="button" class="tv-debug-btn tv-debug-btn-accent tv-debug-btn-full">
+                Tes Bunyi Adzan (30 dtk)
+            </button>
 
             <p class="tv-debug-hint">F2 panel · ←/→ slide · P jeda</p>
         </aside>

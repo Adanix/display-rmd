@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DonationInstructionController;
 use App\Http\Controllers\Admin\EducationController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\FinanceAccountController;
+use App\Http\Controllers\Admin\FinanceAnnualSummaryController;
 use App\Http\Controllers\Admin\FinanceEntryController;
 use App\Http\Controllers\Admin\FinanceReportController;
 use App\Http\Controllers\Admin\FridayScheduleController;
@@ -256,6 +257,12 @@ Route::prefix('admin')
                 Route::post('/entries', [FinanceEntryController::class, 'store'])->middleware('throttle:finance-post')->name('entries.store');
                 Route::put('/entries/{entry}', [FinanceEntryController::class, 'update'])->name('entries.update');
                 Route::delete('/entries/{entry}', [FinanceEntryController::class, 'destroy'])->name('entries.destroy');
+
+                Route::get('/annual-summaries', [FinanceAnnualSummaryController::class, 'index'])->name('annual-summaries.index');
+                Route::post('/annual-summaries', [FinanceAnnualSummaryController::class, 'store'])->name('annual-summaries.store');
+                Route::put('/annual-summaries/{annualSummary}', [FinanceAnnualSummaryController::class, 'update'])->name('annual-summaries.update');
+                Route::post('/annual-summaries/{annualSummary}/toggle', [FinanceAnnualSummaryController::class, 'toggle'])->name('annual-summaries.toggle');
+                Route::delete('/annual-summaries/{annualSummary}', [FinanceAnnualSummaryController::class, 'destroy'])->name('annual-summaries.destroy');
             });
 
             Route::middleware(['permission:finance.post', 'throttle:finance-post'])->group(function (): void {

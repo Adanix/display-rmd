@@ -25,7 +25,8 @@ class IdrFormatter
 
     public static function normalizeDecimal(string $input): string
     {
-        $cleaned = trim(str_replace(['Rp', 'rp', 'IDR', ' '], '', $input));
+        $cleaned = str_ireplace(['Rp.', 'Rp', 'IDR'], '', $input);
+        $cleaned = preg_replace('/[\s\x{00A0}]+/u', '', $cleaned) ?? trim($cleaned);
 
         if ($cleaned === '') {
             throw new InvalidArgumentException('Amount cannot be empty.');
@@ -45,7 +46,7 @@ class IdrFormatter
             } else {
                 $cleaned = str_replace(',', '', $cleaned);
             }
-        } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $cleaned) === 1) {
+        } elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $cleaned) === 1) {
             $cleaned = str_replace('.', '', $cleaned);
         }
 

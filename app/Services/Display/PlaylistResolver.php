@@ -11,6 +11,7 @@ use App\Enums\RamadanActivityType;
 use App\Models\ContentItem;
 use App\Models\DisplaySetting;
 use App\Models\DonationInstruction;
+use App\Models\FinanceAnnualSummary;
 use App\Models\FinanceEntry;
 use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
@@ -127,13 +128,14 @@ class PlaylistResolver
      * Discover ALL eligible slides in effective display order (ignoring visibility toggles),
      * so both PlaylistResolver and the Admin Slide Settings UI share one single source of truth.
      *
-     * Default core order (1–6):
+     * Default core order (1–7):
      * 1. Jadwal Petugas Sholat Jumat (friday_schedule)
-     * 2. Laporan Keuangan — Tabel Pemasukan & Pengeluaran 5 Terbaru (finance_summary)
-     * 3. Jadwal Kultum Malam Ahad Ba'da Maghrib (kultum_malam_ahad)
-     * 4. Jadwal Kultum Jumat Pagi Ba'da Subuh (kultum_jumat_pagi)
-     * 5. Menuju Hari Besar Islam / PHBI (phbi_countdown)
-     * 6. Poster 16:9 & Galeri (gallery)
+     * 2. Rekap Saldo Tahunan (finance_balance)
+     * 3. Laporan Keuangan Masjid — Tabel Pemasukan & Pengeluaran 5 Terbaru (finance_summary)
+     * 4. Jadwal Kultum Malam Ahad Ba'da Maghrib (kultum_malam_ahad)
+     * 5. Jadwal Kultum Jumat Pagi Ba'da Subuh (kultum_jumat_pagi)
+     * 6. Menuju Hari Besar Islam / PHBI (phbi_countdown)
+     * 7. Poster 16:9 & Galeri (gallery)
      * Followed by optional supplementary slide types.
      *
      * @param  array<string, mixed>  $displaySettings
@@ -198,7 +200,17 @@ class PlaylistResolver
             $slides[] = $this->buildFridaySlide($friday, $defaultDuration, $tz, $upcomingPayload);
         }
 
-        // 2. Slide #2 — Laporan Keuangan (Pemasukan & Pengeluaran — 5 transaksi terbaru + total)
+        // 2a. Slide #2a — Rekap Saldo Tahunan (sebelum Laporan Keuangan Masjid, input manual Bendahara)
+        $balanceKey = 'finance_balance:'.$mosque->id;
+        if (! isset($seenKeys[$balanceKey])) {
+            $balanceSlide = $this->buildFinanceBalanceSlide($mosque, $defaultDuration, $localToday);
+            if ($balanceSlide !== null) {
+                $slides[] = $balanceSlide;
+                $seenKeys[$balanceKey] = true;
+            }
+        }
+
+        // 2b. Slide #2b — Laporan Keuangan Masjid (Tabel Pemasukan & Pengeluaran 5 transaksi terbaru)
         $latestReport = FinanceReport::query()
             ->forMosque($mosque->id)
             ->where('status', 'published')
@@ -470,6 +482,12 @@ class PlaylistResolver
                 ->first();
 
             return $report !== null ? $this->buildFinanceReportSlide($mosque, $report, $duration, $tz) : null;
+        }
+
+        if ($entry->slide_type === 'finance_balance') {
+            return (string) $entry->reference_id === $mosque->id
+                ? $this->buildFinanceBalanceSlide($mosque, $duration, $localToday)
+                : null;
         }
 
         if (in_array($entry->slide_type, ['kultum_schedule', 'kultum_malam_ahad', 'kultum_jumat_pagi'], true)) {
@@ -788,6 +806,67 @@ class PlaylistResolver
                 'income_entries' => $latestIncomeRows->map($mapEntry)->values()->all(),
                 'expense_entries' => $latestExpenseRows->map($mapEntry)->values()->all(),
                 'accounts' => $publicAccounts,
+            ],
+        ];
+    }
+
+    /**
+     * Build standalone Rekap Saldo slide showing monthly Total Pemasukan & Total Pengeluaran
+     * plus perpetual Saldo Akhir (manual input by treasurer, no previous-year comparison).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildFinanceBalanceSlide(Mosque $mosque, int $duration, CarbonImmutable $localToday): ?array
+    {
+        $summaries = FinanceAnnualSummary::query()
+            ->forMosque($mosque->id)
+            ->where('show_on_tv', true)
+            ->orderByDesc('year')
+            ->orderByDesc('month')
+            ->get();
+
+        if ($summaries->isEmpty()) {
+            return null;
+        }
+
+        $currentYear = (int) $localToday->format('Y');
+        $currentMonth = (int) $localToday->format('n');
+
+        /** @var FinanceAnnualSummary|null $primary */
+        $primary = $summaries->first(fn (FinanceAnnualSummary $s): bool => $s->year === $currentYear && $s->month === $currentMonth)
+            ?? $summaries->first();
+
+        if ($primary === null) {
+            return null;
+        }
+
+        $isPrimaryCurrentMonth = $primary->year === $currentYear && $primary->month === $currentMonth;
+
+        return [
+            'id' => 'finance-balance-'.$mosque->id,
+            'slide_key' => 'finance_balance:'.$mosque->id,
+            'type' => 'finance_balance',
+            'title' => 'Rekap Saldo',
+            'duration_seconds' => $duration,
+            'data' => [
+                'current_year' => $currentYear,
+                'current_month' => $currentMonth,
+                'primary' => [
+                    'year' => $primary->year,
+                    'month' => $primary->month,
+                    'month_name' => $primary->monthName(),
+                    'period_label' => $primary->periodLabel(),
+                    'label' => $primary->displayLabel(),
+                    'is_current_month' => $isPrimaryCurrentMonth,
+                    'total_income' => (string) $primary->total_income,
+                    'total_expense' => (string) $primary->total_expense,
+                    'closing_balance' => (string) $primary->closing_balance,
+                    'formatted_income' => IdrFormatter::format((string) $primary->total_income),
+                    'formatted_expense' => IdrFormatter::format((string) $primary->total_expense),
+                    'formatted_closing_balance' => IdrFormatter::format((string) $primary->closing_balance),
+                    'notes' => $primary->notes,
+                    'updated_at' => $primary->updated_at?->utc()->toIso8601String(),
+                ],
             ],
         ];
     }

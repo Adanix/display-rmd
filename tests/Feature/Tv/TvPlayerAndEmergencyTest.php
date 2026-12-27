@@ -44,12 +44,23 @@ class TvPlayerAndEmergencyTest extends TestCase
 
         $this->assertNotSame('', $rawToken);
 
-        // Paired TV renders player & diagnostics cleanly without admin CSS/JS or removed countdown badge
+        // Paired TV renders player & diagnostics cleanly without admin CSS/JS or removed clutter elements
         $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
         $playerRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
+            ->assertSee('tvAnalogClock')
+            ->assertSee('tvClockHandHour')
+            ->assertSee('tvClockHandMinute')
             ->assertDontSee('tvCountdownBadge')
+            ->assertDontSee('tv-slide-footer', false)
+            ->assertDontSee('tvSlideCategory', false)
+            ->assertDontSee('tvSlideProgressDots', false)
+            ->assertDontSee('tvSlideCounter', false)
+            ->assertDontSee('tvQuoteBar', false)
+            ->assertDontSee('tvQuoteText', false)
+            ->assertDontSee('tv-prayer-card-bg-icon', false)
+            ->assertDontSee('tv-prayer-bg-svg', false)
             ->assertSee(route('tv.api.version'), false)
             ->assertSee('Imsak')
             ->assertSee('Subuh')
@@ -65,7 +76,13 @@ class TvPlayerAndEmergencyTest extends TestCase
         $publicRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
-            ->assertDontSee('tvCountdownBadge');
+            ->assertSee('tvAnalogClock')
+            ->assertSee('tvClockHandHour')
+            ->assertSee('tvClockHandMinute')
+            ->assertDontSee('tvCountdownBadge')
+            ->assertDontSee('tv-slide-footer', false)
+            ->assertDontSee('tvQuoteBar', false)
+            ->assertDontSee('tv-prayer-card-bg-icon', false);
 
         $pubVer = $this->getJson(route('display.version'))->assertOk()->json();
         $pairedVer = $this->withCredentials()

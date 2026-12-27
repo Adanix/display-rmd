@@ -22,6 +22,7 @@ use App\Models\DisplaySetting;
 use App\Models\DonationInstruction;
 use App\Models\EducationItem;
 use App\Models\Event;
+use App\Models\FinanceAnnualSummary;
 use App\Models\FinanceEntry;
 use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
@@ -394,26 +395,49 @@ class DummyTestingDataSeeder extends Seeder
                 ]
             );
 
-            $hijriDay = (($dayOffset + 9) % 29) + 1;
-            $hijriMonth = ($dayOffset + 9) >= 30 ? 7 : 6;
-            $hijriMonthName = $hijriMonth === 6 ? 'Jumadil Akhir' : 'Rajab';
+            // Align fallback dummy Hijri dates with official KHGT 1448 H (1 Rajab = 2026-12-10, 30 days)
+            // and never overwrite already-synced official KHGT records.
+            $existingOfficial = CalendarDay::query()
+                ->forMosque($mosque->id)
+                ->whereDate('gregorian_date', $dateStr)
+                ->where('source', 'khgt')
+                ->first();
 
-            CalendarDay::query()->updateOrCreate(
-                [
-                    'mosque_id' => $mosque->id,
-                    'gregorian_date' => $dateStr,
-                ],
-                [
-                    'hijri_date' => sprintf('%d %s 1448 H', $hijriDay, $hijriMonthName),
-                    'hijri_day' => $hijriDay,
-                    'hijri_month' => $hijriMonth,
-                    'hijri_month_name' => $hijriMonthName,
-                    'hijri_year' => 1448,
-                    'source' => 'khgt',
-                    'source_payload' => ['source' => 'dummy_testing_fixture'],
-                    'verified_at' => now()->utc(),
-                ]
-            );
+            if ($existingOfficial === null || ($existingOfficial->source_payload['source'] ?? null) === 'dummy_testing_fixture') {
+                $rajabStart = CarbonImmutable::parse('2026-12-10', $tz)->startOfDay();
+                $daysSinceRajab1 = (int) $rajabStart->diffInDays($localDay, false);
+
+                if ($daysSinceRajab1 >= 0 && $daysSinceRajab1 < 30) {
+                    $hijriDay = $daysSinceRajab1 + 1;
+                    $hijriMonth = 7;
+                    $hijriMonthName = 'Rajab';
+                } elseif ($daysSinceRajab1 >= 30 && $daysSinceRajab1 < 60) {
+                    $hijriDay = $daysSinceRajab1 - 29;
+                    $hijriMonth = 8;
+                    $hijriMonthName = 'Syaban';
+                } else {
+                    $hijriDay = (($dayOffset + 9) % 29) + 1;
+                    $hijriMonth = 7;
+                    $hijriMonthName = 'Rajab';
+                }
+
+                CalendarDay::query()->updateOrCreate(
+                    [
+                        'mosque_id' => $mosque->id,
+                        'gregorian_date' => $dateStr,
+                        'source' => 'khgt',
+                    ],
+                    [
+                        'hijri_date' => sprintf('%d %s 1448 H', $hijriDay, $hijriMonthName),
+                        'hijri_day' => $hijriDay,
+                        'hijri_month' => $hijriMonth,
+                        'hijri_month_name' => $hijriMonthName,
+                        'hijri_year' => 1448,
+                        'source_payload' => ['source' => 'dummy_testing_fixture'],
+                        'verified_at' => now()->utc(),
+                    ]
+                );
+            }
         }
     }
 
@@ -942,6 +966,25 @@ class DummyTestingDataSeeder extends Seeder
 
             $this->reportService->approveAndPublish($report, $superAdmin);
         }
+
+        // Manual monthly balance summary + perpetual closing balance (independent from Buku Kas)
+        $currentYear = (int) $todayLocal->format('Y');
+        $currentMonth = (int) $todayLocal->format('n');
+        $currentMonthName = FinanceAnnualSummary::MONTH_NAMES[$currentMonth] ?? 'Desember';
+
+        FinanceAnnualSummary::query()->updateOrCreate(
+            ['mosque_id' => $mosque->id, 'year' => $currentYear, 'month' => $currentMonth],
+            [
+                'title' => "Rekap Kas {$currentMonthName} {$currentYear}",
+                'total_income' => '22200000.00',
+                'total_expense' => '6880000.00',
+                'closing_balance' => '96750000.00',
+                'notes' => 'Saldo akhir bersifat perpetual berdasarkan perhitungan manual Bendahara.',
+                'show_on_tv' => true,
+                'created_by' => $treasurer->id,
+                'updated_by' => $treasurer->id,
+            ]
+        );
 
         DonationInstruction::query()->updateOrCreate(
             [

@@ -80,6 +80,7 @@ class AdminNavigation
                 'default_open' => false,
                 'items' => [
                     ['route' => 'admin.finance.entries.index', 'active' => 'admin.finance.entries.*', 'label' => __('masjid.nav.finance_entries'), 'icon' => 'receipt', 'show' => $can('finance.manage')],
+                    ['route' => 'admin.finance.annual-summaries.index', 'active' => 'admin.finance.annual-summaries.*', 'label' => __('masjid.nav.finance_annual_summaries'), 'icon' => 'wallet', 'show' => $can('finance.manage')],
                     ['route' => 'admin.finance.reports.index', 'active' => 'admin.finance.reports.*', 'label' => __('masjid.nav.finance_reports'), 'icon' => 'receipt', 'show' => $can('finance.report') || $can('finance.view_aggregate')],
                     ['route' => 'admin.finance.accounts.index', 'active' => 'admin.finance.accounts.*', 'label' => __('masjid.nav.fund_accounts'), 'icon' => 'wallet', 'show' => $can('finance.manage')],
                     ['route' => 'admin.finance.donation-instructions.index', 'active' => 'admin.finance.donation-instructions.*', 'label' => __('masjid.nav.donation_instructions'), 'icon' => 'qr', 'show' => $can('donation.manage') || $can('donation.approve') || $can('finance.view_aggregate')],

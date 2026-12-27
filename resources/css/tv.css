@@ -56,14 +56,11 @@
     --color-passed-ink: #516885;
     --color-passed-accent: #9AB0C9;
 
-    --color-ticker-bg: #C43E2B;
-    --color-ticker-ink: #FFFFFF;
-    --color-ticker-border: #FFD036;
-    --color-ticker-badge-bg: #FFD036;
-    --color-ticker-badge-ink: #10233F;
-
-    --color-quote-bg: #133158;
-    --color-quote-ink: #F2F7FD;
+    --color-ticker-bg: #132B4F;
+    --color-ticker-ink: #E6F0FC;
+    --color-ticker-border: rgba(255, 255, 255, 0.2);
+    --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+    --color-ticker-badge-ink: #F2D879;
 
     --color-border-subtle: #C2D4EA;
     --color-border-strong: #8FA9C9;
@@ -136,14 +133,11 @@
         --color-passed-ink: #3E587A;
         --color-passed-accent: #7A98BF;
 
-        --color-ticker-bg: #D1432E;
-        --color-ticker-ink: #FFFFFF;
-        --color-ticker-border: #FFC929;
-        --color-ticker-badge-bg: #FFC929;
-        --color-ticker-badge-ink: #0E2340;
-
-        --color-quote-bg: #102952;
-        --color-quote-ink: #EEF5FF;
+        --color-ticker-bg: #0D203E;
+        --color-ticker-ink: #E6F0FC;
+        --color-ticker-border: rgba(255, 255, 255, 0.18);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F2D879;
 
         --color-border-subtle: #A8C1E3;
         --color-border-strong: #7E9FCA;
@@ -208,14 +202,11 @@
         --color-passed-ink: #5A6467;
         --color-passed-accent: #BEB29B;
 
-        --color-ticker-bg: #C44B27;
-        --color-ticker-ink: #FFFDF8;
-        --color-ticker-border: #FFD36B;
-        --color-ticker-badge-bg: #FFD36B;
-        --color-ticker-badge-ink: #0A3E3E;
-
-        --color-quote-bg: #0A4648;
-        --color-quote-ink: #FBF6EC;
+        --color-ticker-bg: #0A4648;
+        --color-ticker-ink: #F2F7F6;
+        --color-ticker-border: rgba(255, 255, 255, 0.2);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F5D993;
 
         --color-border-subtle: #D8CAAF;
         --color-border-strong: #B8A586;
@@ -272,14 +263,11 @@
         --color-passed-ink: #3B6265;
         --color-passed-accent: #6FA6A2;
 
-        --color-ticker-bg: #C84A29;
-        --color-ticker-ink: #FFFDF8;
-        --color-ticker-border: #F7B538;
-        --color-ticker-badge-bg: #F7B538;
-        --color-ticker-badge-ink: #0A3A3D;
-
-        --color-quote-bg: #0A4145;
-        --color-quote-ink: #F4FBF9;
+        --color-ticker-bg: #08363A;
+        --color-ticker-ink: #ECF6F5;
+        --color-ticker-border: rgba(255, 255, 255, 0.18);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F5D993;
 
         --color-border-subtle: #9FD0CB;
         --color-border-strong: #73B0AA;
@@ -344,14 +332,11 @@
         --color-passed-ink: #566B63;
         --color-passed-accent: #ADB8B2;
 
-        --color-ticker-bg: #8E2924;
-        --color-ticker-ink: #FFFDF7;
-        --color-ticker-border: #F4B944;
-        --color-ticker-badge-bg: #F4B944;
-        --color-ticker-badge-ink: #182C25;
-
-        --color-quote-bg: #1D4B3C;
-        --color-quote-ink: #F8F5EB;
+        --color-ticker-bg: #1B4739;
+        --color-ticker-ink: #EDF5F1;
+        --color-ticker-border: rgba(255, 255, 255, 0.2);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F4D582;
 
         --color-border-subtle: #CEC9B4;
         --color-border-strong: #ACA58C;
@@ -408,14 +393,11 @@
         --color-passed-ink: #3D6152;
         --color-passed-accent: #73A38E;
 
-        --color-ticker-bg: #A82E2B;
-        --color-ticker-ink: #FFFDF7;
-        --color-ticker-border: #F7BE3B;
-        --color-ticker-badge-bg: #F7BE3B;
-        --color-ticker-badge-ink: #133126;
-
-        --color-quote-bg: #133E30;
-        --color-quote-ink: #F3FAF6;
+        --color-ticker-bg: #113428;
+        --color-ticker-ink: #EAF5F0;
+        --color-ticker-border: rgba(255, 255, 255, 0.18);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F4D582;
 
         --color-border-subtle: #A3CCB9;
         --color-border-strong: #76AC94;
@@ -480,14 +462,11 @@
         --color-passed-ink: #645347;
         --color-passed-accent: #BAA794;
 
-        --color-ticker-bg: #236B5E;
-        --color-ticker-ink: #FFFDF8;
-        --color-ticker-border: #F5B841;
-        --color-ticker-badge-bg: #F5B841;
-        --color-ticker-badge-ink: #291B13;
-
-        --color-quote-bg: #3E281B;
-        --color-quote-ink: #FFF6EA;
+        --color-ticker-bg: #3B2519;
+        --color-ticker-ink: #F7EFE5;
+        --color-ticker-border: rgba(255, 255, 255, 0.2);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F7D17E;
 
         --color-border-subtle: #D5C5AF;
         --color-border-strong: #B6A188;
@@ -544,14 +523,11 @@
         --color-passed-ink: #5E4A3B;
         --color-passed-accent: #A3886D;
 
-        --color-ticker-bg: #1D7368;
-        --color-ticker-ink: #FFFDF8;
-        --color-ticker-border: #F7B733;
-        --color-ticker-badge-bg: #F7B733;
-        --color-ticker-badge-ink: #2B1A11;
-
-        --color-quote-bg: #3E2417;
-        --color-quote-ink: #FFF6E9;
+        --color-ticker-bg: #2E1C12;
+        --color-ticker-ink: #F5ECE2;
+        --color-ticker-border: rgba(255, 255, 255, 0.18);
+        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
+        --color-ticker-badge-ink: #F7D17E;
 
         --color-border-subtle: #CEB397;
         --color-border-strong: #AC8B6A;
@@ -642,11 +618,52 @@
 }
 
 .tv-header-clock-box {
-    padding: calc(0.3 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    gap: calc(0.7 * var(--tv-u));
+    padding: calc(0.32 * var(--tv-u)) calc(0.95 * var(--tv-u));
     border-radius: var(--tv-radius-md);
     background-color: rgba(255, 255, 255, 0.12);
     border: var(--tv-hairline) solid rgba(255, 255, 255, 0.22);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.tv-analog-clock {
+    width: calc(4.2 * var(--tv-u));
+    height: calc(4.2 * var(--tv-u));
+    overflow: visible;
+}
+
+.tv-analog-face {
+    fill: rgba(255, 255, 255, 0.1);
+    stroke: var(--color-header-accent);
+    stroke-width: 2.3;
+}
+
+.tv-analog-tick-major {
+    stroke: var(--color-header-accent);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.tv-analog-tick-minor {
+    stroke: rgba(255, 255, 255, 0.58);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+}
+
+.tv-analog-hand-hour {
+    stroke: var(--color-header-ink);
+    stroke-width: 3.1;
+    stroke-linecap: round;
+}
+
+.tv-analog-hand-minute {
+    stroke: var(--color-header-ink);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.tv-analog-pivot {
+    fill: var(--color-header-accent);
 }
 
 .tv-header-brand {
@@ -677,7 +694,7 @@
 }
 
 .tv-clock {
-    font-size: calc(4.95 * var(--tv-u));
+    font-size: calc(4.4 * var(--tv-u));
     letter-spacing: 0.03em;
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
 }
@@ -704,14 +721,10 @@
     line-height: 1.16;
 }
 
-.tv-date {
+.tv-date,
+.tv-hijri {
     font-size: calc(1.75 * var(--tv-u));
     line-height: 1.14;
-}
-
-.tv-hijri {
-    font-size: calc(1.42 * var(--tv-u));
-    line-height: 1.16;
 }
 
 /* 2. Elevated Main Slide Stage Card */
@@ -728,53 +741,7 @@
 }
 
 .tv-slide-content {
-    padding: calc(1.15 * var(--tv-u)) calc(1.9 * var(--tv-u)) calc(0.6 * var(--tv-u));
-}
-
-.tv-slide-footer {
-    padding: calc(0.45 * var(--tv-u)) calc(1.9 * var(--tv-u));
-    gap: calc(1 * var(--tv-u));
-    background-color: var(--color-surface-subtle);
-    border-top: var(--tv-hairline) solid var(--color-border-subtle);
-}
-
-.tv-slide-footer-meta {
-    gap: calc(1 * var(--tv-u));
-}
-
-.tv-slide-dots {
-    gap: calc(0.48 * var(--tv-u));
-}
-
-.tv-slide-dot {
-    height: calc(0.58 * var(--tv-u));
-    width: calc(0.58 * var(--tv-u));
-    background-color: var(--color-border-strong);
-}
-
-.tv-slide-dot-active {
-    width: calc(1.9 * var(--tv-u));
-    background-color: var(--color-brand-primary);
-}
-
-.tv-slide-category {
-    display: inline-flex;
-    align-items: center;
-    padding: calc(0.26 * var(--tv-u)) calc(0.95 * var(--tv-u));
-    border-radius: 9999px;
-    background-color: var(--color-brand-primary);
-    color: var(--color-brand-on-primary);
-    font-size: calc(0.96 * var(--tv-u));
-    letter-spacing: 0.05em;
-}
-
-.tv-slide-counter {
-    font-size: calc(1.06 * var(--tv-u));
-    color: var(--color-ink-primary);
-    padding: calc(0.2 * var(--tv-u)) calc(0.7 * var(--tv-u));
-    border-radius: 9999px;
-    background-color: var(--color-surface);
-    border: var(--tv-hairline) solid var(--color-border-subtle);
+    padding: calc(1.15 * var(--tv-u)) calc(1.9 * var(--tv-u));
 }
 
 .tv-is-poster .tv-slide-stage {
@@ -800,7 +767,7 @@
     box-shadow: 0 6px 18px rgba(10, 25, 48, 0.14);
 }
 
-/* 3. Separated 7-Card Prayer Times Dock with Full-Box Watermark Icons */
+/* 3. Separated 7-Card Prayer Times Dock */
 .tv-prayer-strip {
     background-color: var(--strip-dock-bg);
     border-top: var(--tv-hairline) solid var(--color-border-strong);
@@ -837,28 +804,6 @@
 .tv-prayer-tone-ashar { --prayer-accent: var(--color-prayer-ashar); }
 .tv-prayer-tone-maghrib { --prayer-accent: var(--color-prayer-maghrib); }
 .tv-prayer-tone-isya { --prayer-accent: var(--color-prayer-isya); }
-
-/* Full-box cropped transparent background icon watermark */
-.tv-prayer-card-bg-icon {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    pointer-events: none;
-    color: var(--prayer-accent);
-    opacity: 0.16;
-}
-
-.tv-prayer-bg-svg {
-    width: 118%;
-    height: 118%;
-    flex-shrink: 0;
-    display: block;
-    transform: translateY(4%);
-}
 
 .tv-prayer-card-body {
     gap: calc(0.14 * var(--tv-u));
@@ -912,7 +857,7 @@
     background-color: var(--prayer-accent);
 }
 
-/* Passed prayer cards — calm muted tone, icon watermark softer */
+/* Passed prayer cards — calm muted tone */
 .tv-prayer-card-passed {
     background-color: var(--color-passed-bg);
     background-image: none;
@@ -920,11 +865,6 @@
     border-color: var(--color-border-subtle);
     border-top-color: var(--color-passed-accent);
     box-shadow: none;
-}
-
-.tv-prayer-card-passed .tv-prayer-card-bg-icon {
-    color: var(--color-passed-ink);
-    opacity: 0.1;
 }
 
 .tv-prayer-card-passed .tv-prayer-card-slot {
@@ -948,11 +888,6 @@
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), 0 0 0 calc(0.14 * var(--tv-u)) rgba(255, 255, 255, 0.28);
     padding: calc(0.32 * var(--tv-u)) calc(0.6 * var(--tv-u)) calc(0.46 * var(--tv-u));
     transform: translateY(calc(-0.32 * var(--tv-u)));
-}
-
-.tv-prayer-card-next .tv-prayer-card-bg-icon {
-    color: var(--color-on-highlight);
-    opacity: 0.14;
 }
 
 .tv-prayer-card-next .tv-prayer-status-pill {
@@ -994,11 +929,6 @@
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3), 0 0 0 calc(0.14 * var(--tv-u)) rgba(255, 255, 255, 0.25);
     padding: calc(0.32 * var(--tv-u)) calc(0.6 * var(--tv-u)) calc(0.46 * var(--tv-u));
     transform: translateY(calc(-0.32 * var(--tv-u)));
-}
-
-.tv-prayer-card-current .tv-prayer-card-bg-icon {
-    color: var(--color-on-current);
-    opacity: 0.16;
 }
 
 .tv-prayer-card-current .tv-prayer-status-pill {
@@ -1157,17 +1087,73 @@
 }
 
 .tv-fin-desc {
-    max-width: 24ch;
+    max-width: 30ch;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.25;
 }
 
-.tv-fin-total {
-    padding: calc(0.52 * var(--tv-u)) calc(0.95 * var(--tv-u));
-    background-color: var(--color-surface-subtle);
-    border-top: calc(0.14 * var(--tv-u)) solid var(--color-border-strong);
+/* Slide #2a: Standalone Rekap Saldo (Monthly Income/Expense + Perpetual Closing Balance) */
+.tv-fin-balance-card {
+    border-radius: var(--tv-radius-md);
+    border: var(--tv-hairline) solid var(--color-border-strong);
+    padding: calc(1.35 * var(--tv-u)) calc(1.15 * var(--tv-u));
+    gap: calc(0.55 * var(--tv-u));
+    box-shadow: 0 6px 18px rgba(10, 25, 48, 0.1);
+}
+
+.tv-fin-balance-income {
+    border-top: calc(0.42 * var(--tv-u)) solid var(--color-success-fg);
+}
+
+.tv-fin-balance-expense {
+    border-top: calc(0.42 * var(--tv-u)) solid var(--color-danger-fg);
+}
+
+.tv-fin-balance-closing {
+    border-color: transparent;
+    border-top: calc(0.42 * var(--tv-u)) solid var(--color-header-accent);
+    box-shadow: 0 8px 22px rgba(10, 25, 48, 0.18);
+}
+
+.tv-fin-balance-label {
+    font-size: calc(1.62 * var(--tv-u));
+    font-weight: 800;
+    line-height: 1.16;
+}
+
+.tv-fin-balance-period {
     font-size: calc(1.18 * var(--tv-u));
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.tv-fin-balance-amount {
+    font-size: clamp(2rem, calc(3.05 * var(--tv-u)), 6.2rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    word-break: break-word;
+}
+
+.tv-fin-balance-note {
+    font-size: calc(1.02 * var(--tv-u));
+    line-height: 1.25;
+}
+
+.tv-adhan-audio-hint {
+    margin-top: calc(1.2 * var(--tv-u));
+    padding: calc(0.55 * var(--tv-u)) calc(1.25 * var(--tv-u));
+    border-radius: 9999px;
+    border: 2px solid var(--color-brand-primary);
+    background-color: var(--color-surface-subtle);
+    color: var(--color-brand-primary);
+    font-size: calc(1.05 * var(--tv-u));
+    font-weight: 700;
+    cursor: pointer;
 }
 
 /* Slide #3 & #4: Kultum Schedule Table */
@@ -1320,24 +1306,24 @@
     border: var(--tv-hairline) solid var(--color-border-strong);
 }
 
-/* 4. Running Text Ticker (with INFO pill badge) & Quote Bar */
+/* 4. Calm Running Text Ticker (with soft INFO pill badge) */
 .tv-footer {
     gap: calc(1.0 * var(--tv-u));
     padding-inline: calc(1.1 * var(--tv-u)) calc(1.8 * var(--tv-u));
-    border-top: calc(0.24 * var(--tv-u)) solid var(--color-ticker-border);
+    border-top: var(--tv-hairline) solid var(--color-ticker-border);
     font-size: calc(1.38 * var(--tv-u));
     line-height: 1.2;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .tv-ticker-badge {
-    padding: calc(0.28 * var(--tv-u)) calc(0.95 * var(--tv-u));
+    padding: calc(0.26 * var(--tv-u)) calc(0.9 * var(--tv-u));
     border-radius: 9999px;
     background-color: var(--color-ticker-badge-bg);
     color: var(--color-ticker-badge-ink);
-    font-size: calc(1.04 * var(--tv-u));
+    border: var(--tv-hairline) solid rgba(255, 255, 255, 0.16);
+    font-size: calc(1.0 * var(--tv-u));
     line-height: 1.1;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
 .tv-footer-sm {
@@ -1350,16 +1336,6 @@
 
 .tv-footer-lg {
     font-size: calc(1.65 * var(--tv-u));
-}
-
-.tv-quote-bar {
-    padding-inline: calc(2.2 * var(--tv-u));
-    border-top: calc(0.14 * var(--tv-u)) solid rgba(255, 255, 255, 0.18);
-}
-
-.tv-quote-text {
-    font-size: calc(1.26 * var(--tv-u));
-    line-height: 1.2;
 }
 
 .tv-overlay {
@@ -1500,11 +1476,6 @@
     background-color: rgba(6, 14, 26, 0.28);
 }
 
-.tv-shell[data-mode='public'] .tv-slide-footer {
-    background-color: rgba(8, 20, 38, 0.24);
-    border-top: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
-}
-
 .tv-shell[data-mode='public'] .tv-card-pad {
     border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.68);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.3);
@@ -1517,6 +1488,7 @@
 
 .tv-shell[data-mode='public'] .tv-upcoming-box,
 .tv-shell[data-mode='public'] .tv-fin-panel,
+.tv-shell[data-mode='public'] .tv-fin-balance-card,
 .tv-shell[data-mode='public'] .tv-kultum-table-wrap,
 .tv-shell[data-mode='public'] .tv-arabic-box,
 .tv-shell[data-mode='public'] .tv-slide-poster,
@@ -1556,7 +1528,7 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.34);
 }
 
-.tv-shell[data-mode='public'] .tv-slide-category,
+.tv-shell[data-mode='public'] .tv-fin-balance-closing,
 .tv-shell[data-mode='public'] .tv-fin-balance-pill,
 .tv-shell[data-mode='public'] .tv-slide-pill,
 .tv-shell[data-mode='public'] .tv-ramadan-badge-now,
@@ -1565,22 +1537,6 @@
     text-shadow: none;
     border: var(--tv-outline-thin) solid rgba(15, 35, 64, 0.32);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
-}
-
-.tv-shell[data-mode='public'] .tv-slide-counter {
-    background-color: rgba(8, 20, 38, 0.36);
-    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.62);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-    color: #FFFFFF;
-}
-
-.tv-shell[data-mode='public'] .tv-slide-dot {
-    background-color: rgba(255, 255, 255, 0.62);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-}
-
-.tv-shell[data-mode='public'] .tv-slide-dot-active {
-    background-color: var(--color-header-accent);
 }
 
 /* Developer-only TV Slide Debug Panel & Hidden Slide Indicator (active only when MASJID_TV_DEBUG_SLIDES=true & non-production) */
@@ -1739,6 +1695,10 @@
 
 .tv-debug-btn-accent:hover {
     background-color: #B45309;
+}
+
+.tv-debug-btn-full {
+    width: 100%;
 }
 
 .tv-debug-hint {

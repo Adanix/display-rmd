@@ -69,7 +69,7 @@ class PrayerRule extends Model
             'longitude' => config('masjid.khgt.default_longitude'),
             'timezone' => config('masjid.default_timezone', 'Asia/Jakarta'),
             'calculation_method' => 'khgt_muhammadiyah',
-            'hijri_rollover_policy' => 'civil_midnight',
+            'hijri_rollover_policy' => 'after_maghrib',
             'correction_minutes' => [
                 'imsak' => 0,
                 'subuh' => 0,

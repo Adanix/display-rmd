@@ -51,12 +51,14 @@ class SecurityAndRbacTest extends TestCase
 
         // Content Editor cannot access finance ledger, finance reports, users, or emergency overrides
         $this->actingAs($this->editor)->get(route('admin.finance.entries.index'))->assertForbidden();
+        $this->actingAs($this->editor)->get(route('admin.finance.annual-summaries.index'))->assertForbidden();
         $this->actingAs($this->editor)->get(route('admin.finance.reports.index'))->assertForbidden();
         $this->actingAs($this->editor)->get(route('admin.users.index'))->assertForbidden();
         $this->actingAs($this->editor)->post(route('admin.emergency-overrides.store'), [])->assertForbidden();
 
         // Treasurer cannot manage users or trigger critical emergencies, but CAN access finance ledger
         $this->actingAs($this->treasurer)->get(route('admin.finance.entries.index'))->assertOk();
+        $this->actingAs($this->treasurer)->get(route('admin.finance.annual-summaries.index'))->assertOk();
         $this->actingAs($this->treasurer)->get(route('admin.users.index'))->assertForbidden();
         $this->actingAs($this->treasurer)->post(route('admin.emergency-overrides.store'), [])->assertForbidden();
 
@@ -65,6 +67,7 @@ class SecurityAndRbacTest extends TestCase
         $this->actingAs($this->takmir)->get(route('admin.display.index'))->assertOk();
         $this->actingAs($this->takmir)->get(route('admin.friday-schedules.index'))->assertOk();
         $this->actingAs($this->takmir)->get(route('admin.finance.entries.index'))->assertForbidden();
+        $this->actingAs($this->takmir)->get(route('admin.finance.annual-summaries.index'))->assertForbidden();
         $this->actingAs($this->takmir)->get(route('admin.finance.reports.index'))->assertForbidden();
         $this->actingAs($this->takmir)->get(route('admin.audit-logs.index'))->assertForbidden();
         $this->actingAs($this->takmir)->get(route('admin.users.index'))->assertForbidden();
@@ -166,6 +169,7 @@ class SecurityAndRbacTest extends TestCase
             'admin.media.index',
             'admin.finance.accounts.index',
             'admin.finance.entries.index',
+            'admin.finance.annual-summaries.index',
             'admin.finance.reports.index',
             'admin.finance.donation-instructions.index',
             'admin.ramadan.index',

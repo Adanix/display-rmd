@@ -14,6 +14,7 @@ class DisplaySetting extends Model
     /** @var list<string> */
     public const SLIDE_TYPES = [
         'friday_schedule',
+        'finance_balance',
         'finance_summary',
         'kultum_malam_ahad',
         'kultum_jumat_pagi',
@@ -36,6 +37,7 @@ class DisplaySetting extends Model
     /** @var list<string> */
     public const CORE_SLIDE_TYPES = [
         'friday_schedule',
+        'finance_balance',
         'finance_summary',
         'kultum_malam_ahad',
         'kultum_jumat_pagi',

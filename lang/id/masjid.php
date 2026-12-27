@@ -34,6 +34,7 @@ return [
         'group_finance' => 'Keuangan',
         'fund_accounts' => 'Rekening Dana',
         'finance_entries' => 'Buku Kas',
+        'finance_annual_summaries' => 'Rekap Saldo',
         'finance_reports' => 'Laporan Keuangan',
         'donation_instructions' => 'QRIS & Rekening Donasi',
         'group_seasonal' => 'Program Musiman',
@@ -91,6 +92,7 @@ return [
 
     'slide_types' => [
         'friday_schedule' => 'Jadwal Sholat Jumat',
+        'finance_balance' => 'Rekap Saldo',
         'finance_summary' => 'Laporan Keuangan',
         'kultum_malam_ahad' => 'Kultum Malam Ahad',
         'kultum_jumat_pagi' => 'Kultum Jumat Pagi',
@@ -112,7 +114,8 @@ return [
 
     'slide_type_descriptions' => [
         'friday_schedule' => 'Slide #1: Jadwal petugas Sholat Jumat (Imam & Khatib, Muadzin, Tanggal).',
-        'finance_summary' => 'Slide #2: Tabel pemasukan & pengeluaran 5 transaksi terbaru beserta total kas.',
+        'finance_balance' => 'Slide #2a: Total pemasukan & pengeluaran bulanan serta saldo akhir perpetual (input manual Bendahara). Tampil sebelum Laporan Keuangan.',
+        'finance_summary' => 'Slide #2b: Tabel simpel 5 transaksi pemasukan & 5 pengeluaran terbaru.',
         'kultum_malam_ahad' => "Slide #3: Daftar penceramah & tanggal kultum malam Ahad ba'da Maghrib.",
         'kultum_jumat_pagi' => "Slide #4: Daftar penceramah & tanggal kultum Jumat pagi ba'da Subuh.",
         'phbi_countdown' => 'Slide #5: Hitung mundur menuju Hari Besar Islam resmi (PHBI).',
@@ -386,6 +389,13 @@ return [
         'income' => 'Pemasukan',
         'expense' => 'Pengeluaran',
         'closing_balance' => 'Saldo Akhir',
+        'total_income_label' => 'Total Pemasukan',
+        'total_expense_label' => 'Total Pengeluaran',
+        'current_year_badge' => 'Tahun Ini',
+        'current_month_badge' => 'Bulan Ini',
+        'previous_year_label' => 'Tahun Kemarin',
+        'annual_year_prefix' => 'Tahun',
+        'annual_comparison_title' => 'Perbandingan Tahun Sebelumnya',
         'received_cows' => 'Jumlah Sapi Diterima',
         'cows_unit' => 'Ekor',
         'target_label' => 'Target',

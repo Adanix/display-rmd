@@ -6,14 +6,17 @@ use App\Enums\FinanceEntryStatus;
 use App\Enums\FinanceEntryType;
 use App\Http\Controllers\Controller;
 use App\Models\FinanceEntry;
+use App\Models\FinanceReport;
 use App\Models\FundAccount;
-use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Finance\FinanceLedgerService;
+use App\Services\Finance\FinanceReportService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -23,6 +26,7 @@ class FinanceEntryController extends Controller
 {
     public function __construct(
         private readonly FinanceLedgerService $ledgerService,
+        private readonly FinanceReportService $reportService,
         private readonly DisplaySnapshotService $snapshotService,
     ) {}
 
@@ -53,13 +57,11 @@ class FinanceEntryController extends Controller
             ->withQueryString();
 
         $accounts = FundAccount::query()->forMosque($mosque->id)->orderBy('name')->get();
-        $receiptMedia = MediaAsset::query()->forMosque($mosque->id)->where('kind', 'receipt')->orderByDesc('created_at')->limit(30)->get();
 
         return view('admin.finance.entries', [
             'entries' => $entries,
             'accounts' => $accounts,
             'activeAccounts' => $accounts->where('is_active', true),
-            'receiptMedia' => $receiptMedia,
         ]);
     }
 
@@ -71,31 +73,48 @@ class FinanceEntryController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'fund_account_id' => ['required', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
+            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
             'entry_type' => ['required', Rule::in([FinanceEntryType::Income->value, FinanceEntryType::Expense->value, FinanceEntryType::OpeningBalance->value])],
             'amount' => ['required', 'string', 'max:32'],
             'occurred_at' => ['required', 'date'],
             'reference' => ['nullable', 'string', 'max:100'],
             'description' => ['required', 'string', 'max:240'],
-            'counterparty_label' => ['nullable', 'string', 'max:160'],
-            'public_donor_consent' => ['nullable', 'boolean'],
-            'attachment_media_id' => ['nullable', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
-            'post_immediately' => ['nullable', 'boolean'],
         ]);
 
         try {
-            $entry = $this->ledgerService->createDraft($mosque, $validated, $user);
+            $fundAccountId = isset($validated['fund_account_id']) && $validated['fund_account_id'] !== ''
+                ? (string) $validated['fund_account_id']
+                : $this->resolveDefaultFundAccount($mosque, $user)->id;
 
-            if ($request->boolean('post_immediately') && $user->hasPermission('finance.post', $mosque->id)) {
-                $entry = $this->ledgerService->postDraft($entry, $user);
+            $payload = [
+                ...$validated,
+                'fund_account_id' => $fundAccountId,
+                'counterparty_label' => null,
+                'public_donor_consent' => false,
+                'attachment_media_id' => null,
+            ];
+
+            if ($user->hasPermission('finance.post', $mosque->id)) {
+                $entry = DB::transaction(function () use ($mosque, $payload, $user): FinanceEntry {
+                    $draft = $this->ledgerService->createDraft($mosque, $payload, $user);
+
+                    return $this->ledgerService->postDraft($draft, $user);
+                });
+
+                $this->ensurePublishedReportExists($mosque, $entry, $user);
                 $this->snapshotService->publish($mosque, $user);
-                $msg = $entry->entry_type === FinanceEntryType::Expense
-                    ? __('masjid.messages.expense_posted')
-                    : __('masjid.messages.income_posted');
+
+                $msg = match ($entry->entry_type) {
+                    FinanceEntryType::Expense => __('masjid.messages.expense_posted'),
+                    FinanceEntryType::Income => __('masjid.messages.income_posted'),
+                    default => __('masjid.messages.published_live'),
+                };
 
                 return redirect()->route('admin.finance.entries.index')->with('status', $msg);
             }
+
+            $this->ledgerService->createDraft($mosque, $payload, $user);
 
             return redirect()->route('admin.finance.entries.index')->with('status', __('masjid.messages.saved'));
         } catch (Throwable $e) {
@@ -116,7 +135,7 @@ class FinanceEntryController extends Controller
         }
 
         $validated = $request->validate([
-            'fund_account_id' => ['required', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
+            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
             'entry_type' => ['required', Rule::in([FinanceEntryType::Income->value, FinanceEntryType::Expense->value, FinanceEntryType::OpeningBalance->value])],
             'amount' => ['required', 'string', 'max:32'],
             'occurred_at' => ['required', 'date'],
@@ -125,6 +144,10 @@ class FinanceEntryController extends Controller
             'counterparty_label' => ['nullable', 'string', 'max:160'],
             'public_donor_consent' => ['nullable', 'boolean'],
         ]);
+
+        if (! isset($validated['fund_account_id']) || $validated['fund_account_id'] === '') {
+            unset($validated['fund_account_id']);
+        }
 
         $this->ledgerService->updateDraft($entry, $validated, $user);
 
@@ -192,5 +215,70 @@ class FinanceEntryController extends Controller
         } catch (ConflictHttpException $e) {
             abort(409, $e->getMessage());
         }
+    }
+
+    private function resolveDefaultFundAccount(Mosque $mosque, User $actor): FundAccount
+    {
+        $account = FundAccount::query()
+            ->forMosque($mosque->id)
+            ->where('is_active', true)
+            ->orderByRaw("CASE WHEN code = 'KAS-OPS' THEN 0 WHEN category = 'operational' THEN 1 ELSE 2 END")
+            ->orderBy('name')
+            ->first();
+
+        if ($account !== null) {
+            return $account;
+        }
+
+        $hasAnyAccount = FundAccount::query()->forMosque($mosque->id)->exists();
+
+        if (! $hasAnyAccount) {
+            return FundAccount::query()->create([
+                'mosque_id' => $mosque->id,
+                'code' => 'KAS-OPS',
+                'name' => 'Kas Operasional / Takmir',
+                'category' => 'operational',
+                'is_active' => true,
+                'show_on_tv' => true,
+                'created_by' => $actor->id,
+            ]);
+        }
+
+        throw new ConflictHttpException('Tidak ada rekening dana aktif. Aktifkan minimal satu rekening dana terlebih dahulu.');
+    }
+
+    private function ensurePublishedReportExists(Mosque $mosque, FinanceEntry $entry, User $actor): void
+    {
+        if (! $actor->hasPermission('finance.report', $mosque->id)) {
+            return;
+        }
+
+        $hasPublishedReport = FinanceReport::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->whereNotNull('approved_at')
+            ->exists();
+
+        if ($hasPublishedReport) {
+            return;
+        }
+
+        $tz = $mosque->timezone ?: 'Asia/Jakarta';
+        $occurredLocal = CarbonImmutable::instance($entry->occurred_at)->setTimezone($tz);
+        $periodStart = $occurredLocal->startOfMonth();
+        $periodEnd = $occurredLocal->endOfMonth();
+        $periodLabel = 'Laporan Kas '.$periodStart->locale('id')->translatedFormat('F Y');
+
+        $report = $this->reportService->generateReport(
+            mosque: $mosque,
+            account: null,
+            periodType: 'monthly',
+            periodLabel: $periodLabel,
+            periodStart: $periodStart,
+            periodEnd: $periodEnd,
+            actor: $actor,
+        );
+
+        $this->reportService->approveAndPublish($report, $actor);
     }
 }

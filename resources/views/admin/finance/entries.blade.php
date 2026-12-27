@@ -5,41 +5,97 @@
 @section('content')
     <x-admin.page-header
         :title="__('masjid.nav.finance_entries')"
-        description="Slide #2 TV otomatis mengambil 5 transaksi Pemasukan & 5 transaksi Pengeluaran terbaru berstatus diposting beserta total keseluruhan. Entri diposting bersifat permanen; perbaikan melalui pembalikan (reversal)."
+        description="Transaksi yang disimpan langsung diposting dan tampil di Slide Tabel Kas TV (5 Pemasukan & 5 Pengeluaran terbaru yang simpel). Rekap Total & Saldo Akhir tahunan dikelola manual di menu Rekap Saldo Tahunan. Entri diposting bersifat permanen; perbaikan melalui pembalikan (reversal)."
     >
         <x-slot:actions>
+            <x-ui.button variant="secondary" :href="route('admin.finance.annual-summaries.index')">{{ __('masjid.nav.finance_annual_summaries') }}</x-ui.button>
             <x-ui.button variant="secondary" :href="route('admin.finance.reports.index')">{{ __('masjid.nav.finance_reports') }}</x-ui.button>
         </x-slot:actions>
     </x-admin.page-header>
 
     <x-admin.form-section title="Catat Entri Kas Baru">
-        <form method="POST" action="{{ route('admin.finance.entries.store') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <form
+            method="POST"
+            action="{{ route('admin.finance.entries.store') }}"
+            x-data="{
+                entryType: @js(old('entry_type', 'income')),
+                descriptionLabel() {
+                    if (this.entryType === 'expense') {
+                        return 'Nama Pengeluaran';
+                    }
+                    if (this.entryType === 'opening_balance') {
+                        return 'Keterangan Saldo Awal';
+                    }
+                    return 'Nama Pemasukan';
+                },
+                descriptionPlaceholder() {
+                    if (this.entryType === 'expense') {
+                        return 'Misal: Bayar listrik & air';
+                    }
+                    if (this.entryType === 'opening_balance') {
+                        return 'Misal: Saldo awal kas masjid';
+                    }
+                    return 'Misal: Infaq Jumat';
+                },
+            }"
+            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
             @csrf
             <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::ulid() }}">
 
-            <x-ui.select name="fund_account_id" label="Rekening Dana" :options="$activeAccounts->pluck('name', 'id')->all()" required />
-            <x-ui.select name="entry_type" label="Jenis Transaksi" :options="['income' => 'Pemasukan (Infak / Penerimaan)', 'expense' => 'Pengeluaran', 'opening_balance' => 'Saldo Awal Terverifikasi']" required />
-            <x-ui.input name="amount" label="Nominal (Rp / IDR)" required help="Contoh: 1500000 atau 1.500.000" />
-            <x-ui.input name="occurred_at" label="Tanggal & Waktu Transaksi" type="datetime-local" :value="now($currentMosque->timezone)->format('Y-m-d\TH:i')" required />
-            <x-ui.input name="reference" label="Nomor Referensi / Kwitansi (Opsional)" />
-            <x-ui.input name="counterparty_label" label="Nama Donatur / Pihak (Privat secara baku)" />
-            <x-ui.input name="description" label="Keterangan Transaksi (Tampil di Tabel TV)" required class="md:col-span-2" />
-            <x-ui.select name="attachment_media_id" label="Lampiran Kwitansi Privat (Opsional)" placeholder="-- Tanpa lampiran --" :options="$receiptMedia->pluck('title', 'id')->all()" />
+            <x-ui.select
+                name="entry_type"
+                label="Jenis Transaksi"
+                x-model="entryType"
+                :options="['income' => 'Pemasukan (Infak / Penerimaan)', 'expense' => 'Pengeluaran', 'opening_balance' => 'Saldo Awal Terverifikasi']"
+                required
+            />
+            <x-ui.input
+                name="amount"
+                label="Nominal (Rp / IDR)"
+                placeholder="Rp. 10.000"
+                inputmode="numeric"
+                autocomplete="off"
+                x-data="idrCurrencyInput()"
+                x-on:input="onInput()"
+                x-on:keydown="onKeydown($event)"
+                required
+                help="Format otomatis saat diketik (misal: Rp. 10.000)"
+            />
+            <x-ui.input
+                name="occurred_at"
+                label="Tanggal & Waktu Transaksi"
+                type="datetime-local"
+                :value="now($currentMosque->timezone)->format('Y-m-d\TH:i')"
+                required
+            />
+
+            <div class="md:col-span-2 lg:col-span-3 flex flex-col gap-1.5 min-w-0">
+                <label for="field_description" class="text-[15px] font-bold text-[var(--color-ink-primary)]">
+                    <span x-text="descriptionLabel()">Nama Pemasukan</span>
+                    <span class="text-[var(--color-danger-fg)]" aria-hidden="true">*</span>
+                </label>
+                <textarea
+                    id="field_description"
+                    name="description"
+                    rows="3"
+                    maxlength="240"
+                    placeholder="Misal: Infaq Jumat"
+                    x-bind:placeholder="descriptionPlaceholder()"
+                    required
+                    @if ($errors->first('description')) aria-invalid="true" aria-describedby="field_description_error" @endif
+                    class="w-full px-3.5 py-2.5 text-base bg-[var(--color-surface)] text-[var(--color-ink-primary)] border rounded-[var(--radius-md)] transition-colors disabled:bg-[var(--color-neutral-bg)] disabled:cursor-not-allowed {{ $errors->first('description') ? 'border-[var(--color-danger-fg)] bg-[var(--color-danger-bg)]/30' : 'border-[var(--color-border-strong)] focus:border-[var(--color-brand-primary)]' }}"
+                >{{ old('description') }}</textarea>
+                @if ($errors->first('description'))
+                    <p id="field_description_error" role="alert" class="text-sm font-bold text-[var(--color-danger-fg)]">{{ $errors->first('description') }}</p>
+                @endif
+            </div>
 
             <div class="md:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--color-border-subtle)]">
-                <div class="flex flex-wrap gap-4">
-                    <label class="inline-flex items-center gap-2.5 min-h-11 cursor-pointer">
-                        <input type="checkbox" name="public_donor_consent" value="1" class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                        <span class="text-sm font-bold">Persetujuan tampilkan nama donatur (baku: privat)</span>
-                    </label>
-                    @if (auth()->user()->hasPermission('finance.post', $currentMosque->id))
-                        <label class="inline-flex items-center gap-2.5 min-h-11 cursor-pointer">
-                            <input type="checkbox" name="post_immediately" value="1" class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                            <span class="text-sm font-bold">Langsung Posting &amp; Perbarui Layar TV</span>
-                        </label>
-                    @endif
-                </div>
-                <x-ui.button type="submit" icon="plus">Simpan Entri Kas</x-ui.button>
+                <p class="text-sm text-[var(--color-ink-muted)]">
+                    Transaksi yang disimpan otomatis diposting dan langsung tampil pada Layar TV.
+                </p>
+                <x-ui.button type="submit" icon="plus">Simpan &amp; Posting ke TV</x-ui.button>
             </div>
         </form>
     </x-admin.form-section>
@@ -95,12 +151,22 @@
                                         <form id="editForm_{{ $entry->id }}" method="POST" action="{{ route('admin.finance.entries.update', $entry) }}" class="space-y-3">
                                             @csrf
                                             @method('PUT')
-                                            <x-ui.select name="fund_account_id" label="Rekening Dana" :value="$entry->fund_account_id" :options="$activeAccounts->pluck('name', 'id')->all()" required />
-                                            <x-ui.select name="entry_type" label="Jenis Transaksi" :value="$entry->entry_type->value" :options="['income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'opening_balance' => 'Saldo Awal']" required />
-                                            <x-ui.input name="amount" label="Nominal (IDR)" :value="number_format((float) $entry->amount, 0, '', '')" required />
-                                            <x-ui.input name="occurred_at" label="Tanggal & Waktu" type="datetime-local" :value="$entry->occurred_at->setTimezone($currentMosque->timezone)->format('Y-m-d\TH:i')" required />
-                                            <x-ui.input name="description" label="Keterangan" :value="$entry->description" required />
-                                            <x-ui.input name="reference" label="Referensi" :value="$entry->reference" />
+                                            <x-ui.select :id="'edit_type_'.$entry->id" name="entry_type" label="Jenis Transaksi" :value="$entry->entry_type->value" :options="['income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'opening_balance' => 'Saldo Awal']" required />
+                                            <x-ui.input
+                                                :id="'edit_amount_'.$entry->id"
+                                                name="amount"
+                                                label="Nominal (Rp / IDR)"
+                                                :value="number_format((float) $entry->amount, 0, ',', '.')"
+                                                placeholder="Rp. 10.000"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                x-data="idrCurrencyInput()"
+                                                x-on:input="onInput()"
+                                                x-on:keydown="onKeydown($event)"
+                                                required
+                                            />
+                                            <x-ui.input :id="'edit_occurred_at_'.$entry->id" name="occurred_at" label="Tanggal & Waktu" type="datetime-local" :value="$entry->occurred_at->setTimezone($currentMosque->timezone)->format('Y-m-d\TH:i')" required />
+                                            <x-ui.textarea :id="'edit_description_'.$entry->id" name="description" label="Nama Pemasukan / Keterangan" rows="3" maxlength="240" :value="$entry->description" required />
                                         </form>
                                         <x-slot:footer>
                                             <x-ui.button variant="secondary" @click="close()">Batal</x-ui.button>

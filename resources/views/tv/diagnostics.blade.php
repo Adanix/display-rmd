@@ -86,16 +86,21 @@
                     try {
                         var AudioCtx = window.AudioContext || window.webkitAudioContext;
                         var ctx = new AudioCtx();
-                        var osc = ctx.createOscillator();
-                        var gain = ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(528, ctx.currentTime);
-                        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-                        osc.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start();
-                        osc.stop(ctx.currentTime + 0.6);
+                        [0, 0.28].forEach(function (offset) {
+                            var osc = ctx.createOscillator();
+                            var gain = ctx.createGain();
+                            var t0 = ctx.currentTime + offset;
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(880, t0);
+                            gain.gain.setValueAtTime(0.0001, t0);
+                            gain.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
+                            gain.gain.setValueAtTime(0.22, t0 + 0.135);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(t0);
+                            osc.stop(t0 + 0.18);
+                        });
 
                         await fetch('{{ route('tv.api.heartbeat') }}', {
                             method: 'POST',

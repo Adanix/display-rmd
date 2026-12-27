@@ -252,6 +252,106 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    Alpine.data('idrCurrencyInput', (options = {}) => ({
+        allowNegative: Boolean(options.allowNegative),
+        formatValue(raw) {
+            const text = String(raw || '').trim();
+            const isNegative = this.allowNegative && text.startsWith('-');
+            const digits = text.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            if (digits === '') {
+                return isNegative ? '-' : '';
+            }
+            const prefix = isNegative ? '-Rp. ' : 'Rp. ';
+            return `${prefix}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+        },
+        prefixLen(value) {
+            if (value.startsWith('-Rp. ')) {
+                return 5;
+            }
+            if (value.startsWith('Rp. ')) {
+                return 4;
+            }
+            return value.startsWith('-') ? 1 : 0;
+        },
+        init() {
+            const raw = String(this.$el.value || '').trim();
+            if (raw === '') {
+                return;
+            }
+            const withoutZeroCents = /^-?\d+\.00$/.test(raw) ? raw.slice(0, -3) : raw;
+            this.$el.value = this.formatValue(withoutZeroCents);
+        },
+        onKeydown(event) {
+            const el = this.$el;
+            const start = el.selectionStart ?? 0;
+            const end = el.selectionEnd ?? 0;
+            const minPrefix = this.prefixLen(el.value);
+
+            if (event.key === 'Backspace' && start === end) {
+                if (el.value.startsWith('-Rp. ') && start <= 5) {
+                    event.preventDefault();
+                    if (start === 5) {
+                        const rest = el.value.slice(5);
+                        el.value = rest ? this.formatValue(`-${rest}`) : '';
+                        el.setSelectionRange(el.value.length, el.value.length);
+                    }
+                    return;
+                }
+                if (start <= 4 && el.value.startsWith('Rp. ')) {
+                    event.preventDefault();
+                    return;
+                }
+                if (start > minPrefix && el.value[start - 1] === '.') {
+                    event.preventDefault();
+                    const before = el.value.slice(0, start - 2);
+                    const after = el.value.slice(start);
+                    const digitsBefore = (before.match(/\d/g) || []).length;
+                    el.value = this.formatValue(before + after);
+                    this.restoreCaret(el, digitsBefore);
+                }
+            } else if (event.key === 'Delete' && start === end && start >= minPrefix && el.value[start] === '.') {
+                event.preventDefault();
+                const before = el.value.slice(0, start);
+                const after = el.value.slice(start + 2);
+                const digitsBefore = (before.match(/\d/g) || []).length;
+                el.value = this.formatValue(before + after);
+                this.restoreCaret(el, digitsBefore);
+            }
+        },
+        onInput() {
+            const el = this.$el;
+            const caret = el.selectionStart ?? el.value.length;
+            const digitsBeforeCaret = (el.value.slice(0, caret).match(/\d/g) || []).length;
+            el.value = this.formatValue(el.value);
+            this.restoreCaret(el, digitsBeforeCaret);
+        },
+        restoreCaret(el, digitCount) {
+            if (el.value === '') {
+                el.setSelectionRange(0, 0);
+                return;
+            }
+            if (el.value === '-') {
+                el.setSelectionRange(1, 1);
+                return;
+            }
+            let seen = 0;
+            let targetPos = this.prefixLen(el.value);
+            for (let i = 0; i < el.value.length; i += 1) {
+                if (/\d/.test(el.value[i])) {
+                    seen += 1;
+                    if (seen === digitCount) {
+                        targetPos = i + 1;
+                        break;
+                    }
+                }
+            }
+            if (digitCount > seen) {
+                targetPos = el.value.length;
+            }
+            el.setSelectionRange(targetPos, targetPos);
+        },
+    }));
+
     Alpine.data('idleGuard', (idleMinutes = 30, pingUrl = '') => ({
         warningVisible: false,
         remainingSeconds: 120,
