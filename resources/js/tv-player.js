@@ -354,6 +354,7 @@ async function initTvPlayer() {
     const els = {
         stageBackdrop: document.getElementById('tvStageBackdrop'),
         main: document.getElementById('tvMain'),
+        headerBrand: document.querySelector('.tv-header-brand'),
         logoWrap: document.getElementById('tvLogoWrap'),
         logoImg: document.getElementById('tvLogoImg'),
         mosqueName: document.getElementById('tvMosqueName'),
@@ -649,10 +650,35 @@ async function initTvPlayer() {
         }
     }
 
+    function syncViewportUnit() {
+        const supportsCssMin = typeof window.CSS !== 'undefined'
+            && typeof window.CSS.supports === 'function'
+            && window.CSS.supports('width', 'min(1vw, 1vh)');
+
+        if (supportsCssMin) {
+            return;
+        }
+
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1920;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 1080;
+        const uPx = Math.max(4, Math.min(vw / 100, (vh / 100) * (16 / 9)));
+        const uValue = `${uPx.toFixed(3)}px`;
+
+        root.style.setProperty('--tv-u', uValue);
+        if (els.worshipOverlay) els.worshipOverlay.style.setProperty('--tv-u', uValue);
+        if (els.dimOverlay) els.dimOverlay.style.setProperty('--tv-u', uValue);
+        if (els.emergencyOverlay) els.emergencyOverlay.style.setProperty('--tv-u', uValue);
+    }
+
+    syncViewportUnit();
+    window.addEventListener('resize', syncViewportUnit);
+    window.addEventListener('orientationchange', syncViewportUnit);
+
     function applyMosqueHeader() {
         applyThemeAndTimeMode();
         const m = snapshot.mosque || {};
-        els.mosqueName.textContent = m.name || 'Masjid';
+        const mosqueName = m.name || 'Masjid';
+        els.mosqueName.textContent = mosqueName;
         els.mosqueAddress.textContent = m.short_address || '';
 
         if (m.contact) {
@@ -660,6 +686,11 @@ async function initTvPlayer() {
             els.mosqueContact.classList.remove('hidden');
         } else {
             els.mosqueContact.classList.add('hidden');
+        }
+
+        if (els.headerBrand) {
+            const isCompactBrand = Boolean(m.contact) && String(mosqueName).trim().length > 30;
+            els.headerBrand.classList.toggle('tv-header-brand-compact', isCompactBrand);
         }
 
         if (m.logo_url) {
@@ -1383,7 +1414,7 @@ async function initTvPlayer() {
                         ${d.public_contact ? `<span>${escapeHtml(tvLabel('contact_label'))}: ${escapeHtml(d.public_contact)}</span>` : ''}
                     </div>
                 </div>
-                ${d.poster_url ? `<div class="tv-slide-poster flex w-[38%] min-h-0 shrink-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]"><img src="${escapeHtml(d.poster_url)}" alt="${escapeHtml(slide.title)}" class="max-h-full max-w-full ${d.crop_mode === 'cover' ? 'h-full w-full object-cover' : 'object-contain'}"></div>` : pinnedBlock}
+                ${d.poster_url ? `<div class="tv-slide-poster flex w-[38%] min-h-0 shrink-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]"><img src="${escapeHtml(d.poster_url)}" alt="${escapeHtml(slide.title)}" class="block h-full w-full max-h-full max-w-full ${d.crop_mode === 'cover' ? 'object-cover' : 'object-contain'}"></div>` : pinnedBlock}
             </div>
         `;
     }

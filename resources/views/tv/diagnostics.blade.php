@@ -3,7 +3,7 @@
 @section('title', 'Diagnostik Perangkat TV — '.$mosque->name)
 
 @section('content')
-    <main class="min-h-dvh w-full p-8 bg-[var(--color-canvas)] overflow-y-auto">
+    <main class="min-h-screen w-full p-8 bg-[var(--color-canvas)] overflow-y-auto">
         <div class="max-w-4xl mx-auto bg-[var(--color-surface)] border-2 border-[var(--color-border-strong)] rounded-2xl p-8 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--color-border-subtle)]">
                 <div>

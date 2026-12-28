@@ -147,14 +147,19 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         app(DisplaySnapshotService::class)->publish($mosque, $admin);
 
-        // Default theme (navy), full-box background prayer icons, iqamah slots (omitted for Isya), status pills, blinking colon, and no checkmark badge
+        // Default theme (navy), header logo containment, iqamah slots (omitted for Isya), status pills, blinking colon, and no legacy prayer bg icons
         $this->get('/')
             ->assertOk()
             ->assertSee('data-theme="navy"', false)
             ->assertSee('data-time-mode="', false)
             ->assertSee('tv-clock-colon', false)
-            ->assertSee('tv-prayer-card-icon', false)
-            ->assertSee('tv-prayer-card-bg-icon', false)
+            ->assertSee('tv-logo-wrap', false)
+            ->assertSee('tv-logo-img', false)
+            ->assertDontSee('tv-prayer-card-bg-icon', false)
+            ->assertDontSee('h-dvh', false)
+            ->assertDontSee('13dvh', false)
+            ->assertDontSee('22.5dvh', false)
+            ->assertDontSee('6dvh', false)
             ->assertSee('tv-prayer-tone-subuh', false)
             ->assertSee('tv-prayer-tone-maghrib', false)
             ->assertSee('tv-ticker-badge', false)
@@ -457,5 +462,43 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->withUnencryptedCookie($sessionCookieName, (string) $authCookie->getValue())
             ->get(route('admin.display.playlist.index'))
             ->assertOk();
+    }
+
+    public function test_compiled_tv_assets_and_markup_preserve_smart_tv_compatibility_and_logo_containment(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid Ad-Da\'wah Pepe Tegal']);
+        app(DisplaySnapshotService::class)->publish($mosque);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="tvLogoWrap"', false)
+            ->assertSee('class="tv-logo-img block h-full w-full max-h-full max-w-full object-contain"', false)
+            ->assertSee('tv-header-brand-text', false)
+            ->assertDontSee('h-dvh', false)
+            ->assertDontSee('grid-rows-[13dvh', false)
+            ->assertDontSee('h-[6dvh]', false);
+
+        $manifestPath = public_path('build/manifest.json');
+        $this->assertFileExists($manifestPath);
+
+        /** @var array<string, array{file: string}> $manifest */
+        $manifest = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayHasKey('resources/css/tv.css', $manifest);
+        $this->assertArrayHasKey('resources/js/tv-player.js', $manifest);
+
+        $tvCssPath = public_path('build/'.$manifest['resources/css/tv.css']['file']);
+        $this->assertFileExists($tvCssPath);
+        $tvCss = (string) file_get_contents($tvCssPath);
+
+        // Smart TV browsers (Chromium < 108, Tizen, webOS, Android TV WebView) break on @layer, dvh, svh, and MQ level 4 ranges
+        $this->assertStringNotContainsString('@layer', $tvCss);
+        $this->assertDoesNotMatchRegularExpression('/\d+(?:\.\d+)?dvh\b/', $tvCss);
+        $this->assertDoesNotMatchRegularExpression('/\d+(?:\.\d+)?svh\b/', $tvCss);
+        $this->assertStringNotContainsString('width<=', $tvCss);
+        $this->assertStringNotContainsString('width>=', $tvCss);
+        $this->assertStringContainsString('.tv-logo-wrap{', $tvCss);
+        $this->assertStringContainsString('.tv-logo-img{', $tvCss);
+        $this->assertStringContainsString('height:100vh', $tvCss);
+        $this->assertStringContainsString('13.5vh minmax(0,1fr) 22.5vh auto', $tvCss);
     }
 }

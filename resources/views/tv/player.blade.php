@@ -49,7 +49,7 @@
 
     <div
         id="tvPlayerRoot"
-        class="tv-shell relative box-border grid h-dvh w-full max-w-full grid-cols-[minmax(0,1fr)] grid-rows-[13dvh_minmax(0,1fr)_22.5dvh_auto] gap-0 overflow-hidden bg-[var(--color-canvas)] p-0"
+        class="tv-shell relative box-border grid w-full max-w-full gap-0 overflow-hidden bg-[var(--color-canvas)] p-0"
         data-theme="{{ $activeTheme }}"
         data-time-mode="{{ $initialTimeMode }}"
         data-mode="{{ $mode }}"
@@ -72,10 +72,10 @@
         <div id="tvStageBackdrop" class="tv-stage-backdrop col-start-1 row-start-1 row-span-3 relative z-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden bg-[var(--color-canvas)]" aria-hidden="true"></div>
 
         {{-- 1. Top Header Bar (3-column divided bar: Clock | Mosque Identity | Date) --}}
-        <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 grid-cols-[24%_minmax(0,1fr)_30%] items-stretch overflow-hidden bg-[var(--color-header-bg)] text-[var(--color-header-ink)]">
-            <div class="tv-header-clock flex min-w-0 items-center justify-center">
-                <div class="tv-header-clock-box flex items-center justify-center">
-                    <svg id="tvAnalogClock" class="tv-analog-clock shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+        <header class="tv-header col-start-1 row-start-1 relative z-10 grid min-h-0 min-w-0 items-stretch overflow-hidden bg-[var(--color-header-bg)] text-[var(--color-header-ink)]">
+            <div class="tv-header-clock flex h-full min-h-0 max-h-full min-w-0 items-center justify-center overflow-hidden">
+                <div class="tv-header-clock-box flex max-h-full max-w-full items-center justify-center">
+                    <svg id="tvAnalogClock" class="tv-analog-clock shrink-0" width="64" height="64" viewBox="0 0 48 48" aria-hidden="true">
                         <circle cx="24" cy="24" r="21" class="tv-analog-face" />
                         <line x1="24" y1="5.2" x2="24" y2="9.4" class="tv-analog-tick-major" />
                         <line x1="42.8" y1="24" x2="38.6" y2="24" class="tv-analog-tick-major" />
@@ -101,19 +101,19 @@
                 </div>
             </div>
 
-            <div class="tv-header-brand flex min-w-0 items-center justify-center text-center">
-                <div id="tvLogoWrap" class="tv-logo-wrap hidden shrink-0 items-center justify-center overflow-hidden bg-white">
-                    <img id="tvLogoImg" src="" alt="{{ $mosque->name }}" class="max-h-full max-w-full object-contain">
+            <div class="tv-header-brand flex h-full min-h-0 max-h-full min-w-0 items-center justify-center overflow-hidden text-center">
+                <div id="tvLogoWrap" class="tv-logo-wrap hidden box-border min-h-0 min-w-0 shrink-0 items-center justify-center overflow-hidden bg-white">
+                    <img id="tvLogoImg" src="" alt="{{ $mosque->name }}" width="96" height="96" class="tv-logo-img block h-full w-full max-h-full max-w-full object-contain">
                 </div>
-                <div class="min-w-0 text-center">
+                <div class="tv-header-brand-text flex min-h-0 max-h-full min-w-0 flex-col justify-center overflow-hidden text-center">
                     <h1 id="tvMosqueName" class="tv-mosque-name line-clamp-2 overflow-hidden font-bold text-[var(--color-header-ink)]">{{ $mosque->name }}</h1>
                     <p id="tvMosqueAddress" class="tv-mosque-sub truncate font-medium text-[var(--color-header-sub)]">{{ $mosque->short_address }}</p>
                     <p id="tvMosqueContact" class="tv-mosque-sub tv-mosque-contact hidden truncate font-medium text-[var(--color-header-sub)]"></p>
                 </div>
             </div>
 
-            <div class="tv-header-date flex min-w-0 items-center justify-center text-center">
-                <div class="tv-header-date-box flex max-w-full min-w-0 flex-col items-center justify-center text-center">
+            <div class="tv-header-date flex h-full min-h-0 max-h-full min-w-0 items-center justify-center overflow-hidden text-center">
+                <div class="tv-header-date-box flex max-h-full max-w-full min-w-0 flex-col items-center justify-center overflow-hidden text-center">
                     <div id="tvGregorianDate" class="tv-date max-w-full truncate font-bold text-[var(--color-header-ink)]"></div>
                     <div id="tvHijriDate" class="tv-hijri max-w-full truncate font-bold text-[var(--color-header-accent)]"></div>
                 </div>
@@ -187,7 +187,7 @@
 
         {{-- 4. Bottom Bar: Calm Running Text Ticker (with soft INFO badge) --}}
         <div class="tv-bottom-bars col-start-1 row-start-4 relative z-10 flex min-w-0 flex-col overflow-hidden">
-            <footer id="tvFooter" class="tv-footer flex h-[6dvh] min-w-0 items-center overflow-hidden bg-[var(--color-ticker-bg)] font-semibold text-[var(--color-ticker-ink)]" aria-label="Pengumuman berjalan">
+            <footer id="tvFooter" class="tv-footer flex min-w-0 items-center overflow-hidden bg-[var(--color-ticker-bg)] font-semibold text-[var(--color-ticker-ink)]" aria-label="Pengumuman berjalan">
                 <span class="tv-ticker-badge shrink-0 font-extrabold uppercase tracking-wider" aria-hidden="true">INFO</span>
                 <div id="tvTickerViewport" class="flex-1 min-w-0 overflow-hidden">
                     <div id="tvTickerTrack" class="inline-flex items-center whitespace-nowrap will-change-transform"></div>

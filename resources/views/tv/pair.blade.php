@@ -3,7 +3,7 @@
 @section('title', 'Pemasangan Perangkat TV — MDIS Masjid')
 
 @section('content')
-    <main class="min-h-dvh w-full flex items-center justify-center p-6 bg-[var(--color-canvas)]">
+    <main class="min-h-screen w-full flex items-center justify-center p-6 bg-[var(--color-canvas)]">
         <div class="w-full max-w-xl bg-[var(--color-surface)] border-2 border-[var(--color-border-strong)] rounded-2xl p-8 space-y-6">
             <div class="space-y-2 text-center">
                 <p class="text-sm font-bold text-[var(--color-brand-primary)]">MDIS MASJID DISPLAY</p>
