@@ -5,7 +5,7 @@
 @section('content')
     @php
         $slides = $initialSnapshot['playlist'] ?? [];
-        $activeTheme = $initialSnapshot['display_settings']['theme'] ?? 'navy';
+        $activeTheme = $initialSnapshot['display_settings']['theme'] ?? 'sky';
         $activeTimeMode = $initialSnapshot['display_settings']['time_mode'] ?? (($initialSnapshot['display_settings']['auto_night_mode'] ?? true) ? 'auto' : 'day');
         $canManageDisplay = auth()->user()->hasPermission('display.manage', $currentMosque->id);
 
@@ -26,7 +26,7 @@
 
     <x-admin.page-header
         :title="__('masjid.nav.display_preview')"
-        description="Simulasikan layar TV asli 16:9 secara langsung (seluruh slide, 4 tema warna, mode siang/malam, dan mode ibadah/darurat) tanpa memengaruhi TV aktif di masjid."
+        description="Simulasikan layar TV asli 16:9 secara langsung (seluruh slide, 5 tema soft-gradasi, mode siang/malam, dan mode ibadah/darurat) tanpa memengaruhi TV aktif di masjid."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener">
@@ -89,10 +89,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-sm text-[var(--color-ink-primary)]">Pratinjau Tema:</span>
                     @foreach ([
-                        'navy' => 'Papan Stasiun',
-                        'paper' => 'Kertas Pengumuman',
-                        'nusantara' => 'Keramik Nusantara',
-                        'walnut' => 'Kayu & Lampu',
+                        'sky' => 'Biru Langit',
+                        'navy' => 'Safir Lembut',
+                        'paper' => 'Toska Mint',
+                        'nusantara' => 'Giok Nusantara',
+                        'walnut' => 'Pasir Hangat',
                     ] as $tKey => $tLabel)
                         <button
                             type="button"

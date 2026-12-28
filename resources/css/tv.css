@@ -6,67 +6,44 @@
 @source '../js/modules/**/*.js';
 
 @theme {
-    --font-sans: 'Atkinson Hyperlegible', Arial, ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', ui-sans-serif, system-ui, -apple-system, sans-serif;
     --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', Georgia, serif;
 
-    /* Default Theme A1: "Papan Stasiun" — Bright Sky-Tinted Canvas, Deep Sapphire Header & Turmeric Gold */
-    --color-canvas: #DCE7F5;
+    /* Default Theme: "Biru Langit" (Soft Sky Gradient — Exact Reference Palette) */
+    --color-canvas: #CBE9FC;
     --color-surface: #FFFFFF;
-    --color-surface-subtle: #EBF2FB;
-    --color-header-bg: #153E75;
-    --color-header-ink: #FFFFFF;
-    --color-header-sub: #D6E6FB;
-    --color-header-accent: #FFD447;
-    --color-header-border: rgba(255, 255, 255, 0.18);
+    --color-surface-subtle: #F1F9FF;
 
-    --header-gradient: linear-gradient(115deg, #102A4C 0%, #153E75 52%, #1E5494 100%);
-    --canvas-gradient: linear-gradient(180deg, #D5E3F5 0%, #E6EFFA 55%, #D2E0F2 100%);
-    --highlight-gradient: linear-gradient(160deg, #FFD63B 0%, #F5AF00 100%);
-    --current-gradient: linear-gradient(160deg, #128585 0%, #0B5E5E 100%);
-    --strip-dock-bg: rgba(18, 49, 89, 0.12);
-    --card-shadow: 0 8px 24px rgba(15, 35, 64, 0.11);
-    --stage-card-bg: #FFFFFF;
-    --stage-card-border: #B8CCE6;
+    --canvas-gradient: linear-gradient(160deg, #9FD3F7 0%, #CBE9FC 50%, #EAF7FF 100%);
+    --card-gradient: linear-gradient(180deg, #FFFFFF 0%, #F1F9FF 100%);
+    --accent-gradient: linear-gradient(135deg, #1F6DB0 0%, #3D92D3 100%);
+    --countdown-gradient: linear-gradient(135deg, #8CCBF5 0%, #D2EEFF 100%);
+    --cash-gradient: linear-gradient(135deg, #BFE4FC 0%, #E8F6FF 100%);
+    --poster-backdrop-gradient: linear-gradient(180deg, #8CCBF5 0%, #C4E6FC 55%, #F4FBFF 100%);
+    --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E4F4FF 100%);
+    --logo-arch-gradient: linear-gradient(180deg, #2374BD 0%, #6EC1F5 100%);
+    --adab-bg: rgba(255, 255, 255, 0.72);
+    --card-shadow: 0 12px 32px rgba(31, 109, 176, 0.16);
 
-    --color-ink-primary: #0F2340;
-    --color-ink-secondary: #2F4B6E;
-    --color-ink-muted: #4B6686;
+    --color-ink-primary: #0F3557;
+    --color-ink-secondary: #3D6080;
+    --color-ink-muted: #567999;
 
-    --color-brand-primary: #1558A2;
-    --color-brand-hover: #1D6AC0;
-    --color-brand-deep: #C43E2B;
+    --color-brand-primary: #1F6DB0;
+    --color-brand-accent: #1B64A3;
+    --color-countdown-label: #15528A;
     --color-brand-on-primary: #FFFFFF;
-    --color-accent-steel: #2563EB;
 
-    --color-highlight: #F5B800;
-    --color-on-highlight: #0C203D;
-    --color-highlight-border: #102D54;
-    --color-highlight-pill-bg: #0C203D;
-    --color-highlight-pill-ink: #FFE266;
+    --color-divider: #DCECF9;
+    --color-divider-soft: #D6E9F8;
+    --color-border-subtle: #C9E3F8;
+    --color-border-strong: #9ACBF0;
 
-    --color-current: #0F6E6E;
-    --color-on-current: #FFFFFF;
-    --color-current-pill-bg: #074444;
-    --color-current-pill-ink: #E6FAFA;
-
-    --color-urgent-bg: #C83A0A;
-    --color-urgent-ink: #FFFFFF;
-
-    --color-passed-bg: #E3ECF6;
-    --color-passed-ink: #516885;
-    --color-passed-accent: #9AB0C9;
-
-    --color-ticker-bg: #132B4F;
-    --color-ticker-ink: #E6F0FC;
-    --color-ticker-border: rgba(255, 255, 255, 0.2);
-    --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-    --color-ticker-badge-ink: #F2D879;
-
-    --color-border-subtle: #C2D4EA;
-    --color-border-strong: #8FA9C9;
+    --dot-active: #2B7FC4;
+    --dot-inactive: #BBDDF5;
 
     --color-dim-black: #050A10;
-    --color-dim-ink: #263B52;
+    --color-dim-ink: #2A435C;
 
     --color-success-fg: #0D7A4D;
     --color-warning-bg: #FFF3D1;
@@ -74,475 +51,240 @@
     --color-danger-bg: #9E1F1F;
     --color-danger-fg: #B82925;
     --color-danger-light: #FCE8E8;
-
-    /* Per-prayer accent tones (vivid, clearly distinguishable) */
-    --color-prayer-imsak: #5A67D8;
-    --color-prayer-subuh: #1E64E8;
-    --color-prayer-syuruq: #E85D04;
-    --color-prayer-dzuhur: #C58B00;
-    --color-prayer-ashar: #D97706;
-    --color-prayer-maghrib: #C92A2A;
-    --color-prayer-isya: #4338CA;
 }
 
 @layer base {
-    /* A1 Navy — Malam Cerah & Kontras (Bright Twilight Blue Canvas × Deep Navy Header × Moonlit Cards × Gold × Brick Red) */
+    /* Sky — Night Mode (Serene Soft Sky Twilight, high contrast & comfortable at night) */
+    [data-theme='sky'][data-time-mode='night'] {
+        --color-canvas: #7BB4E2;
+        --color-surface: #F5FAFF;
+        --color-surface-subtle: #E4F2FE;
+
+        --canvas-gradient: linear-gradient(160deg, #4B8CC4 0%, #7BB4E2 50%, #B4D9F7 100%);
+        --card-gradient: linear-gradient(180deg, #F5FAFF 0%, #E4F2FE 100%);
+        --accent-gradient: linear-gradient(135deg, #16548C 0%, #2C7BC0 100%);
+        --countdown-gradient: linear-gradient(135deg, #6BB3E8 0%, #B7DFFC 100%);
+        --cash-gradient: linear-gradient(135deg, #A3D4F8 0%, #D9EEFF 100%);
+        --poster-backdrop-gradient: linear-gradient(180deg, #6BB3E8 0%, #ACD9F8 55%, #EBF6FF 100%);
+        --ticker-gradient: linear-gradient(90deg, #F0F8FF 0%, #D4ECFE 100%);
+        --logo-arch-gradient: linear-gradient(180deg, #16548C 0%, #4E9FE0 100%);
+        --adab-bg: rgba(240, 248, 255, 0.8);
+        --card-shadow: 0 12px 32px rgba(15, 53, 87, 0.24);
+
+        --color-ink-primary: #0D2C49;
+        --color-ink-secondary: #2E5170;
+        --color-ink-muted: #466A8A;
+        --color-brand-primary: #16548C;
+        --color-brand-accent: #15528A;
+        --color-countdown-label: #0F3E6A;
+        --color-divider: #C7E1F6;
+        --color-divider-soft: #C0DCF4;
+        --dot-active: #1F6DB0;
+        --dot-inactive: #A7D1F2;
+    }
+
+    /* Navy — Soft Sapphire Gradient (Day) */
+    [data-theme='navy'] {
+        --color-canvas: #BCD8F7;
+        --color-surface: #FFFFFF;
+        --color-surface-subtle: #EDF4FD;
+
+        --canvas-gradient: linear-gradient(160deg, #8CB7E8 0%, #BCD8F7 50%, #E5F1FD 100%);
+        --card-gradient: linear-gradient(180deg, #FFFFFF 0%, #EDF4FD 100%);
+        --accent-gradient: linear-gradient(135deg, #153E75 0%, #2B65AD 100%);
+        --countdown-gradient: linear-gradient(135deg, #86B3E8 0%, #CBE1FB 100%);
+        --cash-gradient: linear-gradient(135deg, #B9D6F8 0%, #E6F0FD 100%);
+        --poster-backdrop-gradient: linear-gradient(180deg, #86B3E8 0%, #C2DCF9 55%, #F2F7FE 100%);
+        --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #DFEDFC 100%);
+        --logo-arch-gradient: linear-gradient(180deg, #153E75 0%, #4E86CB 100%);
+        --adab-bg: rgba(255, 255, 255, 0.74);
+        --card-shadow: 0 12px 32px rgba(21, 62, 117, 0.17);
+
+        --color-ink-primary: #0F2340;
+        --color-ink-secondary: #345278;
+        --color-ink-muted: #506F96;
+        --color-brand-primary: #153E75;
+        --color-brand-accent: #184A8B;
+        --color-countdown-label: #103261;
+        --color-divider: #D4E4F7;
+        --color-divider-soft: #CEE0F5;
+        --dot-active: #1E5496;
+        --dot-inactive: #B5D2F2;
+    }
+
     [data-theme='navy'][data-time-mode='night'] {
-        --color-canvas: #5882BE;
-        --color-surface: #DCE8F8;
-        --color-surface-subtle: #CADBF3;
-        --color-header-bg: #102952;
-        --color-header-ink: #FFFFFF;
-        --color-header-sub: #D6E7FF;
-        --color-header-accent: #FFD84D;
-        --color-header-border: rgba(255, 255, 255, 0.22);
+        --color-canvas: #6790C4;
+        --color-surface: #F2F7FE;
+        --color-surface-subtle: #DFECFA;
 
-        --header-gradient: linear-gradient(115deg, #0B1E3E 0%, #102952 55%, #183A72 100%);
-        --canvas-gradient: linear-gradient(180deg, #4F79B5 0%, #638CC7 55%, #466FA9 100%);
-        --highlight-gradient: linear-gradient(160deg, #FFD442 0%, #F5B400 100%);
-        --current-gradient: linear-gradient(160deg, #158C8C 0%, #0C6363 100%);
-        --strip-dock-bg: rgba(11, 30, 62, 0.36);
-        --card-shadow: 0 10px 28px rgba(9, 24, 50, 0.24);
-        --stage-card-bg: #DCE8F8;
-        --stage-card-border: #9BB7DF;
+        --canvas-gradient: linear-gradient(160deg, #3D6294 0%, #6790C4 50%, #A4C3E8 100%);
+        --card-gradient: linear-gradient(180deg, #F2F7FE 0%, #DFECFA 100%);
+        --accent-gradient: linear-gradient(135deg, #102F5C 0%, #245696 100%);
+        --countdown-gradient: linear-gradient(135deg, #6A98D1 0%, #B3D0F4 100%);
+        --cash-gradient: linear-gradient(135deg, #9EC2EE 0%, #D6E7FB 100%);
+        --ticker-gradient: linear-gradient(90deg, #EDF4FD 0%, #CEE1F8 100%);
+        --adab-bg: rgba(238, 245, 254, 0.8);
+        --card-shadow: 0 12px 32px rgba(15, 35, 64, 0.25);
 
-        --color-ink-primary: #0E2340;
-        --color-ink-secondary: #28466C;
-        --color-ink-muted: #466387;
-
-        --color-brand-primary: #144D99;
-        --color-brand-hover: #1A5FB8;
-        --color-brand-deep: #D1432E;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #FFC929;
-        --color-on-highlight: #0D203E;
-        --color-highlight-border: #0F2952;
-        --color-highlight-pill-bg: #0D203E;
-        --color-highlight-pill-ink: #FFE46B;
-
-        --color-current: #0F7A7A;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #074747;
-        --color-current-pill-ink: #E8FFFF;
-
-        --color-urgent-bg: #D6410D;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #B7CBE6;
-        --color-passed-ink: #3E587A;
-        --color-passed-accent: #7A98BF;
-
-        --color-ticker-bg: #0D203E;
-        --color-ticker-ink: #E6F0FC;
-        --color-ticker-border: rgba(255, 255, 255, 0.18);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F2D879;
-
-        --color-border-subtle: #A8C1E3;
-        --color-border-strong: #7E9FCA;
-
-        --color-success-fg: #0B6E44;
-        --color-danger-fg: #B4231F;
-        --color-danger-light: #FCE4E4;
-
-        --color-prayer-imsak: #4F5BD5;
-        --color-prayer-subuh: #1A5FD9;
-        --color-prayer-syuruq: #DC5304;
-        --color-prayer-dzuhur: #B87F00;
-        --color-prayer-ashar: #CC6C04;
-        --color-prayer-maghrib: #C22525;
-        --color-prayer-isya: #3F34BF;
+        --color-ink-primary: #0C1E38;
+        --color-ink-secondary: #2B476B;
+        --color-divider: #C0D7F2;
+        --color-divider-soft: #B8D1EE;
+        --dot-active: #184A8B;
+        --dot-inactive: #A1C2E8;
     }
 
-    /* A2 "Kertas Pengumuman" — Warm Cream Canvas, Emerald Teal Header, Marigold Highlight & Terracotta Ticker (Day) */
+    /* Paper — Soft Mint-Aqua Gradient (Day & Night) */
     [data-theme='paper'] {
-        --color-canvas: #F6ECD8;
+        --color-canvas: #D2EFEA;
         --color-surface: #FFFFFF;
-        --color-surface-subtle: #FAF3E6;
-        --color-header-bg: #0D5F61;
-        --color-header-ink: #FFFFFF;
-        --color-header-sub: #D6F0EF;
-        --color-header-accent: #FFD882;
-        --color-header-border: rgba(255, 255, 255, 0.2);
+        --color-surface-subtle: #EFFAF8;
 
-        --header-gradient: linear-gradient(115deg, #084B4D 0%, #0D5F61 55%, #157779 100%);
-        --canvas-gradient: linear-gradient(180deg, #F3E6CE 0%, #FAF3E5 55%, #EDE0C7 100%);
-        --highlight-gradient: linear-gradient(160deg, #FAC048 0%, #E59614 100%);
-        --current-gradient: linear-gradient(160deg, #117C7C 0%, #0A5A5C 100%);
-        --strip-dock-bg: rgba(13, 95, 97, 0.12);
-        --card-shadow: 0 8px 24px rgba(45, 36, 22, 0.1);
-        --stage-card-bg: #FFFDF9;
-        --stage-card-border: #D2C3A6;
+        --canvas-gradient: linear-gradient(160deg, #9AD9CF 0%, #CBECE6 50%, #ECF9F6 100%);
+        --card-gradient: linear-gradient(180deg, #FFFFFF 0%, #EFFAF8 100%);
+        --accent-gradient: linear-gradient(135deg, #0D6B6D 0%, #249698 100%);
+        --countdown-gradient: linear-gradient(135deg, #8AD4C9 0%, #CEF0EA 100%);
+        --cash-gradient: linear-gradient(135deg, #B9E8E0 0%, #E7F7F4 100%);
+        --poster-backdrop-gradient: linear-gradient(180deg, #8AD4C9 0%, #C2EAE3 55%, #F2FBF9 100%);
+        --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E0F5F1 100%);
+        --logo-arch-gradient: linear-gradient(180deg, #0D6B6D 0%, #52B8B8 100%);
+        --adab-bg: rgba(255, 255, 255, 0.74);
+        --card-shadow: 0 12px 32px rgba(13, 107, 109, 0.15);
 
-        --color-ink-primary: #1B292D;
-        --color-ink-secondary: #435459;
-        --color-ink-muted: #5C6D73;
-
-        --color-brand-primary: #BA4820;
-        --color-brand-hover: #CF5A31;
-        --color-brand-deep: #0D5F61;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F2A724;
-        --color-on-highlight: #13282A;
-        --color-highlight-border: #0D5F61;
-        --color-highlight-pill-bg: #0A4648;
-        --color-highlight-pill-ink: #FFE694;
-
-        --color-current: #0F6E6E;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #074444;
-        --color-current-pill-ink: #E6FAFA;
-
-        --color-urgent-bg: #C43E1A;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #EAE1D1;
-        --color-passed-ink: #5A6467;
-        --color-passed-accent: #BEB29B;
-
-        --color-ticker-bg: #0A4648;
-        --color-ticker-ink: #F2F7F6;
-        --color-ticker-border: rgba(255, 255, 255, 0.2);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F5D993;
-
-        --color-border-subtle: #D8CAAF;
-        --color-border-strong: #B8A586;
-
-        --color-success-fg: #0F7549;
-        --color-danger-fg: #B82925;
-        --color-danger-light: #FCE8E8;
+        --color-ink-primary: #10383A;
+        --color-ink-secondary: #376264;
+        --color-ink-muted: #527B7D;
+        --color-brand-primary: #0D6B6D;
+        --color-brand-accent: #0F6668;
+        --color-countdown-label: #0B4F51;
+        --color-divider: #D2ECE7;
+        --color-divider-soft: #CBE7E2;
+        --dot-active: #168082;
+        --dot-inactive: #B1DDD6;
     }
 
-    /* A2 Paper — Malam Cerah & Kontras (Bright Aqua-Mint Canvas × Deep Ocean Teal Header × Mist Cards × Marigold × Terracotta) */
     [data-theme='paper'][data-time-mode='night'] {
-        --color-canvas: #58A4A2;
-        --color-surface: #DDF1EE;
-        --color-surface-subtle: #C9E7E3;
-        --color-header-bg: #0A4145;
-        --color-header-ink: #FFFBF4;
-        --color-header-sub: #C8ECEB;
-        --color-header-accent: #FFD285;
-        --color-header-border: rgba(255, 255, 255, 0.22);
+        --color-canvas: #67B0A8;
+        --color-surface: #F2FBF9;
+        --color-surface-subtle: #DCF2EE;
 
-        --header-gradient: linear-gradient(115deg, #073134 0%, #0A4145 55%, #11565B 100%);
-        --canvas-gradient: linear-gradient(180deg, #4D9997 0%, #64AFAD 55%, #438C8A 100%);
-        --highlight-gradient: linear-gradient(160deg, #FFC952 0%, #E89E1C 100%);
-        --current-gradient: linear-gradient(160deg, #158A8A 0%, #0C5F5F 100%);
-        --strip-dock-bg: rgba(7, 49, 52, 0.36);
-        --card-shadow: 0 10px 28px rgba(7, 40, 43, 0.23);
-        --stage-card-bg: #DDF1EE;
-        --stage-card-border: #8CC4BF;
+        --canvas-gradient: linear-gradient(160deg, #3D8A84 0%, #67B0A8 50%, #A9DBD5 100%);
+        --card-gradient: linear-gradient(180deg, #F2FBF9 0%, #DCF2EE 100%);
+        --accent-gradient: linear-gradient(135deg, #0A5355 0%, #1C8082 100%);
+        --countdown-gradient: linear-gradient(135deg, #68B8AE 0%, #B4E3DC 100%);
+        --cash-gradient: linear-gradient(135deg, #9CD8CF 0%, #D5F0EC 100%);
+        --ticker-gradient: linear-gradient(90deg, #EDF9F7 0%, #CCEBE6 100%);
+        --adab-bg: rgba(238, 250, 248, 0.8);
+        --card-shadow: 0 12px 32px rgba(10, 56, 58, 0.24);
 
-        --color-ink-primary: #0E3134;
-        --color-ink-secondary: #2B5357;
-        --color-ink-muted: #496F73;
-
-        --color-brand-primary: #B5431C;
-        --color-brand-hover: #CC5229;
-        --color-brand-deep: #0A4145;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F7B538;
-        --color-on-highlight: #0E2D30;
-        --color-highlight-border: #0A4145;
-        --color-highlight-pill-bg: #0A4145;
-        --color-highlight-pill-ink: #FFE599;
-
-        --color-current: #0F7878;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #074545;
-        --color-current-pill-ink: #E6FAFA;
-
-        --color-urgent-bg: #D6410D;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #B5DBD7;
-        --color-passed-ink: #3B6265;
-        --color-passed-accent: #6FA6A2;
-
-        --color-ticker-bg: #08363A;
-        --color-ticker-ink: #ECF6F5;
-        --color-ticker-border: rgba(255, 255, 255, 0.18);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F5D993;
-
-        --color-border-subtle: #9FD0CB;
-        --color-border-strong: #73B0AA;
-
-        --color-success-fg: #0B6E44;
-        --color-danger-fg: #B4231F;
-        --color-danger-light: #FCE4E4;
-
-        --color-prayer-imsak: #4F5BD5;
-        --color-prayer-subuh: #1A5FD9;
-        --color-prayer-syuruq: #DC5304;
-        --color-prayer-dzuhur: #B87F00;
-        --color-prayer-ashar: #CC6C04;
-        --color-prayer-maghrib: #C22525;
-        --color-prayer-isya: #3F34BF;
+        --color-ink-primary: #0C2F31;
+        --color-ink-secondary: #2B5658;
+        --color-divider: #BCE0DA;
+        --color-divider-soft: #B5DCD5;
+        --dot-active: #0E6D6F;
+        --dot-inactive: #9CCFC7;
     }
 
-    /* A3 "Keramik Masjid Nusantara" — Sirih Green, Cream, Batik Gold & Maroon (Day) */
+    /* Nusantara — Soft Jade-Sage Gradient (Day & Night) */
     [data-theme='nusantara'] {
-        --color-canvas: #ECE8D5;
+        --color-canvas: #D0ECDC;
         --color-surface: #FFFFFF;
-        --color-surface-subtle: #F4F1E4;
-        --color-header-bg: #235C49;
-        --color-header-ink: #FFFFFF;
-        --color-header-sub: #D6EBE3;
-        --color-header-accent: #FAD06B;
-        --color-header-border: rgba(255, 255, 255, 0.2);
+        --color-surface-subtle: #EFF9F3;
 
-        --header-gradient: linear-gradient(115deg, #1B4A3A 0%, #235C49 55%, #31755E 100%);
-        --canvas-gradient: linear-gradient(180deg, #E6E1CC 0%, #F2EFE2 55%, #DFDAC2 100%);
-        --highlight-gradient: linear-gradient(160deg, #F6BC45 0%, #E0991D 100%);
-        --current-gradient: linear-gradient(160deg, #2F6958 0%, #1F4A3D 100%);
-        --strip-dock-bg: rgba(35, 92, 73, 0.13);
-        --card-shadow: 0 8px 24px rgba(27, 46, 40, 0.11);
-        --stage-card-bg: #FFFDF8;
-        --stage-card-border: #C4BEA6;
+        --canvas-gradient: linear-gradient(160deg, #9DD5B5 0%, #CDECD9 50%, #EEF9F2 100%);
+        --card-gradient: linear-gradient(180deg, #FFFFFF 0%, #EFF9F3 100%);
+        --accent-gradient: linear-gradient(135deg, #1E6B4D 0%, #379672 100%);
+        --countdown-gradient: linear-gradient(135deg, #8ED0AB 0%, #D0EEDD 100%);
+        --cash-gradient: linear-gradient(135deg, #BCE6CE 0%, #E7F6ED 100%);
+        --poster-backdrop-gradient: linear-gradient(180deg, #8ED0AB 0%, #C4E9D4 55%, #F2FBF6 100%);
+        --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E1F5E9 100%);
+        --logo-arch-gradient: linear-gradient(180deg, #1E6B4D 0%, #58B892 100%);
+        --adab-bg: rgba(255, 255, 255, 0.74);
+        --card-shadow: 0 12px 32px rgba(30, 107, 77, 0.15);
 
-        --color-ink-primary: #182C25;
-        --color-ink-secondary: #3C564D;
-        --color-ink-muted: #567067;
-
-        --color-brand-primary: #8E2924;
-        --color-brand-hover: #A63630;
-        --color-brand-deep: #6E201C;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F2B134;
-        --color-on-highlight: #162821;
-        --color-highlight-border: #1B4A3A;
-        --color-highlight-pill-bg: #183D31;
-        --color-highlight-pill-ink: #FFE38F;
-
-        --color-current: #2F5D50;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #17362D;
-        --color-current-pill-ink: #E6F6F0;
-
-        --color-urgent-bg: #B93B22;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #DFDDCE;
-        --color-passed-ink: #566B63;
-        --color-passed-accent: #ADB8B2;
-
-        --color-ticker-bg: #1B4739;
-        --color-ticker-ink: #EDF5F1;
-        --color-ticker-border: rgba(255, 255, 255, 0.2);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F4D582;
-
-        --color-border-subtle: #CEC9B4;
-        --color-border-strong: #ACA58C;
-
-        --color-success-fg: #1B6B46;
-        --color-danger-fg: #A62626;
-        --color-danger-light: #FCE8E8;
+        --color-ink-primary: #133529;
+        --color-ink-secondary: #396152;
+        --color-ink-muted: #547A6C;
+        --color-brand-primary: #1E6B4D;
+        --color-brand-accent: #1D6448;
+        --color-countdown-label: #154E38;
+        --color-divider: #D4ECDF;
+        --color-divider-soft: #CCE7D8;
+        --dot-active: #277E5C;
+        --dot-inactive: #B3DEC6;
     }
 
-    /* A3 Nusantara — Malam Cerah & Kontras (Bright Jade-Celadon Canvas × Deep Forest Header × Sage Cards × Batik Gold × Maroon) */
     [data-theme='nusantara'][data-time-mode='night'] {
-        --color-canvas: #5BA185;
-        --color-surface: #DFEFE7;
-        --color-surface-subtle: #CCE5D8;
-        --color-header-bg: #133E30;
-        --color-header-ink: #FDFBF2;
-        --color-header-sub: #D2EBDF;
-        --color-header-accent: #FFD46E;
-        --color-header-border: rgba(255, 255, 255, 0.22);
+        --color-canvas: #67AA89;
+        --color-surface: #F2FBF6;
+        --color-surface-subtle: #DCF2E5;
 
-        --header-gradient: linear-gradient(115deg, #0D2E23 0%, #133E30 55%, #1D5442 100%);
-        --canvas-gradient: linear-gradient(180deg, #50967A 0%, #67AD91 55%, #468A6F 100%);
-        --highlight-gradient: linear-gradient(160deg, #FFCE57 0%, #E5A01D 100%);
-        --current-gradient: linear-gradient(160deg, #276B56 0%, #194B3B 100%);
-        --strip-dock-bg: rgba(13, 46, 35, 0.36);
-        --card-shadow: 0 10px 28px rgba(10, 36, 27, 0.24);
-        --stage-card-bg: #DFEFE7;
-        --stage-card-border: #8EC0A9;
+        --canvas-gradient: linear-gradient(160deg, #3D8463 0%, #67AA89 50%, #A9D8C0 100%);
+        --card-gradient: linear-gradient(180deg, #F2FBF6 0%, #DCF2E5 100%);
+        --accent-gradient: linear-gradient(135deg, #16543C 0%, #2B7E5E 100%);
+        --countdown-gradient: linear-gradient(135deg, #6BB48E 0%, #B5E2CA 100%);
+        --cash-gradient: linear-gradient(135deg, #9DD7B8 0%, #D5F0E1 100%);
+        --ticker-gradient: linear-gradient(90deg, #EEF9F3 0%, #CDEBD9 100%);
+        --adab-bg: rgba(238, 250, 243, 0.8);
+        --card-shadow: 0 12px 32px rgba(19, 53, 41, 0.24);
 
-        --color-ink-primary: #133126;
-        --color-ink-secondary: #305446;
-        --color-ink-muted: #4C7062;
-
-        --color-brand-primary: #8C2B22;
-        --color-brand-hover: #A6372C;
-        --color-brand-deep: #A82E2B;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F7BE3B;
-        --color-on-highlight: #132E24;
-        --color-highlight-border: #133E30;
-        --color-highlight-pill-bg: #133E30;
-        --color-highlight-pill-ink: #FFE699;
-
-        --color-current: #23634F;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #133D30;
-        --color-current-pill-ink: #E6F7F0;
-
-        --color-urgent-bg: #D6410D;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #B9D8C9;
-        --color-passed-ink: #3D6152;
-        --color-passed-accent: #73A38E;
-
-        --color-ticker-bg: #113428;
-        --color-ticker-ink: #EAF5F0;
-        --color-ticker-border: rgba(255, 255, 255, 0.18);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F4D582;
-
-        --color-border-subtle: #A3CCB9;
-        --color-border-strong: #76AC94;
-
-        --color-success-fg: #14633E;
-        --color-danger-fg: #A32020;
-        --color-danger-light: #FCE4E4;
-
-        --color-prayer-imsak: #4F5BD5;
-        --color-prayer-subuh: #1A5FD9;
-        --color-prayer-syuruq: #DC5304;
-        --color-prayer-dzuhur: #B87F00;
-        --color-prayer-ashar: #CC6C04;
-        --color-prayer-maghrib: #C22525;
-        --color-prayer-isya: #3F34BF;
+        --color-ink-primary: #0F2D22;
+        --color-ink-secondary: #2C5646;
+        --color-divider: #BDE0CD;
+        --color-divider-soft: #B5DBC6;
+        --dot-active: #1D6D4F;
+        --dot-inactive: #9ECFB4;
     }
 
-    /* A4 "Kayu & Lampu Hangat" — Warm Linen, Walnut Header, Amber Highlight & Mosque Teal Ticker (Day) */
+    /* Walnut — Soft Warm Sand-Amber Gradient (Day & Night) */
     [data-theme='walnut'] {
-        --color-canvas: #F0E5D3;
+        --color-canvas: #F3E2CB;
         --color-surface: #FFFFFF;
-        --color-surface-subtle: #F7EFE2;
-        --color-header-bg: #4D3222;
-        --color-header-ink: #FFF8EE;
-        --color-header-sub: #E8D2BA;
-        --color-header-accent: #FCC558;
-        --color-header-border: rgba(255, 255, 255, 0.2);
+        --color-surface-subtle: #FDF8F1;
 
-        --header-gradient: linear-gradient(115deg, #3B2519 0%, #4D3222 55%, #664430 100%);
-        --canvas-gradient: linear-gradient(180deg, #EBDDCA 0%, #F7EFE2 55%, #E3D3BC 100%);
-        --highlight-gradient: linear-gradient(160deg, #FAC04B 0%, #DF9215 100%);
-        --current-gradient: linear-gradient(160deg, #1E7D72 0%, #145850 100%);
-        --strip-dock-bg: rgba(77, 50, 34, 0.13);
-        --card-shadow: 0 8px 24px rgba(45, 31, 22, 0.11);
-        --stage-card-bg: #FFFDF9;
-        --stage-card-border: #CBBBA3;
+        --canvas-gradient: linear-gradient(160deg, #E5C59E 0%, #F2E0C8 50%, #FCF6EC 100%);
+        --card-gradient: linear-gradient(180deg, #FFFFFF 0%, #FDF7EE 100%);
+        --accent-gradient: linear-gradient(135deg, #8A5328 0%, #B87641 100%);
+        --countdown-gradient: linear-gradient(135deg, #E6C196 0%, #F7E5CE 100%);
+        --cash-gradient: linear-gradient(135deg, #F0D6B6 0%, #FBF0E2 100%);
+        --poster-backdrop-gradient: linear-gradient(180deg, #E6C196 0%, #F3DEC4 55%, #FDF9F3 100%);
+        --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #F8EBD9 100%);
+        --logo-arch-gradient: linear-gradient(180deg, #8A5328 0%, #D1945E 100%);
+        --adab-bg: rgba(255, 255, 255, 0.76);
+        --card-shadow: 0 12px 32px rgba(138, 83, 40, 0.15);
 
-        --color-ink-primary: #2B1F18;
-        --color-ink-secondary: #544136;
-        --color-ink-muted: #6C574A;
-
-        --color-brand-primary: #1B6E65;
-        --color-brand-hover: #24877C;
-        --color-brand-deep: #236B5E;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F2A929;
-        --color-on-highlight: #291B13;
-        --color-highlight-border: #3E2A1F;
-        --color-highlight-pill-bg: #2E1E16;
-        --color-highlight-pill-ink: #FFDE8F;
-
-        --color-current: #1D6F66;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #104540;
-        --color-current-pill-ink: #E2F7F4;
-
-        --color-urgent-bg: #C43E1A;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #E5DACA;
-        --color-passed-ink: #645347;
-        --color-passed-accent: #BAA794;
-
-        --color-ticker-bg: #3B2519;
-        --color-ticker-ink: #F7EFE5;
-        --color-ticker-border: rgba(255, 255, 255, 0.2);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F7D17E;
-
-        --color-border-subtle: #D5C5AF;
-        --color-border-strong: #B6A188;
-
-        --color-success-fg: #1B6B46;
-        --color-danger-fg: #B32824;
-        --color-danger-light: #FCE8E8;
+        --color-ink-primary: #3B2314;
+        --color-ink-secondary: #684A35;
+        --color-ink-muted: #82644F;
+        --color-brand-primary: #8A5328;
+        --color-brand-accent: #7F4B23;
+        --color-countdown-label: #6B3C19;
+        --color-divider: #EFE0CC;
+        --color-divider-soft: #EAD9C3;
+        --dot-active: #9B6032;
+        --dot-inactive: #E0C5A6;
     }
 
-    /* A4 Walnut — Malam Cerah & Kontras (Warm Caramel Canvas × Deep Walnut Header × Parchment Cards × Lamp Amber × Mosque Teal) */
     [data-theme='walnut'][data-time-mode='night'] {
-        --color-canvas: #C29670;
-        --color-surface: #F2E7D8;
-        --color-surface-subtle: #E7D7C2;
-        --color-header-bg: #3E2417;
-        --color-header-ink: #FFF8ED;
-        --color-header-sub: #EBD4BC;
-        --color-header-accent: #FFD06A;
-        --color-header-border: rgba(255, 255, 255, 0.22);
+        --color-canvas: #BC9167;
+        --color-surface: #FDF8F0;
+        --color-surface-subtle: #F3E4D1;
 
-        --header-gradient: linear-gradient(115deg, #2E1A10 0%, #3E2417 55%, #543322 100%);
-        --canvas-gradient: linear-gradient(180deg, #B88B65 0%, #CCA17C 55%, #AA7E58 100%);
-        --highlight-gradient: linear-gradient(160deg, #FFC94D 0%, #E39A19 100%);
-        --current-gradient: linear-gradient(160deg, #22877B 0%, #155E55 100%);
-        --strip-dock-bg: rgba(46, 26, 16, 0.34);
-        --card-shadow: 0 10px 28px rgba(36, 20, 12, 0.24);
-        --stage-card-bg: #F2E7D8;
-        --stage-card-border: #C4A586;
+        --canvas-gradient: linear-gradient(160deg, #8F6540 0%, #BC9167 50%, #DFC3A4 100%);
+        --card-gradient: linear-gradient(180deg, #FDF8F0 0%, #F3E4D1 100%);
+        --accent-gradient: linear-gradient(135deg, #6E3F1C 0%, #9E6234 100%);
+        --countdown-gradient: linear-gradient(135deg, #D2A677 0%, #EED5B6 100%);
+        --cash-gradient: linear-gradient(135deg, #E2BE96 0%, #F5E4CE 100%);
+        --ticker-gradient: linear-gradient(90deg, #FBF4EA 0%, #EEDAC1 100%);
+        --adab-bg: rgba(252, 245, 236, 0.82);
+        --card-shadow: 0 12px 32px rgba(59, 35, 20, 0.24);
 
-        --color-ink-primary: #2D1D14;
-        --color-ink-secondary: #533C2E;
-        --color-ink-muted: #6E5444;
-
-        --color-brand-primary: #15665D;
-        --color-brand-hover: #1D7D72;
-        --color-brand-deep: #1D7368;
-        --color-brand-on-primary: #FFFFFF;
-
-        --color-highlight: #F7B733;
-        --color-on-highlight: #2B1A11;
-        --color-highlight-border: #3E2417;
-        --color-highlight-pill-bg: #3E2417;
-        --color-highlight-pill-ink: #FFE596;
-
-        --color-current: #1C7A6F;
-        --color-on-current: #FFFFFF;
-        --color-current-pill-bg: #0F4A43;
-        --color-current-pill-ink: #E6F8F5;
-
-        --color-urgent-bg: #D6410D;
-        --color-urgent-ink: #FFFFFF;
-
-        --color-passed-bg: #DBC9B4;
-        --color-passed-ink: #5E4A3B;
-        --color-passed-accent: #A3886D;
-
-        --color-ticker-bg: #2E1C12;
-        --color-ticker-ink: #F5ECE2;
-        --color-ticker-border: rgba(255, 255, 255, 0.18);
-        --color-ticker-badge-bg: rgba(255, 255, 255, 0.14);
-        --color-ticker-badge-ink: #F7D17E;
-
-        --color-border-subtle: #CEB397;
-        --color-border-strong: #AC8B6A;
-
-        --color-success-fg: #14633E;
-        --color-danger-fg: #A8231E;
-        --color-danger-light: #FCE4E4;
-
-        --color-prayer-imsak: #4F5BD5;
-        --color-prayer-subuh: #1A5FD9;
-        --color-prayer-syuruq: #DC5304;
-        --color-prayer-dzuhur: #B87F00;
-        --color-prayer-ashar: #CC6C04;
-        --color-prayer-maghrib: #C22525;
-        --color-prayer-isya: #3F34BF;
+        --color-ink-primary: #321D10;
+        --color-ink-secondary: #5D402C;
+        --color-divider: #E1CCB2;
+        --color-divider-soft: #DAC3A7;
+        --dot-active: #824E25;
+        --dot-inactive: #D3B28F;
     }
 
     *,
@@ -572,11 +314,11 @@
 }
 
 @keyframes tv-colon-blink {
-    0%, 45% {
+    0%, 46% {
         opacity: 1;
     }
-    55%, 95% {
-        opacity: 0.22;
+    54%, 94% {
+        opacity: 0.28;
     }
     100% {
         opacity: 1;
@@ -589,8 +331,368 @@
         transform: scale(1);
     }
     50% {
-        opacity: 0.85;
+        opacity: 0.88;
+        transform: scale(1.02);
+    }
+}
+
+@keyframes tv-fx-glide-left-out {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(-7%, 0, 0) scale(0.965);
+    }
+}
+
+@keyframes tv-fx-glide-left-in {
+    0% {
+        opacity: 0;
+        transform: translate3d(8%, 0, 0) scale(1.015);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-fx-depth-zoom-out {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.935);
+    }
+}
+
+@keyframes tv-fx-depth-zoom-in {
+    0% {
+        opacity: 0;
+        transform: scale(1.055);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes tv-fx-curtain-rise-out {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, -24px, 0) scale(0.98);
+    }
+}
+
+@keyframes tv-fx-curtain-rise-in {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 32px, 0) scale(0.99);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-fx-soft-flip-out {
+    0% {
+        opacity: 1;
+        transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: rotateY(-7deg) translate3d(-4%, 0, 0) scale(0.97);
+    }
+}
+
+@keyframes tv-fx-soft-flip-in {
+    0% {
+        opacity: 0;
+        transform: rotateY(7deg) translate3d(5%, 0, 0) scale(0.985);
+    }
+    100% {
+        opacity: 1;
+        transform: rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-fx-iris-expand-out {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes tv-fx-iris-expand-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.94);
+        clip-path: inset(8% 10% 10% 10% round 280px 280px 24px 24px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+        clip-path: inset(0% 0% 0% 0% round 18px);
+    }
+}
+
+@keyframes tv-fx-split-veil-out {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(-4%, -14px, 0) scale(0.975);
+    }
+}
+
+@keyframes tv-fx-split-veil-in {
+    0% {
+        opacity: 0;
+        transform: translate3d(4%, 18px, 0) scale(0.99);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-title-slide {
+    0% {
+        opacity: 0;
+        transform: translate3d(-16px, 0, 0);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes tv-pill-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.84) translate3d(0, 6px, 0);
+    }
+    65% {
+        opacity: 1;
+        transform: scale(1.035) translate3d(0, 0, 0);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+}
+
+@keyframes tv-item-rise {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 22px, 0) scale(0.985);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-row-sweep-x {
+    0% {
+        opacity: 0;
+        transform: translate3d(20px, 0, 0);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes tv-hero-sheen {
+    0% {
+        transform: translateX(-140%) skewX(-22deg);
+        opacity: 0;
+    }
+    25% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(260%) skewX(-22deg);
+        opacity: 0;
+    }
+}
+
+@keyframes tv-num-bloom {
+    0% {
+        opacity: 0;
+        transform: scale(0.82);
+    }
+    65% {
+        opacity: 1;
         transform: scale(1.04);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes tv-poster-reveal {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.97);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-poster-kenburns {
+    0% {
+        transform: scale(1.06) translate3d(0, -1%, 0);
+    }
+    100% {
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+}
+
+@keyframes tv-arch-frame-reveal {
+    0% {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes tv-quote-exit {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(0, -10px, 0);
+    }
+}
+
+@keyframes tv-quote-enter {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes tv-dot-progress {
+    0% {
+        transform: scaleX(0);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes tv-prayer-sheen {
+    0%, 72% {
+        transform: translateX(-130%) skewX(-20deg);
+        opacity: 0;
+    }
+    82% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(240%) skewX(-20deg);
+        opacity: 0;
+    }
+}
+
+@keyframes tv-arch-pan-sweep {
+    0% {
+        transform: translate3d(0%, 0, 0) scale(1.015);
+    }
+    100% {
+        transform: translate3d(var(--arch-pan-max, 0%), 0, 0) scale(1.015);
+    }
+}
+
+@keyframes tv-arch-pan-pingpong {
+    0%, 5% {
+        transform: translate3d(0%, 0, 0) scale(1.015);
+    }
+    45%, 55% {
+        transform: translate3d(var(--arch-pan-max, 0%), 0, 0) scale(1.015);
+    }
+    95%, 100% {
+        transform: translate3d(0%, 0, 0) scale(1.015);
+    }
+}
+
+@keyframes tv-arch-pan-kenburns {
+    0% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(0, 0, 0) scale(1.055);
+    }
+    100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-arch-slide-in-right {
+    0% {
+        opacity: 0;
+        transform: translate3d(16%, 0, 0) scale(1.028);
+    }
+    22% {
+        opacity: 0.28;
+    }
+    65% {
+        opacity: 0.88;
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0%, 0, 0) scale(1);
+    }
+}
+
+@keyframes tv-arch-slide-out-left {
+    0% {
+        opacity: 1;
+        transform: translate3d(0%, 0, 0) scale(1);
+    }
+    58% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(-12%, 0, 0) scale(0.988);
+    }
+}
+
+@keyframes tv-arch-dot-fill {
+    0% {
+        transform: scaleX(0);
+    }
+    100% {
+        transform: scaleX(1);
     }
 }
 
@@ -599,153 +701,78 @@
     cursor: none;
 }
 
-.tv-shell {
-    width: 100%;
-    height: 100%;
-    height: 100vh;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 13.5vh minmax(0, 1fr) 22.5vh auto;
-}
-
+/* Proportional unit system: on 1920x1080, --tv-px equals exactly 1px; scales cleanly to 720p, 4K, and preview iframes */
 .tv-shell,
 .tv-overlay {
     --tv-u: 1vw;
-    --tv-hairline: 1px;
-    --tv-radius-lg: calc(1.35 * var(--tv-u));
-    --tv-radius-md: calc(0.9 * var(--tv-u));
-    --tv-radius-sm: calc(0.55 * var(--tv-u));
+    --tv-px: calc(var(--tv-u) / 19.2);
 }
 
 @supports (width: min(1vw, 1vh)) {
     .tv-shell,
     .tv-overlay {
         --tv-u: min(1vw, 1.7777778vh);
-        --tv-hairline: max(1px, calc(0.1 * var(--tv-u)));
+        --tv-px: calc(var(--tv-u) / 19.2);
     }
 }
 
-.tv-stage-backdrop {
-    background: var(--canvas-gradient);
-}
-
-/* 1. Gradient Header Bar with Subtle Lattice Pattern & Framed Clock/Date Pills */
-.tv-header {
+.tv-shell {
+    width: 100%;
     height: 100%;
-    max-height: 13.5vh;
-    grid-template-columns: 22.5% minmax(0, 1fr) 27%;
-    background-color: var(--color-header-bg);
-    background-image:
-        radial-gradient(rgba(255, 255, 255, 0.08) 1.2px, transparent 1.2px),
-        var(--header-gradient);
-    background-size: calc(2.2 * var(--tv-u)) calc(2.2 * var(--tv-u)), 100% 100%;
-    border-bottom: calc(0.28 * var(--tv-u)) solid var(--color-header-accent);
-    border-radius: 0 0 var(--tv-radius-lg) var(--tv-radius-lg);
-    box-shadow: 0 8px 24px rgba(8, 22, 44, 0.24);
+    height: 100vh;
+    background-color: var(--color-canvas);
+    background-image: var(--canvas-gradient);
+    color: var(--color-ink-primary);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
 }
 
-.tv-header-clock,
-.tv-header-brand,
-.tv-header-date {
-    height: 100%;
-    min-height: 0;
-    max-height: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
+/* 1. Main 4-Column Stage Area (sleek padding so cards breathe & footer hugs bottom) */
+.tv-stage-area {
+    padding: calc(24 * var(--tv-px)) calc(26 * var(--tv-px)) calc(20 * var(--tv-px));
 }
 
-.tv-header-clock {
-    padding: calc(0.45 * var(--tv-u)) calc(0.85 * var(--tv-u));
-    border-right: var(--tv-hairline) solid var(--color-header-border);
+.tv-grid {
+    grid-template-columns: minmax(0, 400fr) minmax(0, 500fr) minmax(0, 220fr) minmax(0, 680fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: calc(20 * var(--tv-px));
 }
 
-.tv-header-clock-box {
-    gap: calc(0.6 * var(--tv-u));
-    padding: calc(0.32 * var(--tv-u)) calc(0.85 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    background-color: rgba(255, 255, 255, 0.12);
-    border: var(--tv-hairline) solid rgba(255, 255, 255, 0.22);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+.tv-card {
+    background-color: var(--color-surface);
+    background-image: var(--card-gradient);
+    border-radius: calc(24 * var(--tv-px));
+    color: var(--color-ink-primary);
+    box-shadow: var(--card-shadow);
 }
 
-.tv-analog-clock {
-    flex: 0 0 auto;
-    width: calc(3.9 * var(--tv-u));
-    height: calc(3.9 * var(--tv-u));
-    max-height: 100%;
-    overflow: visible;
+/* ======================== COLUMN 1: IDENTITY, CLOCK, SALDO KAS, QUOTE, WEATHER ======================== */
+.tv-col-identity {
+    padding: calc(22 * var(--tv-px)) calc(20 * var(--tv-px));
+    gap: calc(10 * var(--tv-px));
 }
 
-.tv-analog-face {
-    fill: rgba(255, 255, 255, 0.1);
-    stroke: var(--color-header-accent);
-    stroke-width: 2.3;
-}
-
-.tv-analog-tick-major {
-    stroke: var(--color-header-accent);
-    stroke-width: 2.2;
-    stroke-linecap: round;
-}
-
-.tv-analog-tick-minor {
-    stroke: rgba(255, 255, 255, 0.58);
-    stroke-width: 1.3;
-    stroke-linecap: round;
-}
-
-.tv-analog-hand-hour {
-    stroke: var(--color-header-ink);
-    stroke-width: 3.1;
-    stroke-linecap: round;
-}
-
-.tv-analog-hand-minute {
-    stroke: var(--color-header-ink);
-    stroke-width: 2.2;
-    stroke-linecap: round;
-}
-
-.tv-analog-pivot {
-    fill: var(--color-header-accent);
-}
-
-.tv-header-brand {
-    gap: calc(0.95 * var(--tv-u));
-    padding: calc(0.32 * var(--tv-u)) calc(1.15 * var(--tv-u));
-    border-right: var(--tv-hairline) solid var(--color-header-border);
-}
-
-.tv-header-brand-text {
-    gap: calc(0.08 * var(--tv-u));
-}
-
-.tv-header-date {
-    padding: calc(0.45 * var(--tv-u)) calc(0.85 * var(--tv-u));
-}
-
-.tv-header-date-box {
-    gap: calc(0.2 * var(--tv-u));
-    padding: calc(0.4 * var(--tv-u)) calc(1.0 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    background-color: rgba(255, 255, 255, 0.1);
-    border: var(--tv-hairline) solid rgba(255, 255, 255, 0.2);
+.tv-brand-header {
+    gap: calc(14 * var(--tv-px));
 }
 
 .tv-logo-wrap {
-    position: relative;
-    flex: 0 0 auto;
+    width: calc(64 * var(--tv-px));
+    height: calc(80 * var(--tv-px));
+    border-radius: calc(32 * var(--tv-px)) calc(32 * var(--tv-px)) calc(8 * var(--tv-px)) calc(8 * var(--tv-px));
+    background-image: var(--logo-arch-gradient);
+    border: calc(6 * var(--tv-px)) double #FFFFFF;
     box-sizing: border-box;
-    width: calc(4.8 * var(--tv-u));
-    height: calc(4.8 * var(--tv-u));
-    max-width: calc(5.0 * var(--tv-u));
-    max-height: 86%;
-    min-width: 0;
-    min-height: 0;
-    padding: calc(0.22 * var(--tv-u));
-    border-radius: calc(0.8 * var(--tv-u));
-    border: calc(0.16 * var(--tv-u)) solid var(--color-header-accent);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(31, 109, 176, 0.16);
+}
+
+.tv-logo-wrap.tv-logo-has-img {
+    background-image: none;
+    background-color: #FFFFFF;
+    padding: calc(4 * var(--tv-px));
+    border-color: var(--color-divider);
+    border-style: solid;
+    border-width: calc(2 * var(--tv-px));
 }
 
 .tv-logo-img {
@@ -758,856 +785,1430 @@
     object-position: center;
 }
 
+.tv-mosque-name {
+    margin: 0;
+    font-size: calc(40 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    color: var(--color-ink-primary);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tv-mosque-name.tv-mosque-name-compact {
+    font-size: calc(35 * var(--tv-px));
+    line-height: 1.07;
+    letter-spacing: -0.025em;
+    -webkit-line-clamp: 3;
+}
+
+.tv-mosque-name.tv-mosque-name-xs {
+    font-size: calc(30 * var(--tv-px));
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    -webkit-line-clamp: 3;
+}
+
+.tv-mosque-contact {
+    margin: calc(4 * var(--tv-px)) 0 0;
+    font-size: calc(17 * var(--tv-px));
+    line-height: 1.2;
+    color: var(--color-ink-secondary);
+}
+
+.tv-clock-block {
+    padding: calc(2 * var(--tv-px)) 0;
+}
+
+.tv-date-stack {
+    gap: calc(7 * var(--tv-px));
+    margin-bottom: calc(6 * var(--tv-px));
+}
+
+.tv-date {
+    font-size: calc(24.5 * var(--tv-px));
+    font-weight: 700;
+    line-height: 1.18;
+    max-width: 100%;
+    color: var(--color-ink-primary);
+}
+
+.tv-hijri-pill {
+    gap: calc(7 * var(--tv-px));
+    padding: calc(5 * var(--tv-px)) calc(16 * var(--tv-px));
+    border-radius: 9999px;
+    background-image: var(--cash-gradient);
+    border: 1px solid var(--color-divider);
+    box-shadow: 0 2px 8px rgba(31, 109, 176, 0.08);
+}
+
+.tv-hijri-icon {
+    width: calc(18 * var(--tv-px));
+    height: calc(18 * var(--tv-px));
+    color: var(--color-brand-primary);
+}
+
+.tv-hijri {
+    font-size: calc(22.5 * var(--tv-px));
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--color-brand-accent);
+}
+
 .tv-clock {
-    font-size: calc(4.05 * var(--tv-u));
-    letter-spacing: 0.03em;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    font-size: calc(100 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--color-ink-primary);
 }
 
 .tv-clock-colon {
     display: inline-block;
-    padding-left: calc(0.08 * var(--tv-u));
-    padding-right: calc(0.08 * var(--tv-u));
     animation: tv-colon-blink 2s ease-in-out infinite;
 }
 
-.tv-mosque-name {
-    font-size: calc(2.3 * var(--tv-u));
-    line-height: 1.1;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+.tv-clock-seconds {
+    font-size: calc(38 * var(--tv-px));
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    vertical-align: baseline;
 }
 
-.tv-header-brand-compact .tv-mosque-name {
-    font-size: calc(1.95 * var(--tv-u));
-    line-height: 1.08;
-}
-
-.tv-mosque-sub {
-    font-size: calc(1.18 * var(--tv-u));
-    line-height: 1.18;
-}
-
-.tv-mosque-contact {
-    font-size: calc(0.98 * var(--tv-u));
-    line-height: 1.15;
-}
-
-.tv-date,
-.tv-hijri {
-    font-size: calc(1.62 * var(--tv-u));
-    line-height: 1.15;
-}
-
-/* 2. Elevated Main Slide Stage Card */
-.tv-main {
-    padding: calc(0.85 * var(--tv-u)) calc(1.15 * var(--tv-u)) calc(0.65 * var(--tv-u));
-}
-
-.tv-slide-stage {
-    background-color: var(--stage-card-bg);
-    border: var(--tv-hairline) solid var(--stage-card-border);
-    border-top: calc(0.32 * var(--tv-u)) solid var(--color-brand-primary);
-    border-radius: var(--tv-radius-lg);
-    box-shadow: var(--card-shadow);
-}
-
-.tv-slide-content {
-    padding: calc(1.15 * var(--tv-u)) calc(1.9 * var(--tv-u));
-}
-
-.tv-is-poster .tv-slide-stage {
-    border-top-color: var(--color-header-accent);
-}
-
-.tv-is-poster .tv-slide-content {
-    padding: calc(0.65 * var(--tv-u)) calc(1.25 * var(--tv-u)) calc(0.45 * var(--tv-u));
-}
-
-.tv-is-gallery .tv-slide-content {
-    padding: 0;
-}
-
-.tv-is-friday-split .tv-slide-stage {
-    background-color: transparent;
-    border: 0;
-    box-shadow: none;
-}
-
-.tv-is-friday-split .tv-slide-content {
-    padding: 0;
-}
-
-.tv-poster-stage {
-    min-height: 0;
-}
-
-.tv-poster-frame {
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-subtle);
-    box-shadow: 0 6px 18px rgba(10, 25, 48, 0.14);
-}
-
-/* 3. Separated 7-Card Prayer Times Dock */
-.tv-prayer-strip {
-    background-color: var(--strip-dock-bg);
-    border-top: var(--tv-hairline) solid var(--color-border-strong);
-    padding: calc(0.58 * var(--tv-u)) calc(1.0 * var(--tv-u)) calc(0.68 * var(--tv-u));
-    box-shadow: inset 0 2px 10px rgba(8, 22, 44, 0.12);
-}
-
-.tv-prayer-strip-row {
-    gap: calc(0.62 * var(--tv-u));
-}
-
-.tv-prayer-card {
-    --prayer-accent: var(--color-accent-steel);
-    flex: 1 1 0%;
-    background-color: var(--color-surface);
+.tv-cash-card {
+    background-image: var(--cash-gradient);
     color: var(--color-ink-primary);
-    border-radius: var(--tv-radius-md);
-    border: calc(0.12 * var(--tv-u)) solid var(--color-border-subtle);
-    border-top: calc(0.34 * var(--tv-u)) solid var(--prayer-accent);
-    box-shadow: 0 4px 12px rgba(10, 24, 48, 0.12);
-    padding: calc(0.32 * var(--tv-u)) calc(0.45 * var(--tv-u)) calc(0.56 * var(--tv-u));
+    border-radius: calc(18 * var(--tv-px));
+    padding: calc(20 * var(--tv-px));
 }
 
-@supports (color: color-mix(in srgb, red 10%, white)) {
-    .tv-prayer-card {
-        background-image: linear-gradient(
-            180deg,
-            color-mix(in srgb, var(--prayer-accent) 18%, var(--color-surface)) 0%,
-            color-mix(in srgb, var(--prayer-accent) 6%, var(--color-surface)) 100%
-        );
-        border: calc(0.12 * var(--tv-u)) solid color-mix(in srgb, var(--prayer-accent) 42%, var(--color-border-subtle));
-        border-top: calc(0.34 * var(--tv-u)) solid var(--prayer-accent);
-    }
+.tv-cash-title {
+    font-size: calc(23 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-brand-accent);
 }
 
-/* Per-prayer accent tones */
-.tv-prayer-tone-imsak { --prayer-accent: var(--color-prayer-imsak); }
-.tv-prayer-tone-subuh { --prayer-accent: var(--color-prayer-subuh); }
-.tv-prayer-tone-syuruq { --prayer-accent: var(--color-prayer-syuruq); }
-.tv-prayer-tone-dzuhur { --prayer-accent: var(--color-prayer-dzuhur); }
-.tv-prayer-tone-ashar { --prayer-accent: var(--color-prayer-ashar); }
-.tv-prayer-tone-maghrib { --prayer-accent: var(--color-prayer-maghrib); }
-.tv-prayer-tone-isya { --prayer-accent: var(--color-prayer-isya); }
-
-.tv-prayer-card-body {
-    gap: calc(0.12 * var(--tv-u));
+.tv-cash-amount {
+    font-size: calc(40 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.15;
+    margin: calc(4 * var(--tv-px)) 0;
+    white-space: nowrap;
+    color: var(--color-ink-primary);
 }
 
-.tv-prayer-card-top {
-    min-height: calc(0.28 * var(--tv-u));
-    margin-bottom: calc(0.04 * var(--tv-u));
+.tv-cash-amount.tv-cash-amount-md {
+    font-size: calc(34 * var(--tv-px));
 }
 
-/* Enlarged, bold MENUJU / SEKARANG pill badge */
-.tv-prayer-status-pill {
-    padding: calc(0.16 * var(--tv-u)) calc(0.85 * var(--tv-u));
+.tv-cash-amount.tv-cash-amount-sm {
+    font-size: calc(28 * var(--tv-px));
+}
+
+.tv-cash-asof {
+    font-size: calc(18 * var(--tv-px));
+    font-weight: 500;
+    opacity: 0.8;
+    margin-bottom: calc(12 * var(--tv-px));
+}
+
+.tv-cash-row {
+    font-size: calc(18 * var(--tv-px));
+    line-height: 1.3;
+    margin-top: calc(7 * var(--tv-px));
+    gap: calc(8 * var(--tv-px));
+}
+
+.tv-cash-row span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tv-cash-row b {
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.tv-quote-block {
+    font-size: calc(19.5 * var(--tv-px));
+    font-weight: 500;
+    line-height: 1.44;
+    color: var(--color-ink-primary);
+    padding: 0 calc(4 * var(--tv-px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(8 * var(--tv-px));
+}
+
+.tv-quote-stage {
+    min-height: calc(104 * var(--tv-px));
+    width: 100%;
+    will-change: transform, opacity;
+}
+
+.tv-quote-stage.tv-quote-leaving {
+    animation: tv-quote-exit 0.22s ease-in forwards;
+}
+
+.tv-quote-stage.tv-quote-entering {
+    animation: tv-quote-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-quote-source {
+    margin-top: calc(4 * var(--tv-px));
+    font-weight: 700;
+    color: var(--color-brand-accent);
+}
+
+.tv-quote-dots {
+    gap: calc(6 * var(--tv-px));
+    min-height: calc(6 * var(--tv-px));
+}
+
+.tv-quote-dot {
+    display: inline-block;
+    width: calc(6 * var(--tv-px));
+    height: calc(6 * var(--tv-px));
     border-radius: 9999px;
-    font-size: calc(1.18 * var(--tv-u));
-    line-height: 1.08;
-    letter-spacing: 0.08em;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+    background-color: var(--dot-inactive);
+    transition: width 0.3s ease, background-color 0.3s ease;
 }
 
-.tv-prayer-card-name {
-    font-size: calc(1.62 * var(--tv-u));
+.tv-quote-dot.is-active {
+    width: calc(20 * var(--tv-px));
+    background-color: var(--dot-active);
+}
+
+.tv-weather-bar {
+    border-top: 1px solid var(--color-divider-soft);
+    padding-top: calc(14 * var(--tv-px));
+    gap: calc(12 * var(--tv-px));
+}
+
+.tv-weather-temp {
+    font-size: calc(44 * var(--tv-px));
+    font-weight: 800;
     line-height: 1.05;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    white-space: nowrap;
+    color: var(--color-ink-primary);
 }
 
-.tv-prayer-card-time {
-    font-size: calc(3.05 * var(--tv-u));
-    line-height: 1.0;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+.tv-weather-temp.tv-weather-temp-fallback {
+    font-size: calc(28 * var(--tv-px));
+    color: var(--color-brand-accent);
 }
 
-.tv-prayer-card-slot {
-    font-size: calc(1.0 * var(--tv-u));
+.tv-weather-meta {
+    min-width: 0;
+    font-size: calc(18.5 * var(--tv-px));
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--color-ink-primary);
+}
+
+/* ======================== COLUMN 2: 7-ROW PRAYER SCHEDULE, COUNTDOWN (TRIMMED), ADAB (BIGGER ICONS) ======================== */
+.tv-col-prayer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 654fr) minmax(0, 134fr) minmax(0, 156fr);
+    gap: calc(14 * var(--tv-px));
+}
+
+.tv-prayer-panel {
+    padding: calc(18 * var(--tv-px)) calc(16 * var(--tv-px)) calc(12 * var(--tv-px));
+}
+
+.tv-prayer-heading {
+    margin: 0;
+    font-size: calc(33 * var(--tv-px));
+    font-weight: 800;
     line-height: 1.12;
-    min-height: 1.15em;
+    padding: 0 calc(20 * var(--tv-px));
+    color: var(--color-ink-primary);
+}
+
+.tv-prayer-location {
+    margin: calc(2 * var(--tv-px)) 0 0;
+    font-size: calc(19 * var(--tv-px));
+    font-weight: 500;
+    line-height: 1.25;
+    padding: 0 calc(20 * var(--tv-px)) calc(8 * var(--tv-px));
     color: var(--color-ink-secondary);
 }
 
-.tv-prayer-card-countdown {
-    padding: calc(0.18 * var(--tv-u)) calc(0.78 * var(--tv-u));
-    border-radius: 9999px;
-    font-size: calc(1.2 * var(--tv-u));
+.tv-prayer-row {
+    flex: 1 1 0%;
+    padding: 0 calc(20 * var(--tv-px));
+    border-bottom: 1px solid var(--color-divider);
+    border-radius: 0;
+    color: var(--color-ink-primary);
+    transition: flex-grow 0.35s ease, background-color 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+}
+
+.tv-prayer-row:last-child {
+    border-bottom: 0;
+}
+
+.tv-prayer-row-before-active {
+    border-bottom-color: transparent;
+}
+
+.tv-prayer-row-name {
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 700;
     line-height: 1.1;
-    margin-top: calc(0.05 * var(--tv-u));
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
-.tv-prayer-card-accent {
-    height: calc(0.42 * var(--tv-u));
-    background-color: var(--prayer-accent);
+.tv-prayer-row-sub {
+    font-size: calc(14.5 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.15;
+    margin-top: calc(2 * var(--tv-px));
+    color: var(--color-ink-secondary);
 }
 
-/* Passed prayer cards — calm muted tone */
-.tv-prayer-card-passed {
-    background-color: var(--color-passed-bg);
-    background-image: none;
-    color: var(--color-passed-ink);
-    border-color: var(--color-border-subtle);
-    border-top-color: var(--color-passed-accent);
-    box-shadow: none;
+.tv-prayer-row-time {
+    font-size: calc(40 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.015em;
 }
 
-.tv-prayer-card-passed .tv-prayer-card-slot {
-    color: var(--color-passed-ink);
-    opacity: 0.85;
+.tv-prayer-row-passed {
+    opacity: 0.62;
 }
 
-.tv-prayer-card-passed .tv-prayer-card-accent {
-    background-color: var(--color-passed-accent);
-    height: calc(0.28 * var(--tv-u));
+.tv-prayer-rows .tv-prayer-row-next,
+.tv-prayer-rows .tv-prayer-row-current {
+    flex: 1.55 1 0%;
+    position: relative;
+    overflow: hidden;
+    opacity: 1;
+    margin: calc(4 * var(--tv-px)) 0;
+    padding: calc(12 * var(--tv-px)) calc(22 * var(--tv-px));
+    background-image: var(--accent-gradient);
+    color: var(--color-brand-on-primary);
+    border-radius: calc(18 * var(--tv-px));
+    border-bottom-color: transparent;
+    box-shadow: 0 10px 24px rgba(31, 109, 176, 0.28);
 }
 
-/* Highlighted NEXT prayer card — lifted, gradient, glow border, huge MENUJU pill */
-.tv-prayer-card-next {
-    flex: 1.56 1 0%;
-    z-index: 5;
-    background-color: var(--color-highlight);
-    background-image: var(--highlight-gradient);
-    color: var(--color-on-highlight);
-    border: calc(0.22 * var(--tv-u)) solid var(--color-highlight-border);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), 0 0 0 calc(0.14 * var(--tv-u)) rgba(255, 255, 255, 0.28);
-    padding: calc(0.26 * var(--tv-u)) calc(0.55 * var(--tv-u)) calc(0.36 * var(--tv-u));
-    transform: translateY(calc(-0.28 * var(--tv-u)));
+.tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-name,
+.tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-name {
+    font-size: calc(34 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.08;
 }
 
-.tv-prayer-card-next .tv-prayer-status-pill {
-    background-color: var(--color-highlight-pill-bg);
-    color: var(--color-highlight-pill-ink);
+.tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-time,
+.tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-time {
+    font-size: calc(49 * var(--tv-px));
+    font-weight: 800;
 }
 
-.tv-prayer-card-next .tv-prayer-card-name {
-    font-size: calc(1.66 * var(--tv-u));
+.tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-sub,
+.tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-sub {
+    font-size: calc(17.5 * var(--tv-px));
+    margin-top: calc(4 * var(--tv-px));
+    color: rgba(255, 255, 255, 0.92);
 }
 
-.tv-prayer-card-next .tv-prayer-card-time {
-    font-size: calc(3.16 * var(--tv-u));
+.tv-prayer-row-next::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 38%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    pointer-events: none;
+    animation: tv-prayer-sheen 7.5s ease-in-out infinite;
 }
 
-.tv-prayer-card-next .tv-prayer-card-countdown {
-    background-color: var(--color-highlight-pill-bg);
-    color: var(--color-highlight-pill-ink);
-}
-
-.tv-prayer-card-next .tv-prayer-card-slot {
-    color: var(--color-on-highlight);
-    opacity: 0.92;
-    font-weight: 700;
-}
-
-.tv-prayer-card-next .tv-prayer-card-accent {
-    display: none;
-}
-
-/* CURRENT prayer card (Pre-Adhan / Adhan / Iqamah) */
-.tv-prayer-card-current {
-    flex: 1.56 1 0%;
-    z-index: 6;
-    background-color: var(--color-current);
-    background-image: var(--current-gradient);
-    color: var(--color-on-current);
-    border: calc(0.22 * var(--tv-u)) solid var(--color-highlight);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3), 0 0 0 calc(0.14 * var(--tv-u)) rgba(255, 255, 255, 0.25);
-    padding: calc(0.26 * var(--tv-u)) calc(0.55 * var(--tv-u)) calc(0.36 * var(--tv-u));
-    transform: translateY(calc(-0.28 * var(--tv-u)));
-}
-
-.tv-prayer-card-current .tv-prayer-status-pill {
-    background-color: var(--color-current-pill-bg);
-    color: var(--color-current-pill-ink);
-}
-
-.tv-prayer-card-current .tv-prayer-card-name {
-    font-size: calc(1.66 * var(--tv-u));
-}
-
-.tv-prayer-card-current .tv-prayer-card-time {
-    font-size: calc(3.16 * var(--tv-u));
-}
-
-.tv-prayer-card-current .tv-prayer-card-countdown {
-    background-color: var(--color-current-pill-bg);
-    color: var(--color-current-pill-ink);
-}
-
-.tv-prayer-card-current .tv-prayer-card-slot {
-    color: var(--color-on-current);
-    opacity: 0.94;
-    font-weight: 700;
-}
-
-.tv-prayer-card-current .tv-prayer-card-accent {
-    display: none;
-}
-
-/* Urgent state (< 10 minutes before prayer) */
-.tv-prayer-card-urgent .tv-prayer-card-countdown {
-    background-color: var(--color-urgent-bg);
-    color: var(--color-urgent-ink);
-    font-size: calc(1.36 * var(--tv-u));
-    letter-spacing: 0.04em;
-    animation: tv-urgent-pulse 1.8s ease-in-out infinite;
-}
-
-/* Slide Inner Typography & Panels */
-.tv-slide-date-pill {
-    padding: calc(0.42 * var(--tv-u)) calc(1.1 * var(--tv-u));
-    border-radius: 9999px;
-    border: var(--tv-hairline) solid var(--color-border-strong);
-    font-size: calc(1.22 * var(--tv-u));
-    line-height: 1.2;
-}
-
-/* Slide #1: Jadwal Petugas Sholat Jumat (Two-Panel Split Layout) */
-.tv-friday-layout {
-    --tv-friday-panel-bg: var(--stage-card-bg);
-    --tv-friday-subcard-bg: var(--color-surface-subtle);
-    --tv-friday-border: var(--color-border-strong);
-    --tv-friday-divider: var(--color-border-subtle);
-    --tv-friday-pill-bg: var(--color-brand-primary);
-    --tv-friday-pill-ink: var(--color-brand-on-primary);
-    --tv-friday-text: var(--color-ink-primary);
-    --tv-friday-text-muted: var(--color-ink-secondary);
-    --tv-friday-heading-accent: var(--color-ink-primary);
-
-    display: grid;
-    gap: calc(1.05 * var(--tv-u));
-}
-
-.tv-friday-layout-split {
-    grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr);
-}
-
-.tv-friday-layout-single {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.tv-friday-panel {
-    background: var(--tv-friday-panel-bg);
-    border: var(--tv-hairline) solid var(--tv-friday-border);
-    border-radius: var(--tv-radius-lg);
-    padding: calc(1.05 * var(--tv-u)) calc(1.25 * var(--tv-u));
-    gap: calc(0.8 * var(--tv-u));
+.tv-countdown-card {
+    background-image: var(--countdown-gradient);
+    border: calc(2 * var(--tv-px)) solid #FFFFFF;
+    border-radius: calc(20 * var(--tv-px));
+    color: var(--color-ink-primary);
     box-shadow: var(--card-shadow);
-    color: var(--tv-friday-text);
+    padding: calc(8 * var(--tv-px)) calc(14 * var(--tv-px));
 }
 
-.tv-friday-panel-header {
-    flex-shrink: 0;
+.tv-countdown-label {
+    font-size: calc(22 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--color-countdown-label);
 }
 
-.tv-friday-upcoming-header {
+.tv-countdown-digits {
+    font-size: calc(66 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--color-ink-primary);
+}
+
+.tv-countdown-card.tv-countdown-urgent .tv-countdown-digits {
+    animation: tv-urgent-pulse 1.8s ease-in-out infinite;
+    color: var(--color-brand-primary);
+}
+
+.tv-adab-card {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: calc(10 * var(--tv-px)) calc(12 * var(--tv-px));
+    gap: calc(8 * var(--tv-px));
+    background-color: var(--adab-bg);
+    border: 1px solid #FFFFFF;
+    border-radius: calc(20 * var(--tv-px));
+    color: var(--color-ink-primary);
+    box-shadow: 0 8px 20px rgba(31, 109, 176, 0.1);
+}
+
+.tv-adab-item {
+    gap: calc(8 * var(--tv-px));
+    min-width: 0;
+}
+
+.tv-adab-icon {
+    width: calc(54 * var(--tv-px));
+    height: calc(54 * var(--tv-px));
+    border-radius: calc(16 * var(--tv-px));
+    background-image: var(--cash-gradient);
+    border: calc(1.5 * var(--tv-px)) solid rgba(255, 255, 255, 0.94);
+    color: var(--color-brand-primary);
+    box-shadow: 0 4px 12px rgba(31, 109, 176, 0.14);
+}
+
+.tv-adab-icon svg {
+    width: calc(32 * var(--tv-px));
+    height: calc(32 * var(--tv-px));
+    display: block;
+}
+
+.tv-adab-label {
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.22;
+    text-align: center;
+    overflow-wrap: break-word;
+    color: var(--color-ink-primary);
+}
+
+/* ======================== COLUMN 3: ARCH MOSQUE PHOTO STRIP (PANORAMA & SLIDE CAROUSEL) ======================== */
+.tv-col-arch {
+    border: calc(6 * var(--tv-px)) solid #FFFFFF;
+    border-radius: calc(110 * var(--tv-px)) calc(110 * var(--tv-px)) calc(20 * var(--tv-px)) calc(20 * var(--tv-px));
+    background-image: var(--countdown-gradient);
+    box-shadow: var(--card-shadow);
+    isolation: isolate;
+}
+
+.tv-arch-track {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(104 * var(--tv-px)) calc(104 * var(--tv-px)) calc(14 * var(--tv-px)) calc(14 * var(--tv-px));
+    transform: translateZ(0);
+}
+
+.tv-arch-slide {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    z-index: 1;
+    will-change: transform, opacity;
+}
+
+.tv-arch-slide.is-leaving {
+    z-index: 1;
+    animation: tv-arch-slide-out-left 2.4s cubic-bezier(0.37, 0, 0.63, 1) forwards;
+}
+
+.tv-arch-slide.is-entering {
+    z-index: 2;
+    animation: tv-arch-slide-in-right 2.4s cubic-bezier(0.37, 0, 0.63, 1) forwards;
+}
+
+.tv-arch-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    height: 100%;
+    width: auto;
+    min-width: 100%;
+    max-width: none;
+    object-fit: cover;
+    object-position: center center;
+    transform-origin: center center;
+    transform: translate3d(0%, 0, 0) scale(1.015);
+    will-change: transform;
+}
+
+.tv-arch-img.tv-arch-anim-sweep {
+    animation: tv-arch-pan-sweep var(--arch-pan-duration, 20s) cubic-bezier(0.16, 0.02, 0.84, 0.98) var(--arch-pan-delay, 0s) forwards;
+}
+
+.tv-arch-img.tv-arch-anim-pingpong {
+    animation: tv-arch-pan-pingpong var(--arch-pan-duration, 32s) ease-in-out infinite;
+}
+
+.tv-arch-img.tv-arch-anim-kenburns {
+    width: 100%;
+    animation: tv-arch-pan-kenburns var(--arch-pan-duration, 18s) ease-in-out infinite;
+}
+
+.tv-arch-vignette {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: calc(110 * var(--tv-px));
+    z-index: 3;
+    background-image: linear-gradient(180deg, rgba(15, 53, 87, 0) 0%, rgba(15, 53, 87, 0.36) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.tv-col-arch.tv-arch-has-multi .tv-arch-vignette {
+    opacity: 1;
+}
+
+.tv-arch-dots {
+    position: absolute;
+    right: 0;
+    bottom: calc(18 * var(--tv-px));
+    left: 0;
+    z-index: 4;
+    gap: calc(7 * var(--tv-px));
+    pointer-events: none;
+}
+
+.tv-arch-dot {
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+    width: calc(9 * var(--tv-px));
+    height: calc(9 * var(--tv-px));
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 2px 6px rgba(15, 53, 87, 0.28);
+    transition: width 0.65s cubic-bezier(0.37, 0, 0.63, 1), background-color 0.5s ease;
+}
+
+.tv-arch-dot.is-active {
+    width: calc(34 * var(--tv-px));
+    background-color: rgba(255, 255, 255, 0.38);
+}
+
+.tv-arch-dot.is-active::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background-color: #FFFFFF;
+    transform-origin: left center;
+    animation: tv-arch-dot-fill var(--arch-dot-duration, 18s) linear forwards;
+}
+
+.tv-col-arch.tv-arch-stage-paused .tv-arch-img,
+.tv-col-arch.tv-arch-stage-paused .tv-arch-slide,
+.tv-col-arch.tv-arch-stage-paused .tv-arch-dot.is-active::after {
+    animation-play-state: paused;
+}
+
+/* ======================== COLUMN 4: RIGHT PANEL (INFORMASI & POSTER 3:4) ======================== */
+.tv-col-info {
+    padding: 0 calc(28 * var(--tv-px)) calc(28 * var(--tv-px));
+}
+
+.tv-info-header {
+    height: calc(84 * var(--tv-px));
+    gap: calc(14 * var(--tv-px));
+}
+
+.tv-info-header-title {
+    margin: 0;
+    font-size: calc(32 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--color-ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-slide-dots {
+    gap: calc(8 * var(--tv-px));
+}
+
+.tv-slide-dot {
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+    width: calc(12 * var(--tv-px));
+    height: calc(12 * var(--tv-px));
+    border-radius: calc(6 * var(--tv-px));
+    background-color: var(--dot-inactive);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+}
+
+.tv-slide-dot.is-active {
+    width: calc(40 * var(--tv-px));
+    background-color: var(--dot-inactive);
+}
+
+.tv-slide-dot.is-active::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background-color: var(--dot-active);
+    transform-origin: left center;
+    animation: tv-dot-progress var(--slide-duration, 25s) linear forwards;
+}
+
+.tv-playlist-paused .tv-slide-dot.is-active::after {
+    animation-play-state: paused;
+}
+
+.tv-slide-content {
+    position: relative;
+    perspective: 1400px;
+}
+
+/* Dual-Layer Overlapping Cross-Transition Host */
+.tv-slide-layer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+}
+
+.tv-slide-layer-leaving {
+    z-index: 1;
+    pointer-events: none;
+}
+
+.tv-slide-layer-entering {
+    z-index: 2;
+}
+
+/* 6 Broadcast Transition Variants (overlapping 620ms — zero blank flash!) */
+.tv-fx-glide-left.tv-slide-layer-leaving {
+    animation: tv-fx-glide-left-out 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-glide-left.tv-slide-layer-entering {
+    animation: tv-fx-glide-left-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-fx-depth-zoom.tv-slide-layer-leaving {
+    animation: tv-fx-depth-zoom-out 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-depth-zoom.tv-slide-layer-entering {
+    animation: tv-fx-depth-zoom-in 0.66s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-fx-curtain-rise.tv-slide-layer-leaving {
+    animation: tv-fx-curtain-rise-out 0.54s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-curtain-rise.tv-slide-layer-entering {
+    animation: tv-fx-curtain-rise-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-fx-soft-flip.tv-slide-layer-leaving {
+    transform-origin: center center;
+    animation: tv-fx-soft-flip-out 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-soft-flip.tv-slide-layer-entering {
+    transform-origin: center center;
+    animation: tv-fx-soft-flip-in 0.64s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-fx-iris-expand.tv-slide-layer-leaving {
+    animation: tv-fx-iris-expand-out 0.56s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-iris-expand.tv-slide-layer-entering {
+    animation: tv-fx-iris-expand-in 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-fx-split-veil.tv-slide-layer-leaving {
+    animation: tv-fx-split-veil-out 0.54s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.tv-fx-split-veil.tv-slide-layer-entering {
+    animation: tv-fx-split-veil-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Rich Choreographed Data-Reveal Animations inside Incoming Layer */
+.tv-slide-layer-entering .tv-info-slide-title {
+    animation: tv-title-slide 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.tv-slide-layer-entering .tv-info-pill,
+.tv-slide-layer-entering .tv-info-pill-soft {
+    animation: tv-pill-pop 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.tv-slide-layer-entering .tv-info-hero-box {
+    position: relative;
+    overflow: hidden;
+    animation: tv-item-rise 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.tv-slide-layer-entering .tv-info-hero-box::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+    pointer-events: none;
+    animation: tv-hero-sheen 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+
+.tv-slide-layer-entering .tv-info-hero-name {
+    animation: tv-title-slide 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.tv-slide-layer-entering .tv-info-section-label {
+    animation: tv-title-slide 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(1) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(2) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(3) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(4) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.39s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(5) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+}
+
+.tv-slide-layer-entering .tv-info-list-item:nth-child(6) {
+    animation: tv-item-rise 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.53s both;
+}
+
+.tv-slide-layer-entering .tv-fin-balance-tile:nth-child(1),
+.tv-slide-layer-entering .tv-fin-ledger-group:nth-child(1) {
+    animation: tv-item-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.tv-slide-layer-entering .tv-fin-balance-tile:nth-child(2),
+.tv-slide-layer-entering .tv-fin-ledger-group:nth-child(2) {
+    animation: tv-item-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.tv-slide-layer-entering .tv-fin-balance-tile:nth-child(3) {
+    animation: tv-item-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+.tv-slide-layer-entering .tv-fin-ledger-row:nth-child(1) {
+    animation: tv-row-sweep-x 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.tv-slide-layer-entering .tv-fin-ledger-row:nth-child(2) {
+    animation: tv-row-sweep-x 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.tv-slide-layer-entering .tv-fin-ledger-row:nth-child(3) {
+    animation: tv-row-sweep-x 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.tv-slide-layer-entering .tv-fin-ledger-row:nth-child(4) {
+    animation: tv-row-sweep-x 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+
+.tv-slide-layer-entering .tv-fin-ledger-row:nth-child(5) {
+    animation: tv-row-sweep-x 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+
+.tv-slide-layer-entering .tv-poster-frame-3x4 {
+    animation: tv-poster-reveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-slide-layer-entering .tv-poster-media {
+    animation: tv-poster-kenburns 18s ease-out both;
+}
+
+.tv-slide-layer-entering .tv-arch-hero {
+    animation: tv-poster-reveal 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tv-slide-layer-entering .tv-arch-hero-frame {
+    animation: tv-arch-frame-reveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.tv-slide-layer-entering .tv-arch-hero-big-num {
+    animation: tv-num-bloom 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.tv-slide-layer-entering .tv-arch-hero-pill {
+    animation: tv-pill-pop 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+/* ---------- Mode Poster (Exact 3:4 Ratio Frame) ---------- */
+.tv-poster-stage {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.tv-poster-frame-3x4 {
+    position: relative;
+    width: calc(600 * var(--tv-px));
+    height: calc(800 * var(--tv-px));
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 3 / 4;
+    border-radius: calc(18 * var(--tv-px));
+    overflow: hidden;
+    background-image: var(--poster-backdrop-gradient);
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: calc(2.45 * var(--tv-u));
+    box-shadow: 0 8px 24px rgba(31, 109, 176, 0.14);
 }
 
-.tv-friday-divider {
-    flex-shrink: 0;
-    height: 1px;
-    height: max(1px, calc(0.11 * var(--tv-u)));
-    background: var(--tv-friday-divider);
+.tv-poster-media {
+    width: 100%;
+    height: 100%;
+    display: block;
 }
 
-.tv-friday-heading {
-    font-size: calc(2.1 * var(--tv-u));
-    line-height: 1.15;
-    color: var(--tv-friday-text);
-}
-
-.tv-friday-pill {
-    background: var(--tv-friday-pill-bg);
-    color: var(--tv-friday-pill-ink);
-    border-radius: 9999px;
-    text-shadow: none;
-    line-height: 1.15;
-}
-
-.tv-friday-date-pill {
-    gap: calc(0.42 * var(--tv-u));
-    padding: calc(0.42 * var(--tv-u)) calc(1.05 * var(--tv-u));
-    font-size: calc(1.16 * var(--tv-u));
-}
-
-.tv-friday-date-icon {
-    width: calc(1.18 * var(--tv-u));
-    height: calc(1.18 * var(--tv-u));
-}
-
-.tv-friday-role-pill {
-    padding: calc(0.42 * var(--tv-u)) calc(1.25 * var(--tv-u));
-    font-size: calc(1.22 * var(--tv-u));
-    letter-spacing: 0.04em;
-}
-
-.tv-friday-pill-sm {
-    padding: calc(0.28 * var(--tv-u)) calc(0.75 * var(--tv-u));
-    font-size: calc(0.95 * var(--tv-u));
-    border-radius: calc(0.45 * var(--tv-u));
-}
-
-.tv-friday-officers-grid {
-    gap: calc(1.0 * var(--tv-u));
-}
-
-.tv-friday-subcard {
-    background: var(--tv-friday-subcard-bg);
-    border: var(--tv-hairline) solid var(--tv-friday-border);
-    border-radius: var(--tv-radius-md);
-}
-
-.tv-friday-officer-card {
-    padding: calc(1.2 * var(--tv-u)) calc(1.15 * var(--tv-u));
-    gap: calc(1.05 * var(--tv-u));
-}
-
-.tv-friday-officer {
-    font-size: calc(2.75 * var(--tv-u));
-    line-height: 1.18;
-    max-width: 14ch;
-    overflow-wrap: break-word;
-    color: var(--tv-friday-text);
-}
-
-.tv-friday-officer-solo {
-    font-size: calc(3.45 * var(--tv-u));
-    max-width: 20ch;
-}
-
-.tv-friday-upcoming-title {
-    font-size: calc(1.18 * var(--tv-u));
-    line-height: 1.2;
-    letter-spacing: 0.04em;
-    color: var(--tv-friday-heading-accent);
-    text-align: center;
-}
-
-.tv-friday-upcoming-list {
-    gap: calc(0.78 * var(--tv-u));
-}
-
-.tv-friday-upcoming-card {
-    padding: calc(0.85 * var(--tv-u)) calc(1.0 * var(--tv-u));
-    gap: calc(0.38 * var(--tv-u));
-}
-
-.tv-friday-upcoming-list-3 {
-    gap: calc(0.55 * var(--tv-u));
-}
-
-.tv-friday-upcoming-list-3 .tv-friday-upcoming-card {
+/* Arch-framed hero card (for PHBI countdown & empty playlist fallback — echoes Mode poster@2x.png) */
+.tv-arch-hero {
+    position: relative;
     flex: 1 1 0%;
-    padding: calc(0.55 * var(--tv-u)) calc(0.9 * var(--tv-u));
-    gap: calc(0.26 * var(--tv-u));
-}
-
-.tv-friday-upcoming-name {
-    font-size: calc(1.32 * var(--tv-u));
-    line-height: 1.2;
-    overflow-wrap: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    color: var(--tv-friday-text);
-}
-
-.tv-friday-upcoming-list-3 .tv-friday-upcoming-name {
-    font-size: calc(1.18 * var(--tv-u));
-    -webkit-line-clamp: 1;
-}
-
-.tv-friday-upcoming-muadzin {
-    font-size: calc(1.0 * var(--tv-u));
-    line-height: 1.22;
-    color: var(--tv-friday-text-muted);
-}
-
-.tv-friday-upcoming-list-3 .tv-friday-upcoming-muadzin {
-    font-size: calc(0.92 * var(--tv-u));
-}
-
-.tv-ramadan-hero-name {
-    font-size: calc(2.8 * var(--tv-u));
-    line-height: 1.1;
-}
-
-.tv-ramadan-badge {
-    padding: calc(0.28 * var(--tv-u)) calc(0.95 * var(--tv-u));
-    border-radius: 9999px;
-    font-size: calc(1.02 * var(--tv-u));
-    line-height: 1.2;
-    letter-spacing: 0.04em;
-}
-
-.tv-ramadan-badge-now {
-    background-color: var(--color-highlight);
-    color: var(--color-on-highlight);
-}
-
-.tv-ramadan-badge-next {
-    background-color: var(--color-brand-primary);
-    color: var(--color-brand-on-primary);
-}
-
-.tv-serambi-badge-live {
-    background-color: var(--color-current);
-    color: var(--color-on-current);
-}
-
-.tv-serambi-cat-pill {
-    padding: calc(0.28 * var(--tv-u)) calc(0.85 * var(--tv-u));
-    border-radius: 9999px;
-    border: var(--tv-hairline) solid var(--color-border-subtle);
-    font-size: calc(0.98 * var(--tv-u));
-    line-height: 1.2;
-}
-
-.tv-ramadan-mc-box {
-    padding: calc(0.68 * var(--tv-u)) calc(1.05 * var(--tv-u));
-    border-radius: var(--tv-radius-sm);
-    border: var(--tv-hairline) solid var(--color-border-subtle);
-}
-
-.tv-upcoming-box {
-    padding: calc(0.78 * var(--tv-u)) calc(1.05 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-subtle);
+    min-height: 0;
+    width: 100%;
+    border-radius: calc(18 * var(--tv-px));
+    background-image: var(--poster-backdrop-gradient);
+    color: var(--color-ink-primary);
     display: flex;
     flex-direction: column;
-    gap: calc(0.48 * var(--tv-u));
-    box-shadow: 0 3px 10px rgba(10, 25, 48, 0.08);
-}
-
-.tv-upcoming-item {
-    padding: calc(0.56 * var(--tv-u)) calc(0.88 * var(--tv-u));
-    border-radius: var(--tv-radius-sm);
-    border: var(--tv-hairline) solid var(--color-border-subtle);
-}
-
-/* Slide #2: 2-column Finance Tables */
-.tv-fin-balance-pill {
-    padding: calc(0.42 * var(--tv-u)) calc(1.15 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    font-size: calc(1.32 * var(--tv-u));
-    line-height: 1.2;
-    box-shadow: 0 4px 12px rgba(10, 25, 48, 0.14);
-}
-
-.tv-fin-panel {
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
+    align-items: center;
+    justify-content: center;
+    gap: calc(24 * var(--tv-px));
+    padding: calc(48 * var(--tv-px)) calc(42 * var(--tv-px));
+    text-align: center;
     overflow: hidden;
-    box-shadow: 0 4px 14px rgba(10, 25, 48, 0.08);
 }
 
-.tv-fin-panel-head {
-    padding: calc(0.48 * var(--tv-u)) calc(0.95 * var(--tv-u));
-    background-color: var(--color-surface-subtle);
-    border-bottom: calc(0.14 * var(--tv-u)) solid var(--color-border-strong);
-    font-size: calc(1.2 * var(--tv-u));
+.tv-arch-hero-frame {
+    position: absolute;
+    top: calc(22 * var(--tv-px));
+    right: calc(22 * var(--tv-px));
+    bottom: calc(22 * var(--tv-px));
+    left: calc(22 * var(--tv-px));
+    border: calc(2 * var(--tv-px)) solid #FFFFFF;
+    border-radius: calc(290 * var(--tv-px)) calc(290 * var(--tv-px)) calc(10 * var(--tv-px)) calc(10 * var(--tv-px));
+    pointer-events: none;
 }
 
-.tv-fin-subnote {
-    font-size: calc(0.9 * var(--tv-u));
-}
-
-.tv-fin-table {
-    font-size: calc(1.02 * var(--tv-u));
-    line-height: 1.2;
-}
-
-.tv-fin-table thead tr {
-    background-color: var(--color-surface-subtle);
-}
-
-.tv-fin-table tbody tr:nth-child(even) {
-    background-color: var(--color-surface-subtle);
-    background-color: color-mix(in srgb, var(--color-surface-subtle) 45%, transparent);
-}
-
-.tv-fin-table th,
-.tv-fin-table td {
-    padding: calc(0.36 * var(--tv-u)) calc(0.75 * var(--tv-u));
-    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
-}
-
-.tv-fin-desc {
-    max-width: 30ch;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
+.tv-arch-hero-kicker {
+    position: relative;
+    z-index: 1;
+    font-size: calc(30 * var(--tv-px));
+    font-weight: 600;
+    color: var(--color-brand-accent);
     line-height: 1.25;
 }
 
-/* Slide #2a: Standalone Rekap Saldo (Monthly Income/Expense + Perpetual Closing Balance) */
-.tv-fin-balance-card {
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
-    padding: calc(1.35 * var(--tv-u)) calc(1.15 * var(--tv-u));
-    gap: calc(0.55 * var(--tv-u));
-    box-shadow: 0 6px 18px rgba(10, 25, 48, 0.1);
-}
-
-.tv-fin-balance-income {
-    border-top: calc(0.42 * var(--tv-u)) solid var(--color-success-fg);
-}
-
-.tv-fin-balance-expense {
-    border-top: calc(0.42 * var(--tv-u)) solid var(--color-danger-fg);
-}
-
-.tv-fin-balance-closing {
-    border-color: transparent;
-    border-top: calc(0.42 * var(--tv-u)) solid var(--color-header-accent);
-    box-shadow: 0 8px 22px rgba(10, 25, 48, 0.18);
-}
-
-.tv-fin-balance-label {
-    font-size: calc(1.62 * var(--tv-u));
+.tv-arch-hero-title {
+    position: relative;
+    z-index: 1;
+    font-size: calc(56 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.16;
+    line-height: 1.12;
+    color: var(--color-ink-primary);
+    overflow-wrap: break-word;
+    max-width: 100%;
 }
 
-.tv-fin-balance-period {
-    font-size: calc(1.18 * var(--tv-u));
+.tv-arch-hero-big-num {
+    position: relative;
+    z-index: 1;
+    font-size: calc(84 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--color-brand-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.tv-arch-hero-sub {
+    position: relative;
+    z-index: 1;
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--color-ink-primary);
+}
+
+.tv-arch-hero-pill {
+    position: relative;
+    z-index: 1;
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+    font-size: calc(24 * var(--tv-px));
+    font-weight: 800;
+    padding: calc(12 * var(--tv-px)) calc(30 * var(--tv-px));
+    border-radius: calc(40 * var(--tv-px));
+    box-shadow: 0 6px 18px rgba(31, 109, 176, 0.22);
+}
+
+.tv-arch-hero-footer {
+    position: relative;
+    z-index: 1;
+    font-size: calc(22 * var(--tv-px));
+    font-weight: 500;
+    color: var(--color-ink-secondary);
+}
+
+/* ---------- Mode Informasi (Portrait Right Panel Cards & Lists matching Mode informasi@2x.png) ---------- */
+.tv-info-shell {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    flex-direction: column;
+    border-top: calc(2 * var(--tv-px)) solid var(--color-divider);
+    padding-top: calc(18 * var(--tv-px));
+    gap: calc(16 * var(--tv-px));
+}
+
+.tv-info-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(10 * var(--tv-px));
+    flex-shrink: 0;
+}
+
+.tv-info-slide-title {
+    margin: 0;
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--color-ink-primary);
+}
+
+.tv-info-pill {
+    display: inline-flex;
+    align-items: center;
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+    font-size: calc(17.5 * var(--tv-px));
     font-weight: 700;
     line-height: 1.2;
+    padding: calc(7 * var(--tv-px)) calc(18 * var(--tv-px));
+    border-radius: 9999px;
+    white-space: nowrap;
 }
 
-.tv-fin-balance-amount {
-    font-size: calc(3.05 * var(--tv-u));
-    font-weight: 900;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
-    word-break: break-word;
+.tv-info-pill-soft {
+    display: inline-flex;
+    align-items: center;
+    background-image: var(--cash-gradient);
+    color: var(--color-brand-accent);
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 700;
+    line-height: 1.2;
+    padding: calc(6 * var(--tv-px)) calc(16 * var(--tv-px));
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+
+.tv-info-hero-box {
+    background-image: var(--cash-gradient);
+    border-radius: calc(18 * var(--tv-px));
+    padding: calc(20 * var(--tv-px)) calc(22 * var(--tv-px));
+    display: flex;
+    flex-direction: column;
+    gap: calc(10 * var(--tv-px));
+    flex-shrink: 0;
+}
+
+.tv-info-hero-box-accent {
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+}
+
+.tv-info-kicker {
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-brand-accent);
+}
+
+.tv-info-hero-box-accent .tv-info-kicker {
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.tv-info-hero-name {
+    font-size: calc(34 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.18;
+    color: var(--color-ink-primary);
+    overflow-wrap: break-word;
+}
+
+.tv-info-hero-box-accent .tv-info-hero-name {
+    color: #FFFFFF;
+}
+
+.tv-info-hero-sub {
+    font-size: calc(21 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-ink-secondary);
+}
+
+.tv-info-hero-box-accent .tv-info-hero-sub {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.tv-info-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(12 * var(--tv-px));
+    padding-top: calc(10 * var(--tv-px));
+    border-top: 1px solid rgba(27, 100, 163, 0.16);
+}
+
+.tv-info-meta-label {
+    font-size: calc(15 * var(--tv-px));
+    font-weight: 600;
+    color: var(--color-brand-accent);
+}
+
+.tv-info-meta-val {
+    font-size: calc(20 * var(--tv-px));
+    font-weight: 700;
+    color: var(--color-ink-primary);
+    line-height: 1.25;
+}
+
+/* Clean vertical list rows directly matching Mode informasi@2x.png */
+.tv-info-list {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.tv-info-section-label {
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-brand-accent);
+    margin-bottom: calc(6 * var(--tv-px));
+    flex-shrink: 0;
+}
+
+.tv-info-list-item {
+    flex: 1 1 0%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(6 * var(--tv-px));
+    border-top: calc(2 * var(--tv-px)) solid var(--color-divider);
+    padding: calc(10 * var(--tv-px)) calc(4 * var(--tv-px));
+}
+
+.tv-info-list-item-highlight {
+    background-image: var(--cash-gradient);
+    border-top: 0;
+    border-radius: calc(16 * var(--tv-px));
+    padding: calc(14 * var(--tv-px)) calc(18 * var(--tv-px));
+    margin-bottom: calc(6 * var(--tv-px));
+}
+
+.tv-info-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(10 * var(--tv-px));
+}
+
+.tv-info-item-title {
+    font-size: calc(26 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.22;
+    color: var(--color-ink-primary);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.tv-info-item-title-lg {
+    font-size: calc(32 * var(--tv-px));
+}
+
+.tv-info-item-desc {
+    font-size: calc(21 * var(--tv-px));
+    font-weight: 500;
+    line-height: 1.32;
+    color: var(--color-ink-secondary);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.tv-info-item-date {
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 700;
+    color: var(--color-brand-accent);
+    white-space: nowrap;
+}
+
+/* Portrait Finance Balance & Finance Summary (stacked clean rows for 624x808) */
+.tv-fin-stack {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    flex-direction: column;
+    gap: calc(14 * var(--tv-px));
+}
+
+.tv-fin-balance-tile {
+    flex: 1 1 0%;
+    min-height: 0;
+    border-radius: calc(18 * var(--tv-px));
+    padding: calc(18 * var(--tv-px)) calc(24 * var(--tv-px));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(4 * var(--tv-px));
+    background-image: var(--cash-gradient);
+    color: var(--color-ink-primary);
+}
+
+.tv-fin-balance-tile-closing {
+    flex: 1.25 1 0%;
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+    box-shadow: 0 8px 22px rgba(31, 109, 176, 0.22);
+}
+
+.tv-fin-balance-lbl {
+    font-size: calc(20 * var(--tv-px));
+    font-weight: 700;
+    color: var(--color-brand-accent);
+}
+
+.tv-fin-balance-tile-closing .tv-fin-balance-lbl {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.tv-fin-balance-val {
+    font-size: calc(46 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.tv-fin-balance-val-income {
+    color: var(--color-success-fg);
+}
+
+.tv-fin-balance-val-expense {
+    color: var(--color-danger-fg);
 }
 
 .tv-fin-balance-note {
-    font-size: calc(1.02 * var(--tv-u));
-    line-height: 1.25;
+    font-size: calc(17 * var(--tv-px));
+    font-weight: 500;
+    color: var(--color-ink-secondary);
+    line-height: 1.35;
 }
 
-.tv-adhan-audio-hint {
-    margin-top: calc(1.2 * var(--tv-u));
-    padding: calc(0.55 * var(--tv-u)) calc(1.25 * var(--tv-u));
-    border-radius: 9999px;
-    border: 2px solid var(--color-brand-primary);
-    background-color: var(--color-surface-subtle);
-    color: var(--color-brand-primary);
-    font-size: calc(1.05 * var(--tv-u));
-    font-weight: 700;
-    cursor: pointer;
-}
-
-/* Slide #3 & #4: Kultum Schedule Table */
-.tv-kultum-table-wrap {
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
-    box-shadow: 0 4px 14px rgba(10, 25, 48, 0.08);
-}
-
-.tv-kultum-table {
-    font-size: calc(1.3 * var(--tv-u));
-    line-height: 1.24;
-}
-
-.tv-kultum-table tbody tr:nth-child(even) {
-    background-color: var(--color-surface-subtle);
-    background-color: color-mix(in srgb, var(--color-surface-subtle) 40%, transparent);
-}
-
-.tv-kultum-table th,
-.tv-kultum-table td {
-    padding: calc(0.58 * var(--tv-u)) calc(1.2 * var(--tv-u));
-    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
-}
-
-.tv-kultum-row-next {
-    background-color: var(--color-warning-bg) !important;
-    background-color: color-mix(in srgb, var(--color-highlight) 22%, var(--color-surface)) !important;
-}
-
-.tv-kultum-topic {
-    font-size: calc(1 * var(--tv-u));
-    margin-top: calc(0.14 * var(--tv-u));
-}
-
-.tv-slide-heading {
-    font-size: calc(2.35 * var(--tv-u));
-    line-height: 1.12;
-}
-
-.tv-slide-body {
-    font-size: calc(1.4 * var(--tv-u));
-    line-height: 1.38;
-}
-
-.tv-slide-meta {
-    font-size: calc(1.15 * var(--tv-u));
-    line-height: 1.25;
-}
-
-.tv-gap-lg {
-    gap: calc(1.6 * var(--tv-u));
-}
-
-.tv-gap-md {
-    gap: calc(1.0 * var(--tv-u));
-}
-
-.tv-gap-sm {
-    gap: calc(0.72 * var(--tv-u));
-}
-
-.tv-card-pad {
-    padding: calc(0.95 * var(--tv-u)) calc(1.18 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
-    box-shadow: 0 4px 12px rgba(10, 25, 48, 0.08);
-}
-
-.tv-card-pad-accent {
-    border-width: calc(0.18 * var(--tv-u));
-    border-color: var(--color-brand-primary);
-}
-
-.tv-divider-top {
-    padding-top: calc(0.72 * var(--tv-u));
-    border-top: var(--tv-hairline) solid var(--color-border-subtle);
-    gap: calc(0.68 * var(--tv-u)) calc(1.4 * var(--tv-u));
-}
-
-.tv-text-label {
-    font-size: calc(0.96 * var(--tv-u));
-    line-height: 1.25;
-}
-
-.tv-text-kicker {
-    font-size: calc(1.46 * var(--tv-u));
-    line-height: 1.2;
-}
-
-.tv-text-md {
-    font-size: calc(1.3 * var(--tv-u));
-    line-height: 1.22;
-}
-
-.tv-text-lg {
-    font-size: calc(1.56 * var(--tv-u));
-    line-height: 1.2;
-}
-
-.tv-text-2xl {
-    font-size: calc(3.6 * var(--tv-u));
-    line-height: 1.06;
-}
-
-/* 4. Calm Running Text Ticker (with soft INFO pill badge) */
-.tv-footer {
-    height: 6vh;
+.tv-fin-ledger-group {
+    flex: 1 1 0%;
     min-height: 0;
-    gap: calc(1.0 * var(--tv-u));
-    padding-left: calc(1.1 * var(--tv-u));
-    padding-right: calc(1.8 * var(--tv-u));
-    border-top: var(--tv-hairline) solid var(--color-ticker-border);
-    font-size: calc(1.38 * var(--tv-u));
+    display: flex;
+    flex-direction: column;
+    background-color: rgba(255, 255, 255, 0.65);
+    border: 1px solid var(--color-divider);
+    border-radius: calc(16 * var(--tv-px));
+    padding: calc(12 * var(--tv-px)) calc(16 * var(--tv-px));
+    overflow: hidden;
+}
+
+.tv-fin-ledger-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: calc(8 * var(--tv-px));
+    border-bottom: calc(2 * var(--tv-px)) solid var(--color-divider);
+    font-size: calc(20 * var(--tv-px));
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.tv-fin-ledger-head-sub {
+    font-size: calc(15 * var(--tv-px));
+    font-weight: 600;
+    color: var(--color-ink-secondary);
+}
+
+.tv-fin-ledger-rows {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    flex-direction: column;
+    justify-content: space-evenly;
+}
+
+.tv-fin-ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(12 * var(--tv-px));
+    padding: calc(5 * var(--tv-px)) 0;
+    border-bottom: 1px solid var(--color-divider);
+    font-size: calc(17.5 * var(--tv-px));
+    line-height: 1.25;
+}
+
+.tv-fin-ledger-row:last-child {
+    border-bottom: 0;
+}
+
+.tv-fin-ledger-date {
+    flex-shrink: 0;
+    font-size: calc(15.5 * var(--tv-px));
+    font-weight: 700;
+    color: var(--color-ink-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.tv-fin-ledger-desc {
+    flex: 1 1 0%;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--color-ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-fin-ledger-amt {
+    flex-shrink: 0;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tv-tone-income {
+    color: var(--color-success-fg);
+}
+
+.tv-tone-expense {
+    color: var(--color-danger-fg);
+}
+
+/* ======================== BOTTOM BAR: SLEEK INFO TERKINI & RUNNING TEXT ======================== */
+.tv-footer {
+    height: calc(64 * var(--tv-px));
+    background-color: #FFFFFF;
+    background-image: var(--ticker-gradient);
+    border-top: calc(1.5 * var(--tv-px)) solid #FFFFFF;
+    color: var(--color-ink-primary);
+    gap: calc(22 * var(--tv-px));
+    padding: 0 calc(26 * var(--tv-px));
+    font-size: calc(22 * var(--tv-px));
+    font-weight: 500;
     line-height: 1.2;
-    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.tv-footer.hidden {
+    display: none;
 }
 
 .tv-ticker-badge {
-    padding: calc(0.26 * var(--tv-u)) calc(0.9 * var(--tv-u));
-    border-radius: 9999px;
-    background-color: var(--color-ticker-badge-bg);
-    color: var(--color-ticker-badge-ink);
-    border: var(--tv-hairline) solid rgba(255, 255, 255, 0.16);
-    font-size: calc(1.0 * var(--tv-u));
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+    font-size: calc(21 * var(--tv-px));
+    font-weight: 800;
     line-height: 1.1;
+    padding: calc(8 * var(--tv-px)) calc(22 * var(--tv-px));
+    border-radius: calc(10 * var(--tv-px));
+    box-shadow: 0 4px 12px rgba(31, 109, 176, 0.2);
+}
+
+.tv-ticker-sep {
+    display: inline-block;
+    margin: 0 calc(22 * var(--tv-px));
+    color: var(--color-brand-primary);
+    font-weight: 400;
 }
 
 .tv-footer-sm {
-    font-size: calc(1.16 * var(--tv-u));
+    font-size: calc(19 * var(--tv-px));
 }
 
 .tv-footer-normal {
-    font-size: calc(1.38 * var(--tv-u));
+    font-size: calc(22 * var(--tv-px));
 }
 
 .tv-footer-lg {
-    font-size: calc(1.65 * var(--tv-u));
+    font-size: calc(26 * var(--tv-px));
 }
 
+/* ======================== WORSHIP & EMERGENCY FULLSCREEN OVERLAYS ======================== */
 .tv-overlay {
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
-    padding: calc(3.2 * var(--tv-u));
+    padding: calc(48 * var(--tv-px));
+}
+
+.tv-worship-overlay {
+    background-color: var(--color-canvas);
+    background-image: var(--canvas-gradient);
+    color: var(--color-ink-primary);
+}
+
+.tv-worship-card {
+    width: min(calc(1320 * var(--tv-px)), 92vw);
+    padding: calc(56 * var(--tv-px)) calc(64 * var(--tv-px));
+    border-radius: calc(32 * var(--tv-px));
+    background-image: var(--card-gradient);
+    border: calc(3 * var(--tv-px)) solid #FFFFFF;
+    box-shadow: var(--card-shadow);
+    gap: calc(20 * var(--tv-px));
 }
 
 .tv-overlay-subtitle {
-    font-size: calc(1.65 * var(--tv-u));
+    margin: 0;
+    background-image: var(--accent-gradient);
+    color: #FFFFFF;
+    padding: calc(10 * var(--tv-px)) calc(32 * var(--tv-px));
+    border-radius: 9999px;
+    font-size: calc(28 * var(--tv-px));
     line-height: 1.2;
-    margin-bottom: calc(0.8 * var(--tv-u));
-}
-
-.tv-overlay-meta {
-    margin-top: calc(1.8 * var(--tv-u));
-    font-size: calc(1.25 * var(--tv-u));
-    line-height: 1.25;
-}
-
-.tv-overlay-emergency-badge {
-    padding: calc(0.5 * var(--tv-u)) calc(1.4 * var(--tv-u));
-    font-size: calc(1.25 * var(--tv-u));
-    margin-bottom: calc(1.3 * var(--tv-u));
-}
-
-.tv-overlay-emergency-expiry {
-    font-size: calc(1.25 * var(--tv-u));
-}
-
-.tv-dim-clock {
-    font-size: calc(3.6 * var(--tv-u));
-}
-
-.tv-iqamah-countdown {
-    font-size: calc(6.2 * var(--tv-u));
-    letter-spacing: 0.04em;
-    margin-bottom: calc(1.5 * var(--tv-u));
 }
 
 .tv-mode-title {
-    font-size: calc(3.4 * var(--tv-u));
+    margin: 0;
+    font-size: calc(64 * var(--tv-px));
     line-height: 1.15;
-    margin-bottom: calc(1.3 * var(--tv-u));
+}
+
+.tv-iqamah-countdown {
+    font-size: calc(136 * var(--tv-px));
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    padding: calc(20 * var(--tv-px)) calc(56 * var(--tv-px));
+    border-radius: calc(24 * var(--tv-px));
+    background-image: var(--countdown-gradient);
+    border: calc(2 * var(--tv-px)) solid #FFFFFF;
+    color: var(--color-ink-primary);
 }
 
 .tv-mode-instruction {
-    font-size: calc(2.1 * var(--tv-u));
-    line-height: 1.35;
-    max-width: 46ch;
+    margin: 0;
+    font-size: calc(36 * var(--tv-px));
+    line-height: 1.38;
+    max-width: 44ch;
+    color: var(--color-ink-secondary);
+}
+
+#tvEmergencyOverlay .tv-mode-instruction {
+    color: #FFFFFF;
 }
 
 .tv-mode-instruction-spaced {
-    margin-bottom: calc(1.8 * var(--tv-u));
+    margin-bottom: calc(24 * var(--tv-px));
 }
 
-/* Unsupported portrait orientation notice */
+.tv-overlay-meta {
+    margin: calc(8 * var(--tv-px)) 0 0;
+    font-size: calc(24 * var(--tv-px));
+    line-height: 1.25;
+    color: var(--color-brand-accent);
+}
+
+.tv-overlay-emergency-badge {
+    padding: calc(10 * var(--tv-px)) calc(28 * var(--tv-px));
+    font-size: calc(24 * var(--tv-px));
+    margin-bottom: calc(24 * var(--tv-px));
+}
+
+.tv-overlay-emergency-expiry {
+    font-size: calc(24 * var(--tv-px));
+}
+
+.tv-dim-clock {
+    font-size: calc(76 * var(--tv-px));
+}
+
+.tv-adhan-audio-hint {
+    margin-top: calc(16 * var(--tv-px));
+    padding: calc(12 * var(--tv-px)) calc(28 * var(--tv-px));
+    border-radius: 9999px;
+    border: 2px solid var(--color-brand-primary);
+    background-color: var(--color-surface-subtle);
+    color: var(--color-brand-primary);
+    font-size: calc(20 * var(--tv-px));
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ======================== PORTRAIT NOTICE & COMPATIBILITY ======================== */
 .tv-portrait-notice {
     display: none;
 }
@@ -1626,195 +2227,61 @@
         min-height: 100vh;
         padding: 2rem;
         gap: 1rem;
-        background-color: var(--color-canvas);
+        background-image: var(--canvas-gradient);
         color: var(--color-ink-primary);
     }
 }
 
 /* Flexbox gap fallback for older Smart TV browsers (Chromium < 84) */
 @supports not (gap: 1px) {
-    .tv-header-clock-box > * + * {
-        margin-left: calc(0.6 * var(--tv-u));
+    .tv-brand-header > * + * {
+        margin-left: calc(16 * var(--tv-px));
     }
 
-    .tv-header-brand > .tv-logo-wrap:not(.hidden) + .tv-header-brand-text {
-        margin-left: calc(0.95 * var(--tv-u));
-    }
-
-    .tv-prayer-strip-row > .tv-prayer-card + .tv-prayer-card {
-        margin-left: calc(0.62 * var(--tv-u));
+    .tv-slide-dots > * + * {
+        margin-left: calc(8 * var(--tv-px));
     }
 
     .tv-footer > * + * {
-        margin-left: calc(1.0 * var(--tv-u));
+        margin-left: calc(32 * var(--tv-px));
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .tv-slide-content,
+    .tv-slide-content *,
+    .tv-quote-stage,
+    .tv-arch-slide,
+    .tv-arch-img,
+    .tv-arch-dot.is-active::after,
+    .tv-prayer-row-next::after,
+    .tv-slide-dot.is-active::after,
     .tv-overlay {
+        animation: none !important;
         transition-duration: 0.01ms !important;
     }
 
+    .tv-arch-img {
+        width: 100%;
+        transform: none !important;
+    }
+
+    .tv-slide-dot.is-active::after,
+    .tv-arch-dot.is-active::after {
+        transform: scaleX(1) !important;
+    }
+
     .tv-clock-colon,
-    .tv-prayer-card-urgent .tv-prayer-card-countdown {
+    .tv-countdown-card.tv-countdown-urgent .tv-countdown-digits {
         animation: none !important;
     }
 }
-}
 
-/* Unlayered public display (/) overrides: photo background strictly on the slide area; header, prayer dock, and footer keep theme defaults */
-.tv-shell[data-mode='public'] {
-    --tv-outline-width: 2px;
-    --tv-outline-width: max(2px, calc(0.18 * var(--tv-u)));
-    --tv-outline-thin: 1.5px;
-    --tv-outline-thin: max(1.5px, calc(0.13 * var(--tv-u)));
-    --tv-outline-accent-width: 3px;
-    --tv-outline-accent-width: max(3px, calc(0.32 * var(--tv-u)));
-}
-
-.tv-shell[data-mode='public'] .tv-main {
-    background-image:
-        linear-gradient(180deg, rgba(6, 14, 26, 0.22) 0%, rgba(6, 14, 26, 0.1) 50%, rgba(6, 14, 26, 0.22) 100%),
-        var(--tv-public-bg-image);
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-}
-
-.tv-shell[data-mode='public'][data-time-mode='night'] .tv-main {
-    background-image:
-        linear-gradient(180deg, rgba(6, 14, 26, 0.34) 0%, rgba(6, 14, 26, 0.22) 50%, rgba(6, 14, 26, 0.34) 100%),
-        var(--tv-public-bg-image);
-}
-
-.tv-shell[data-mode='public'] .tv-slide-stage {
-    --tv-hairline: var(--tv-outline-thin);
-    --color-ink-primary: #FFFFFF;
-    --color-ink-secondary: #F1F5F9;
-    --color-ink-muted: #E2E8F0;
-    --color-brand-primary: var(--color-header-accent);
-    --color-brand-on-primary: #0F2340;
-    --color-surface: rgba(8, 20, 38, 0.42);
-    --color-surface-subtle: rgba(8, 20, 38, 0.26);
-    --color-canvas: rgba(8, 20, 38, 0.26);
-    --color-border-subtle: rgba(255, 255, 255, 0.46);
-    --color-border-strong: rgba(255, 255, 255, 0.72);
-    --color-success-fg: #6EE7B7;
-    --color-danger-fg: #FCA5A5;
-
-    background-color: rgba(6, 14, 26, 0.2);
-    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.72);
-    border-top: var(--tv-outline-accent-width) solid var(--color-header-accent);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.36);
-    color: var(--color-ink-primary);
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88), 0 1px 2px rgba(0, 0, 0, 0.96);
-}
-
-.tv-shell[data-mode='public'][data-time-mode='night'] .tv-slide-stage {
-    background-color: rgba(6, 14, 26, 0.28);
-}
-
-.tv-shell[data-mode='public'].tv-is-friday-split .tv-slide-stage,
-.tv-shell[data-mode='public'][data-time-mode='night'].tv-is-friday-split .tv-slide-stage {
-    background-color: transparent;
-    border: 0;
-    box-shadow: none;
-}
-
-.tv-shell[data-mode='public'] .tv-friday-layout {
-    --tv-friday-panel-bg: rgba(8, 22, 28, 0.56);
-    --tv-friday-subcard-bg: rgba(8, 24, 30, 0.34);
-    --tv-friday-border: color-mix(in srgb, var(--color-header-accent) 72%, transparent);
-    --tv-friday-divider: color-mix(in srgb, var(--color-header-accent) 44%, transparent);
-    --tv-friday-pill-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-header-accent) 95%, #FFFFFF) 0%, color-mix(in srgb, var(--color-header-accent) 82%, #8F6B1E) 100%);
-    --tv-friday-pill-ink: #10212A;
-    --tv-friday-text: #FFFFFF;
-    --tv-friday-text-muted: rgba(241, 245, 249, 0.88);
-    --tv-friday-heading-accent: color-mix(in srgb, var(--color-header-accent) 90%, #FFFFFF);
-}
-
-.tv-shell[data-mode='public'][data-time-mode='night'] .tv-friday-layout {
-    --tv-friday-panel-bg: rgba(8, 20, 28, 0.66);
-    --tv-friday-subcard-bg: rgba(8, 20, 28, 0.42);
-}
-
-.tv-shell[data-mode='public'] .tv-friday-panel {
-    border: var(--tv-outline-width) solid var(--tv-friday-border);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.46), 0 10px 28px rgba(0, 0, 0, 0.36);
-}
-
-.tv-shell[data-mode='public'] .tv-friday-subcard {
-    border: var(--tv-outline-thin) solid rgba(255, 212, 71, 0.56);
-    border: var(--tv-outline-thin) solid color-mix(in srgb, var(--color-header-accent) 56%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.tv-shell[data-mode='public'] .tv-friday-pill {
-    border: 1px solid rgba(16, 33, 42, 0.25);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
-}
-
-.tv-shell[data-mode='public'] .tv-card-pad {
-    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.68);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 6px 18px rgba(0, 0, 0, 0.3);
-}
-
-.tv-shell[data-mode='public'] .tv-card-pad-accent {
-    border: 2.5px solid var(--color-header-accent);
-    border: max(2.5px, calc(0.22 * var(--tv-u))) solid var(--color-header-accent);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.48), 0 6px 18px rgba(0, 0, 0, 0.32);
-}
-
-.tv-shell[data-mode='public'] .tv-upcoming-box,
-.tv-shell[data-mode='public'] .tv-fin-panel,
-.tv-shell[data-mode='public'] .tv-fin-balance-card,
-.tv-shell[data-mode='public'] .tv-kultum-table-wrap,
-.tv-shell[data-mode='public'] .tv-poster-frame {
-    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.62);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.28);
-}
-
-.tv-shell[data-mode='public'] .tv-upcoming-item,
-.tv-shell[data-mode='public'] .tv-ramadan-mc-box {
-    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.5);
-}
-
-.tv-shell[data-mode='public'] .tv-slide-date-pill {
-    border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.66);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.38);
-}
-
-.tv-shell[data-mode='public'] .tv-fin-panel-head {
-    border-bottom: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
-}
-
-.tv-shell[data-mode='public'] .tv-fin-total {
-    border-top: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.52);
-}
-
-.tv-shell[data-mode='public'] .tv-fin-table th,
-.tv-shell[data-mode='public'] .tv-fin-table td,
-.tv-shell[data-mode='public'] .tv-kultum-table th,
-.tv-shell[data-mode='public'] .tv-kultum-table td {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.34);
-}
-
-.tv-shell[data-mode='public'] .tv-fin-balance-closing,
-.tv-shell[data-mode='public'] .tv-fin-balance-pill,
-.tv-shell[data-mode='public'] .tv-ramadan-badge-now,
-.tv-shell[data-mode='public'] .tv-ramadan-badge-next,
-.tv-shell[data-mode='public'] .tv-slide-date-pill.bg-\[var\(--color-brand-primary\)\] {
-    text-shadow: none;
-    border: var(--tv-outline-thin) solid rgba(15, 35, 64, 0.32);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
-}
-
-/* Developer-only TV Slide Debug Panel & Hidden Slide Indicator (active only when MASJID_TV_DEBUG_SLIDES=true & non-production) */
+/* Developer-only TV Slide Debug Panel & Hidden Slide Indicator */
 .tv-debug-hidden-badge {
     position: absolute;
-    top: 0.65rem;
-    right: 0.75rem;
+    top: 0.5rem;
+    right: 0.5rem;
     z-index: 20;
     pointer-events: none;
     align-items: center;
@@ -1830,7 +2297,7 @@
     letter-spacing: 0.04em;
     line-height: 1.2;
     text-shadow: none;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .tv-debug-hidden-badge:not(.hidden) {
@@ -1853,7 +2320,7 @@
     line-height: 1.2;
     cursor: pointer;
     text-shadow: none;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
     transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -1977,4 +2444,5 @@
     font-size: 0.72rem;
     color: #94A3B8;
     text-align: center;
+}
 }

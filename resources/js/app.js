@@ -160,7 +160,7 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.data('displayPreviewController', (config = {}) => ({
         simMode: 'LIVE',
-        simTheme: config.initialTheme || 'navy',
+        simTheme: config.initialTheme || 'sky',
         simTimeMode: config.initialTimeMode || 'auto',
         slideIndex: 0,
         totalSlides: Number(config.totalSlides || 0),

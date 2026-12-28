@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
 use App\Models\DisplaySnapshot;
+use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\PlaylistEntry;
 use App\Models\RunningText;
@@ -17,6 +18,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Display\PlaylistResolver;
 use App\Services\Display\SlideCatalogService;
+use App\Services\Media\MediaProcessingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,7 @@ class DisplayController extends Controller
         private readonly DisplaySnapshotService $snapshotService,
         private readonly PlaylistResolver $playlistResolver,
         private readonly SlideCatalogService $slideCatalog,
+        private readonly MediaProcessingService $mediaService,
         private readonly AuditLogService $audit,
     ) {}
 
@@ -589,9 +592,17 @@ class DisplayController extends Controller
             ->orderBy('position')
             ->get();
 
+        $archImages = MediaAsset::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'approved')
+            ->where('kind', 'image')
+            ->orderByDesc('created_at')
+            ->get(['id', 'title']);
+
         return view('admin.display.settings', [
             'settings' => DisplaySetting::normalizeSettings($setting->settings ?? []),
             'runningTexts' => $runningTexts,
+            'archImages' => $archImages,
         ]);
     }
 
@@ -618,6 +629,19 @@ class DisplayController extends Controller
             'friday_show_next_week' => ['nullable', 'boolean'],
             'playlist_shuffle' => ['nullable', 'boolean'],
             'hide_cursor_kiosk' => ['nullable', 'boolean'],
+            'arch_image_media_id' => ['nullable', 'string', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')->where('kind', 'image')],
+            'show_cash_widget' => ['nullable', 'boolean'],
+            'left_quote_text' => ['nullable', 'string', 'max:260'],
+            'left_quote_source' => ['nullable', 'string', 'max:80'],
+            'left_quotes' => ['nullable', 'array', 'max:10'],
+            'left_quotes.*.text' => ['nullable', 'string', 'max:260'],
+            'left_quotes.*.source' => ['nullable', 'string', 'max:80'],
+            'quote_rotation_seconds' => ['nullable', 'integer', 'between:8,60'],
+            'adab_items' => ['nullable', 'array', 'max:4'],
+            'adab_items.*' => ['nullable', 'string', 'max:40'],
+            'weather_enabled' => ['nullable', 'boolean'],
+            'weather_provider' => ['nullable', 'string', Rule::in(DisplaySetting::WEATHER_PROVIDERS)],
+            'weather_bmkg_adm4' => ['nullable', 'string', 'max:32', 'regex:/^[0-9.]+$/'],
         ]);
 
         $setting = $this->getOrCreateDisplaySetting($mosque, $user);
@@ -634,14 +658,50 @@ class DisplayController extends Controller
             $autoNightMode = $timeMode === 'auto';
         }
 
-        $merged = array_merge($before, [
+        $archImageId = $request->exists('arch_image_media_id')
+            ? (trim((string) ($validated['arch_image_media_id'] ?? '')) ?: null)
+            : ($before['arch_image_media_id'] ?? null);
+
+        $adabItems = $request->exists('adab_items')
+            ? array_values(array_filter(
+                array_map(static fn (mixed $v): string => trim((string) $v), $validated['adab_items'] ?? []),
+                static fn (string $v): bool => $v !== '',
+            ))
+            : ($before['adab_items'] ?? DisplaySetting::DEFAULT_ADAB_ITEMS);
+
+        $leftQuotes = $before['left_quotes'] ?? DisplaySetting::DEFAULT_QUOTES;
+        if ($request->exists('left_quotes')) {
+            $parsedQuotes = [];
+            foreach ($validated['left_quotes'] ?? [] as $item) {
+                $qText = trim((string) ($item['text'] ?? ''));
+                $qSource = trim((string) ($item['source'] ?? ''));
+                if ($qText !== '') {
+                    $parsedQuotes[] = [
+                        'text' => $qText,
+                        'source' => $qSource,
+                    ];
+                }
+            }
+            $leftQuotes = $parsedQuotes !== [] ? array_slice($parsedQuotes, 0, 10) : DisplaySetting::DEFAULT_QUOTES;
+        } elseif ($request->exists('left_quote_text') || $request->exists('left_quote_source')) {
+            $qText = trim((string) ($validated['left_quote_text'] ?? ''));
+            $qSource = trim((string) ($validated['left_quote_source'] ?? ''));
+            if ($qText !== '') {
+                $leftQuotes[0] = [
+                    'text' => $qText,
+                    'source' => $qSource,
+                ];
+            }
+        }
+
+        $merged = DisplaySetting::normalizeSettings(array_merge($before, [
             'default_slide_duration_seconds' => (int) $validated['default_slide_duration_seconds'],
             'ticker_speed_px_per_sec' => (int) $validated['ticker_speed_px_per_sec'],
             'ticker_pause_seconds' => (int) $validated['ticker_pause_seconds'],
             'ticker_static_interval_seconds' => (int) $validated['ticker_static_interval_seconds'],
-            'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '•',
+            'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '|',
             'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
-            'theme' => $validated['theme'] ?? $before['theme'] ?? 'navy',
+            'theme' => $validated['theme'] ?? $before['theme'] ?? 'sky',
             'time_mode' => $timeMode,
             'auto_night_mode' => $autoNightMode,
             'display_language' => $validated['display_language'],
@@ -650,7 +710,17 @@ class DisplayController extends Controller
             'friday_show_next_week' => $request->boolean('friday_show_next_week'),
             'playlist_shuffle' => $request->boolean('playlist_shuffle'),
             'hide_cursor_kiosk' => $request->boolean('hide_cursor_kiosk'),
-        ]);
+            'arch_image_media_id' => $archImageId,
+            'show_cash_widget' => $request->exists('show_cash_widget') ? $request->boolean('show_cash_widget') : (bool) ($before['show_cash_widget'] ?? true),
+            'left_quote_text' => $leftQuotes[0]['text'] ?? DisplaySetting::DEFAULT_QUOTES[0]['text'],
+            'left_quote_source' => $leftQuotes[0]['source'] ?? DisplaySetting::DEFAULT_QUOTES[0]['source'],
+            'left_quotes' => $leftQuotes,
+            'quote_rotation_seconds' => (int) ($validated['quote_rotation_seconds'] ?? $before['quote_rotation_seconds'] ?? 15),
+            'adab_items' => $adabItems,
+            'weather_enabled' => $request->exists('weather_enabled') ? $request->boolean('weather_enabled') : (bool) ($before['weather_enabled'] ?? true),
+            'weather_provider' => $validated['weather_provider'] ?? ($before['weather_provider'] ?? 'auto'),
+            'weather_bmkg_adm4' => $request->exists('weather_bmkg_adm4') ? (trim((string) ($validated['weather_bmkg_adm4'] ?? '')) ?: null) : ($before['weather_bmkg_adm4'] ?? null),
+        ]));
 
         $setting->update([
             'settings' => $merged,
@@ -658,6 +728,7 @@ class DisplayController extends Controller
             'updated_by' => $user->id,
         ]);
 
+        $this->mediaService->syncUsage($merged['arch_image_media_id'], Mosque::class, $mosque->id, 'arch_image');
         $mosque->update(['display_language' => $validated['display_language']]);
 
         $this->audit->record('display.settings_updated', $mosque->id, $user, target: $setting, before: $before, after: $merged);

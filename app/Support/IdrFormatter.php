@@ -23,6 +23,21 @@ class IdrFormatter
         return $prefix.$formattedWhole.','.$fraction;
     }
 
+    public static function formatDigits(string|int|float $amount): string
+    {
+        $normalized = self::normalizeDecimal((string) $amount);
+        $unsigned = ltrim($normalized, '-');
+
+        [$whole, $fraction] = explode('.', $unsigned);
+        $formattedWhole = number_format((float) $whole, 0, ',', '.');
+
+        if ($fraction === '00') {
+            return $formattedWhole;
+        }
+
+        return $formattedWhole.','.$fraction;
+    }
+
     public static function normalizeDecimal(string $input): string
     {
         $cleaned = str_ireplace(['Rp.', 'Rp', 'IDR'], '', $input);

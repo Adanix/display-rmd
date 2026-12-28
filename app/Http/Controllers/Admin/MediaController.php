@@ -136,7 +136,7 @@ class MediaController extends Controller
         abort_unless($medium->mosque_id === $mosque->id, 404);
 
         if (! in_array($medium->kind, ['image', 'video'], true)) {
-            return back()->with('error', 'Hanya poster/gambar atau video yang dapat ditampilkan sebagai Slide Poster 16:9.');
+            return back()->with('error', 'Hanya poster/gambar atau video yang dapat ditampilkan sebagai Slide Poster 3:4.');
         }
 
         $nextState = ! $medium->show_in_gallery;
@@ -149,7 +149,7 @@ class MediaController extends Controller
         $this->audit->record('media.gallery_toggled', $mosque->id, $user, target: $medium, after: ['show_in_gallery' => $nextState]);
         $this->snapshotService->publish($mosque, $user);
 
-        return back()->with('status', $nextState ? 'Poster ditampilkan pada Slide Poster 16:9 TV.' : 'Poster disembunyikan dari Slide Poster 16:9 TV.');
+        return back()->with('status', $nextState ? 'Poster ditampilkan pada Slide Poster 3:4 TV.' : 'Poster disembunyikan dari Slide Poster 3:4 TV.');
     }
 
     private function ensureGallerySlideVisible(Mosque $mosque, MediaAsset $medium, User $user): void

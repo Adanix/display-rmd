@@ -153,6 +153,9 @@ export default defineConfig({
             ],
             refresh: true,
             fonts: [
+                bunny('Plus Jakarta Sans', {
+                    weights: [400, 500, 600, 700, 800],
+                }),
                 bunny('Atkinson Hyperlegible', {
                     weights: [400, 700],
                 }),

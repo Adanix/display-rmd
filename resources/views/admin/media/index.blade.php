@@ -5,7 +5,7 @@
 @section('content')
     <x-admin.page-header
         :title="__('masjid.nav.media')"
-        description="Slide #6 di Layar TV — unggah poster rasio 16:9 (disarankan 1920×1080 atau 1280×720), logo masjid, atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
+        description="Slide #6 di Layar TV — unggah poster potret rasio 3:4 (disarankan 1200×1600 atau 900×1200 px), foto strip kubah, logo masjid, atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="list" :href="route('admin.display.playlist.index')">Atur Urutan Slide</x-ui.button>
@@ -13,12 +13,12 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <x-admin.form-section title="Unggah Poster 16:9 / Media Baru" description="Gunakan gambar rasio 16:9 (mis. 1920×1080 px) dan centang 'Tampilkan pada Slide Poster 16:9 TV' agar langsung masuk daftar putar TV.">
+    <x-admin.form-section title="Unggah Poster 3:4 / Media Baru" description="Gunakan gambar potret rasio 3:4 (mis. 1200×1600 px) dan centang 'Tampilkan pada Slide Poster 3:4 TV' agar langsung masuk daftar putar panel kanan TV.">
         <form method="POST" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @csrf
             <x-ui.input name="title" label="Judul Poster / Media" required />
-            <x-ui.select name="kind" label="Jenis Media" :options="['image' => 'Poster 16:9 / Foto (JPEG/PNG/WebP)', 'video' => 'Video Singkat (MP4)', 'logo' => 'Logo Masjid (PNG/WebP/SVG)', 'receipt' => 'Bukti Kwitansi Keuangan (Privat)']" required />
-            <x-ui.select name="crop_mode" label="Mode Tampilan Rasio 16:9 di TV" :options="['contain' => 'Utuh 16:9 (tanpa memotong teks poster — disarankan)', 'cover' => 'Penuh 16:9 (mengisi penuh bingkai 16:9)', 'original' => 'Rasio Asli']" required />
+            <x-ui.select name="kind" label="Jenis Media" :options="['image' => 'Poster 3:4 / Foto (JPEG/PNG/WebP)', 'video' => 'Video Singkat (MP4)', 'logo' => 'Logo Masjid (PNG/WebP/SVG)', 'receipt' => 'Bukti Kwitansi Keuangan (Privat)']" required />
+            <x-ui.select name="crop_mode" label="Mode Tampilan Rasio 3:4 di TV" :options="['contain' => 'Utuh 3:4 (tanpa memotong teks poster — disarankan)', 'cover' => 'Penuh 3:4 (mengisi penuh bingkai 3:4)', 'original' => 'Rasio Asli']" required />
 
             <div class="flex flex-col gap-1.5">
                 <label for="media_file" class="text-[15px] font-bold">Pilih Berkas <span class="text-[var(--color-danger-fg)]">*</span></label>
@@ -27,7 +27,7 @@
 
             <label class="md:col-span-2 flex items-center gap-3 min-h-11 cursor-pointer">
                 <input type="checkbox" name="show_in_gallery" value="1" checked class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                <span class="font-bold text-[15px]">Tampilkan pada Slide Poster 16:9 di Layar TV (khusus Poster/Foto &amp; Video)</span>
+                <span class="font-bold text-[15px]">Tampilkan pada Slide Poster 3:4 di Layar TV (khusus Poster/Foto &amp; Video)</span>
             </label>
 
             <div class="md:col-span-2 flex justify-end">
@@ -41,15 +41,15 @@
             @php
                 $isPosterCapable = in_array($asset->kind, ['image', 'video'], true);
                 $ratio = ($asset->width && $asset->height) ? round($asset->width / max(1, $asset->height), 2) : null;
-                $is16x9 = $ratio !== null && abs($ratio - 1.78) <= 0.12;
+                $is3x4 = $ratio !== null && abs($ratio - 0.75) <= 0.08;
             @endphp
             <article x-data="{ editing: false }" class="admin-card flex flex-col justify-between gap-4">
                 <div class="space-y-2.5">
                     @if (in_array($asset->kind, ['image', 'logo'], true))
-                        <div class="relative aspect-video rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--color-border-subtle)] overflow-hidden flex items-center justify-center">
+                        <div class="relative mx-auto w-full max-w-[14rem] aspect-[3/4] rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--color-border-subtle)] overflow-hidden flex items-center justify-center">
                             <img src="{{ route('tv.media.show', ['media' => $asset->id, 'variant' => 'thumb']) }}" alt="{{ $asset->title }}" class="h-full w-full {{ $asset->crop_mode === 'cover' ? 'object-cover' : 'object-contain' }}">
-                            @if ($isPosterCapable && $is16x9)
-                                <span class="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 text-white text-xs font-bold">16:9</span>
+                            @if ($isPosterCapable && $is3x4)
+                                <span class="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 text-white text-xs font-bold">3:4</span>
                             @endif
                         </div>
                     @endif
@@ -80,11 +80,11 @@
                     @csrf
                     @method('PUT')
                     <x-ui.input name="title" label="Judul Media" :value="$asset->title" required />
-                    <x-ui.select name="crop_mode" label="Mode Rasio 16:9" :value="$asset->crop_mode" :options="['contain' => 'Utuh (tanpa terpotong)', 'cover' => 'Penuh (cover 16:9)', 'original' => 'Asli']" required />
+                    <x-ui.select name="crop_mode" label="Mode Rasio 3:4" :value="$asset->crop_mode" :options="['contain' => 'Utuh (tanpa terpotong)', 'cover' => 'Penuh (cover 3:4)', 'original' => 'Asli']" required />
                     @if ($isPosterCapable)
                         <label class="flex items-center gap-2.5 min-h-10 cursor-pointer">
                             <input type="checkbox" name="show_in_gallery" value="1" @checked($asset->show_in_gallery) class="w-4 h-4 accent-[var(--color-brand-primary)]">
-                            <span class="text-sm font-bold">Pasang di Slide Poster 16:9 TV</span>
+                            <span class="text-sm font-bold">Pasang di Slide Poster 3:4 TV</span>
                         </label>
                     @endif
                     <div class="flex justify-end gap-2">
@@ -127,7 +127,7 @@
             </article>
         @empty
             <div class="sm:col-span-2 lg:col-span-3">
-                <x-ui.empty-state title="Pustaka poster & media masih kosong" description="Unggah poster rasio 16:9, logo masjid, atau bukti kwitansi melalui formulir di atas." />
+                <x-ui.empty-state title="Pustaka poster & media masih kosong" description="Unggah poster potret rasio 3:4, logo masjid, atau bukti kwitansi melalui formulir di atas." />
             </div>
         @endforelse
     </div>

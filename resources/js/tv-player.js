@@ -8,7 +8,6 @@ import {
 import {
     addMinutesToTimeString,
     formatCountdown,
-    formatCountdownWords,
     getLocalMinutesOfDay,
     MonotonicClock,
     parseTimeMinutes,
@@ -29,6 +28,8 @@ const PRAYER_NAMES_ID = {
     jumuah: 'Jumat',
 };
 
+const PRAYER_DISPLAY_ORDER = ['imsak', 'subuh', 'syuruq', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+
 const DEFAULT_SLIDE_LABELS_ID = {
     friday_schedule: 'Jadwal Sholat Jumat',
     finance_balance: 'Rekap Saldo',
@@ -36,14 +37,14 @@ const DEFAULT_SLIDE_LABELS_ID = {
     kultum_malam_ahad: 'Kultum Malam Ahad',
     kultum_jumat_pagi: 'Kultum Jumat Pagi',
     phbi_countdown: 'Menuju Hari Besar Islam',
-    gallery: 'Poster 16:9 & Galeri',
+    gallery: 'Poster 3:4 & Galeri',
     ramadan_tarawih: 'Penceramah Tarawih Ramadhan',
     ramadan_kuliah_subuh: 'Kuliah Subuh Ramadhan',
     ramadan_buka_bersama: 'Buka Bersama Jumat Ramadhan',
     serambi_booking: 'Informasi Serambi Masjid',
 };
 
-const ALLOWED_THEMES = new Set(['navy', 'paper', 'nusantara', 'walnut']);
+const ALLOWED_THEMES = new Set(['sky', 'navy', 'paper', 'nusantara', 'walnut']);
 
 const DEBUG_MODE_STORAGE_KEY = 'mdis_tv_debug_mode';
 const DEBUG_SIM_MODES = new Set([
@@ -68,8 +69,78 @@ const DEBUG_MODE_LABELS_ID = {
     EMERGENCY: 'Darurat',
 };
 
+const DEFAULT_ADAB_ITEMS_ID = [
+    'Datang lebih awal',
+    'Matikan handphone',
+    'Jaga kebersihan',
+    'Berpakaian sopan',
+];
+
+const DEFAULT_QUOTES_ID = [
+    { text: 'Sesungguhnya, hanya dengan mengingat Allah hati menjadi tenang.', source: 'QS. Ar-Ra’d: 28' },
+    { text: 'Dirikanlah shalat untuk mengingat-Ku.', source: 'QS. Thaha: 14' },
+    { text: 'Sesungguhnya shalat itu mencegah dari perbuatan keji dan mungkar.', source: 'QS. Al-‘Ankabut: 45' },
+    { text: 'Sebaik-baik manusia adalah yang paling bermanfaat bagi manusia lain.', source: 'HR. Ahmad & Ath-Thabrani' },
+    { text: 'Kebersihan adalah sebagian dari iman.', source: 'HR. Muslim' },
+    { text: 'Shalat berjamaah lebih utama dua puluh tujuh derajat daripada shalat sendirian.', source: 'HR. Bukhari & Muslim' },
+];
+
+function resolveAdabIconSvg(label, index) {
+    const t = String(label ?? '').toLowerCase();
+
+    // 1. Phone off / silent
+    if (/hp|handphone|ponsel|telepon|senyap|silent|phone/.test(t) || (index === 1 && !/awal|bersih|pakai|sopan/.test(t))) {
+        return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="3" width="10" height="18" rx="2.2" fill="currentColor" fill-opacity="0.12"></rect>
+                <line x1="11" y1="17.5" x2="13" y2="17.5"></line>
+                <line x1="4" y1="4" x2="20" y2="20" stroke-width="2.1"></line>
+            </svg>
+        `;
+    }
+
+    // 2. Cleanliness / sparkles
+    if (/bersih|sampah|wudhu|suci|clean/.test(t) || (index === 2 && !/awal|hp|pakai|sopan/.test(t))) {
+        return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3.5 13.9 8.6 19 10.5 13.9 12.4 12 17.5 10.1 12.4 5 10.5 10.1 8.6 12 3.5Z" fill="currentColor" fill-opacity="0.14"></path>
+                <path d="M18.5 15.5 19.3 17.7 21.5 18.5 19.3 19.3 18.5 21.5 17.7 19.3 15.5 18.5 17.7 17.7 18.5 15.5Z"></path>
+                <circle cx="5.5" cy="18" r="1.2" fill="currentColor" stroke="none"></circle>
+            </svg>
+        `;
+    }
+
+    // 3. Modest attire / neat clothing
+    if (/pakai|sopan|aurat|baju|busana|rapi|attire|dress/.test(t) || (index === 3 && !/awal|hp|bersih/.test(t))) {
+        return `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8.5 4.5 5 6.8 3.5 11.2 6.8 12.4 7.5 10.2V19.5H16.5V10.2L17.2 12.4 20.5 11.2 19 6.8 15.5 4.5" fill="currentColor" fill-opacity="0.12"></path>
+                <path d="M8.5 4.5a3.5 3.5 0 0 0 7 0"></path>
+                <line x1="12" y1="8.2" x2="12" y2="12.5"></line>
+            </svg>
+        `;
+    }
+
+    // 0. Come early / clock
+    return `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12.5" r="8.2" fill="currentColor" fill-opacity="0.12"></circle>
+            <polyline points="12 8 12 12.5 15.2 14.5"></polyline>
+            <line x1="9.5" y1="2.5" x2="14.5" y2="2.5"></line>
+        </svg>
+    `;
+}
+
 const DEFAULT_TV_LABELS_ID = {
     next_prayer: 'Sholat Berikutnya',
+    prayer_schedule_title: 'Jadwal shalat',
+    countdown_prefix: 'Menuju azan',
+    info_panel_title: 'Informasi masjid',
+    ticker_badge: 'Info terkini',
+    cash_balance_title: 'Saldo kas masjid',
+    cash_as_of_prefix: 'Per',
+    cash_income_period: 'Pemasukan bulan ini',
+    weather_humidity: 'Kelembapan',
     current_badge: 'SEKARANG',
     next_badge: 'BERIKUTNYA',
     towards: 'Menuju',
@@ -230,6 +301,23 @@ function formatDayDateForLocale(isoDate, localeTag) {
     }
 }
 
+function formatAdabTwoLines(text) {
+    const clean = String(text ?? '').trim();
+    const parts = clean.split(/\s+/);
+    if (parts.length <= 1) {
+        return escapeHtml(clean);
+    }
+    const first = parts[0];
+    const rest = parts.slice(1).join(' ');
+    return `${escapeHtml(first)}<br>${escapeHtml(rest)}`;
+}
+
+function resolveTimezoneAbbr(tz) {
+    if (tz === 'Asia/Makassar') return 'WITA';
+    if (tz === 'Asia/Jayapura') return 'WIT';
+    return 'WIB';
+}
+
 function getLocalIsoDate(nowMs, timezone) {
     try {
         const parts = new Intl.DateTimeFormat('en-CA', {
@@ -318,6 +406,28 @@ async function initTvPlayer() {
         : '';
     let isFetchingSnapshot = false;
     let slideTimer = null;
+    let slideTransitionTimer = null;
+    let slideTransitionCount = 0;
+    let quoteTimer = null;
+    let quoteTransitionTimer = null;
+    let currentQuoteIdx = 0;
+    let lastQuotesSignature = '';
+    const ARCH_TRANSITION_MS = 2400;
+    const ARCH_OVERLAP_LEAD_SEC = 2.2;
+    let archImageUrls = [];
+    let lastArchImagesSig = '';
+    let currentArchIdx = 0;
+    let archCycleTimer = null;
+    let archTransitionTimer = null;
+    let archTransitionCleanupFn = null;
+    let archTransitionStartedAtMs = 0;
+    let archTransitionDurationMs = 0;
+    let archTransitionRemainingMs = 0;
+    let archSwapToken = 0;
+    let archPausedByOverlay = false;
+    let archPanStartedAtMs = 0;
+    let archCurrentDurationMs = 18000;
+    let archRemainingMsOnPause = 0;
     let lastMode = 'NORMAL';
     let lastRealMode = 'NORMAL';
     let lastRealPrayer = null;
@@ -334,25 +444,50 @@ async function initTvPlayer() {
     let lastActiveSlideSignature = '';
 
     const els = {
-        stageBackdrop: document.getElementById('tvStageBackdrop'),
         main: document.getElementById('tvMain'),
-        headerBrand: document.querySelector('.tv-header-brand'),
         logoWrap: document.getElementById('tvLogoWrap'),
         logoImg: document.getElementById('tvLogoImg'),
         mosqueName: document.getElementById('tvMosqueName'),
-        mosqueAddress: document.getElementById('tvMosqueAddress'),
         mosqueContact: document.getElementById('tvMosqueContact'),
         clock: document.getElementById('tvClock'),
         clockHour: document.getElementById('tvClockHour'),
         clockMinute: document.getElementById('tvClockMinute'),
-        clockHandHour: document.getElementById('tvClockHandHour'),
-        clockHandMinute: document.getElementById('tvClockHandMinute'),
+        clockSecond: document.getElementById('tvClockSecond'),
         gregorianDate: document.getElementById('tvGregorianDate'),
         hijriDate: document.getElementById('tvHijriDate'),
+        cashWidget: document.getElementById('tvCashWidget'),
+        cashTitle: document.getElementById('tvCashTitle'),
+        cashAmount: document.getElementById('tvCashAmount'),
+        cashAsOf: document.getElementById('tvCashAsOf'),
+        cashIncomeLabel: document.getElementById('tvCashIncomeLabel'),
+        cashIncome: document.getElementById('tvCashIncome'),
+        cashExpenseLabel: document.getElementById('tvCashExpenseLabel'),
+        cashExpense: document.getElementById('tvCashExpense'),
+        quoteBlock: document.getElementById('tvQuoteBlock'),
+        quoteStage: document.getElementById('tvQuoteStage'),
+        quoteText: document.getElementById('tvQuoteText'),
+        quoteSource: document.getElementById('tvQuoteSource'),
+        quoteDots: document.getElementById('tvQuoteDots'),
+        weatherWidget: document.getElementById('tvWeatherWidget'),
+        weatherTemp: document.getElementById('tvWeatherTemp'),
+        weatherCondition: document.getElementById('tvWeatherCondition'),
+        weatherHumidity: document.getElementById('tvWeatherHumidity'),
+        prayerScheduleTitle: document.getElementById('tvPrayerScheduleTitle'),
+        prayerLocation: document.getElementById('tvPrayerLocation'),
+        countdownCard: document.getElementById('tvCountdownCard'),
+        nextPrayerLabel: document.getElementById('tvNextPrayerLabel'),
         nextPrayerName: document.getElementById('tvNextPrayerName'),
         nextPrayerCountdown: document.getElementById('tvNextPrayerCountdown'),
+        adabList: document.getElementById('tvAdabList'),
+        archStage: document.getElementById('tvArchStage'),
+        archTrack: document.getElementById('tvArchTrack'),
+        archDots: document.getElementById('tvArchDots'),
+        archImg: document.getElementById('tvArchImg'),
+        infoHeaderTitle: document.getElementById('tvInfoHeaderTitle'),
+        slideDots: document.getElementById('tvSlideDots'),
         slideContent: document.getElementById('tvSlideContent'),
         footer: document.getElementById('tvFooter'),
+        tickerBadge: document.getElementById('tvTickerBadge'),
         tickerViewport: document.getElementById('tvTickerViewport'),
         tickerTrack: document.getElementById('tvTickerTrack'),
         worshipOverlay: document.getElementById('tvWorshipOverlay'),
@@ -484,7 +619,6 @@ async function initTvPlayer() {
     }
 
     function playDoubleBeepTitTit(ctx) {
-        // Double-beep "tit tit": 0.16s ON, 0.12s gap, 0.16s ON (within a 1.0s cycle)
         playSingleTone(ctx, 0, 0.16);
         playSingleTone(ctx, 0.28, 0.16);
     }
@@ -601,6 +735,13 @@ async function initTvPlayer() {
     function collectMediaUrls(snap) {
         const urls = [];
         if (snap.mosque?.logo_url) urls.push(snap.mosque.logo_url);
+        if (Array.isArray(snap.mosque?.arch_image_urls) && snap.mosque.arch_image_urls.length > 0) {
+            for (const url of snap.mosque.arch_image_urls) {
+                if (url) urls.push(url);
+            }
+        } else if (snap.mosque?.arch_image_url) {
+            urls.push(snap.mosque.arch_image_url);
+        }
         for (const slide of snap.playlist || []) {
             if (slide.data?.media_url) urls.push(slide.data.media_url);
         }
@@ -608,8 +749,8 @@ async function initTvPlayer() {
     }
 
     function applyThemeAndTimeMode(nowMs = clock.nowMs()) {
-        const rawTheme = String(snapshot.display_settings?.theme || 'navy');
-        const safeTheme = ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'navy';
+        const rawTheme = String(snapshot.display_settings?.theme || 'sky');
+        const safeTheme = ALLOWED_THEMES.has(rawTheme) ? rawTheme : 'sky';
         const timeMode = resolveTimeMode(snapshot, nowMs);
 
         if (document.documentElement.dataset.theme !== safeTheme) {
@@ -646,63 +787,740 @@ async function initTvPlayer() {
         const vw = window.innerWidth || document.documentElement.clientWidth || 1920;
         const vh = window.innerHeight || document.documentElement.clientHeight || 1080;
         const uPx = Math.max(4, Math.min(vw / 100, (vh / 100) * (16 / 9)));
+        const pxUnit = uPx / 19.2;
         const uValue = `${uPx.toFixed(3)}px`;
+        const pxValue = `${pxUnit.toFixed(4)}px`;
 
-        root.style.setProperty('--tv-u', uValue);
-        if (els.worshipOverlay) els.worshipOverlay.style.setProperty('--tv-u', uValue);
-        if (els.dimOverlay) els.dimOverlay.style.setProperty('--tv-u', uValue);
-        if (els.emergencyOverlay) els.emergencyOverlay.style.setProperty('--tv-u', uValue);
+        for (const target of [root, els.worshipOverlay, els.dimOverlay, els.emergencyOverlay]) {
+            if (!target) continue;
+            target.style.setProperty('--tv-u', uValue);
+            target.style.setProperty('--tv-px', pxValue);
+        }
+    }
+
+    function getDefaultArchUrl() {
+        return els.archImg?.dataset.defaultArchUrl
+            || els.archStage?.querySelector('img[data-default-arch-url]')?.dataset.defaultArchUrl
+            || `${window.location.origin}/assets/image/masjid-lama.jpg`;
+    }
+
+    function normalizeArchUrl(rawUrl, defaultArchUrl) {
+        const trimmed = String(rawUrl || '').trim();
+        if (!trimmed) {
+            return '';
+        }
+        // Guard against stale cross-origin CLI APP_URL on static /assets/image/* assets
+        if (/\/assets\/image\/[^/?#]+$/i.test(trimmed)) {
+            try {
+                const parsed = new URL(trimmed, window.location.origin);
+                if (parsed.origin !== window.location.origin) {
+                    return `${window.location.origin}${parsed.pathname}`;
+                }
+            } catch {
+                return defaultArchUrl;
+            }
+        }
+        return trimmed;
+    }
+
+    function resolveArchImageList() {
+        const m = snapshot.mosque || {};
+        const defaultArchUrl = getDefaultArchUrl();
+        const rawList = Array.isArray(m.arch_image_urls) && m.arch_image_urls.length > 0
+            ? m.arch_image_urls
+            : (m.arch_image_url ? [m.arch_image_url] : [defaultArchUrl]);
+
+        const seen = new Set();
+        const result = [];
+        for (const candidate of rawList) {
+            const resolved = normalizeArchUrl(candidate, defaultArchUrl);
+            if (resolved && !seen.has(resolved)) {
+                seen.add(resolved);
+                result.push(resolved);
+            }
+        }
+        return result.length > 0 ? result : [defaultArchUrl];
+    }
+
+    function computeArchPanConfig(img, isMulti) {
+        const stageW = els.archStage?.clientWidth || 209;
+        const stageH = els.archStage?.clientHeight || 960;
+        const stageRatio = stageW / Math.max(1, stageH);
+        const natW = img?.naturalWidth || 1600;
+        const natH = img?.naturalHeight || 1183;
+        const imgRatio = natW / Math.max(1, natH);
+
+        if (imgRatio <= stageRatio * 1.04) {
+            return {
+                mode: 'kenburns',
+                panMaxPct: 0,
+                durationSec: 18,
+            };
+        }
+
+        // Exact % of the image's own rendered width to glide from left edge (0%) to right edge,
+        // keeping a +0.35% safety cushion so sub-pixel rounding never shows a 1px seam
+        const rawPanPct = -((1 - (stageRatio / imgRatio)) * 100);
+        const panMaxPct = Math.min(0, Number((rawPanPct + 0.35).toFixed(3)));
+        const baseSweepSec = Math.round(Math.min(24, Math.max(15, 11 + imgRatio * 5)));
+        const multiSweepSec = baseSweepSec + 2;
+
+        return {
+            mode: isMulti ? 'sweep' : 'pingpong',
+            panMaxPct,
+            durationSec: isMulti ? multiSweepSec : baseSweepSec * 2,
+        };
+    }
+
+    function renderArchDots(total, activeIdx, durationSec) {
+        if (els.archStage) {
+            els.archStage.classList.toggle('tv-arch-has-multi', total > 1);
+        }
+        if (!els.archDots) {
+            return;
+        }
+        if (total <= 1) {
+            els.archDots.innerHTML = '';
+            return;
+        }
+        const maxDots = Math.min(total, 6);
+        const start = total > maxDots
+            ? Math.max(0, Math.min(total - maxDots, activeIdx - Math.floor(maxDots / 2)))
+            : 0;
+        const html = [];
+        for (let i = start; i < start + maxDots; i += 1) {
+            const activeStyle = i === activeIdx
+                ? ` style="--arch-dot-duration: ${durationSec}s;"`
+                : '';
+            html.push(`<span class="tv-arch-dot ${i === activeIdx ? 'is-active' : ''}"${activeStyle}></span>`);
+        }
+        els.archDots.innerHTML = html.join('');
+    }
+
+    function applyArchImagePan(img, isMulti, delaySec = 0) {
+        const cfg = computeArchPanConfig(img, isMulti);
+        img.style.setProperty('--arch-pan-max', `${cfg.panMaxPct}%`);
+        img.style.setProperty('--arch-pan-duration', `${cfg.durationSec}s`);
+        img.style.setProperty('--arch-pan-delay', `${delaySec}s`);
+        img.classList.remove('tv-arch-anim-sweep', 'tv-arch-anim-pingpong', 'tv-arch-anim-kenburns');
+        void img.offsetWidth;
+        img.classList.add(`tv-arch-anim-${cfg.mode}`);
+        return cfg;
+    }
+
+    function refreshActiveArchPanBounds() {
+        if (!els.archImg || !els.archStage || !els.archImg.naturalWidth) {
+            return;
+        }
+        const cfg = computeArchPanConfig(els.archImg, archImageUrls.length > 1);
+        els.archImg.style.setProperty('--arch-pan-max', `${cfg.panMaxPct}%`);
+    }
+
+    function scheduleNextArchSwap(delayMs) {
+        if (archCycleTimer) {
+            window.clearTimeout(archCycleTimer);
+            archCycleTimer = null;
+        }
+        if (archImageUrls.length <= 1) {
+            return;
+        }
+        const safeMs = Math.max(1500, Math.round(delayMs));
+        archCurrentDurationMs = safeMs;
+        archPanStartedAtMs = performance.now();
+
+        if (archPausedByOverlay) {
+            archRemainingMsOnPause = safeMs;
+            return;
+        }
+
+        archCycleTimer = window.setTimeout(() => {
+            archCycleTimer = null;
+            advanceArchSlide();
+        }, safeMs);
+    }
+
+    function scheduleArchTransitionCleanup(delayMs, cleanupFn) {
+        if (archTransitionTimer) {
+            window.clearTimeout(archTransitionTimer);
+            archTransitionTimer = null;
+        }
+        const safeMs = Math.max(150, Math.round(delayMs));
+        archTransitionCleanupFn = cleanupFn;
+        archTransitionDurationMs = safeMs;
+        archTransitionStartedAtMs = performance.now();
+
+        if (archPausedByOverlay) {
+            archTransitionRemainingMs = safeMs;
+            return;
+        }
+
+        archTransitionRemainingMs = 0;
+        archTransitionTimer = window.setTimeout(() => {
+            archTransitionTimer = null;
+            const fn = archTransitionCleanupFn;
+            archTransitionCleanupFn = null;
+            archTransitionDurationMs = 0;
+            if (typeof fn === 'function') {
+                fn();
+            }
+        }, safeMs);
+    }
+
+    function clearArchTransitionCleanup() {
+        if (archTransitionTimer) {
+            window.clearTimeout(archTransitionTimer);
+            archTransitionTimer = null;
+        }
+        archTransitionCleanupFn = null;
+        archTransitionDurationMs = 0;
+        archTransitionRemainingMs = 0;
+    }
+
+    function preloadArchImage(url) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            let settled = false;
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                window.clearTimeout(timeoutId);
+                resolve({ ok, img });
+            };
+            const timeoutId = window.setTimeout(() => finish(true), 2500);
+            img.onload = () => {
+                if (typeof img.decode === 'function') {
+                    img.decode().then(() => finish(true)).catch(() => finish(true));
+                } else {
+                    finish(true);
+                }
+            };
+            img.onerror = () => finish(false);
+            img.src = url;
+        });
+    }
+
+    async function advanceArchSlide() {
+        if (!els.archTrack || archImageUrls.length <= 1 || archPausedByOverlay || lastMode !== 'NORMAL') {
+            return;
+        }
+
+        const token = ++archSwapToken;
+        const nextIdx = (currentArchIdx + 1) % archImageUrls.length;
+        const nextUrl = archImageUrls[nextIdx];
+        const defaultArchUrl = getDefaultArchUrl();
+
+        const loaded = await preloadArchImage(nextUrl);
+        if (token !== archSwapToken) {
+            return;
+        }
+
+        const effectiveUrl = loaded.ok ? nextUrl : defaultArchUrl;
+        const nextSlide = document.createElement('div');
+        nextSlide.className = 'tv-arch-slide is-entering';
+        nextSlide.dataset.archSlide = String(nextIdx);
+
+        const nextImg = document.createElement('img');
+        nextImg.className = 'tv-arch-img';
+        nextImg.alt = String(snapshot.mosque?.name || 'Masjid');
+        nextImg.dataset.defaultArchUrl = defaultArchUrl;
+        nextImg.dataset.loadedUrl = effectiveUrl;
+        nextImg.src = effectiveUrl;
+
+        const existingSlides = Array.from(els.archTrack.querySelectorAll('.tv-arch-slide'));
+        for (const slide of existingSlides) {
+            const oldImg = slide.querySelector('#tvArchImg');
+            if (oldImg) {
+                oldImg.removeAttribute('id');
+            }
+            slide.classList.remove('is-active', 'is-entering');
+            slide.classList.add('is-leaving');
+        }
+
+        nextImg.id = 'tvArchImg';
+        els.archImg = nextImg;
+        nextSlide.appendChild(nextImg);
+        els.archTrack.appendChild(nextSlide);
+
+        let panStarted = false;
+        const startPanAndSchedule = () => {
+            if (panStarted || token !== archSwapToken) {
+                return;
+            }
+            panStarted = true;
+            const cfg = applyArchImagePan(nextImg, archImageUrls.length > 1, 0);
+            const effectiveCycleSec = Number(Math.max(4, cfg.durationSec - ARCH_OVERLAP_LEAD_SEC).toFixed(2));
+            renderArchDots(archImageUrls.length, nextIdx, effectiveCycleSec);
+            scheduleNextArchSwap(effectiveCycleSec * 1000);
+        };
+
+        if (nextImg.complete && nextImg.naturalWidth > 0) {
+            startPanAndSchedule();
+        } else {
+            nextImg.addEventListener('load', startPanAndSchedule, { once: true });
+            nextImg.addEventListener('error', () => {
+                if (nextImg.dataset.fallbackApplied === '1') {
+                    startPanAndSchedule();
+                    return;
+                }
+                nextImg.dataset.fallbackApplied = '1';
+                nextImg.src = defaultArchUrl;
+            }, { once: true });
+        }
+
+        currentArchIdx = nextIdx;
+
+        scheduleArchTransitionCleanup(ARCH_TRANSITION_MS + 80, () => {
+            if (token !== archSwapToken || !els.archTrack) {
+                return;
+            }
+            for (const slide of els.archTrack.querySelectorAll('.tv-arch-slide.is-leaving')) {
+                slide.remove();
+            }
+            nextSlide.classList.remove('is-entering');
+            nextSlide.classList.add('is-active');
+        });
+    }
+
+    function setArchCarouselPaused(paused) {
+        const shouldPause = Boolean(paused);
+        if (shouldPause === archPausedByOverlay) {
+            return;
+        }
+        archPausedByOverlay = shouldPause;
+
+        if (els.archStage) {
+            els.archStage.classList.toggle('tv-arch-stage-paused', shouldPause);
+        }
+
+        if (shouldPause) {
+            if (archCycleTimer) {
+                window.clearTimeout(archCycleTimer);
+                archCycleTimer = null;
+            }
+            const elapsed = Math.max(0, performance.now() - archPanStartedAtMs);
+            archRemainingMsOnPause = Math.max(1500, archCurrentDurationMs - elapsed);
+
+            if (archTransitionTimer && archTransitionCleanupFn) {
+                window.clearTimeout(archTransitionTimer);
+                archTransitionTimer = null;
+                const transElapsed = Math.max(0, performance.now() - archTransitionStartedAtMs);
+                archTransitionRemainingMs = Math.max(150, archTransitionDurationMs - transElapsed);
+            }
+        } else {
+            if (archTransitionCleanupFn) {
+                const cleanupResumeMs = archTransitionRemainingMs > 0 ? archTransitionRemainingMs : (ARCH_TRANSITION_MS + 80);
+                scheduleArchTransitionCleanup(cleanupResumeMs, archTransitionCleanupFn);
+            }
+            if (archImageUrls.length > 1) {
+                const resumeMs = archRemainingMsOnPause > 0 ? archRemainingMsOnPause : archCurrentDurationMs;
+                archRemainingMsOnPause = 0;
+                scheduleNextArchSwap(resumeMs);
+            }
+        }
+    }
+
+    function syncArchCarousel() {
+        if (!els.archTrack) {
+            return;
+        }
+
+        const nextList = resolveArchImageList();
+        const sig = JSON.stringify(nextList);
+        if (sig === lastArchImagesSig) {
+            return;
+        }
+
+        lastArchImagesSig = sig;
+        archImageUrls = nextList;
+        currentArchIdx = 0;
+        const token = ++archSwapToken;
+
+        if (archCycleTimer) {
+            window.clearTimeout(archCycleTimer);
+            archCycleTimer = null;
+        }
+        clearArchTransitionCleanup();
+
+        const defaultArchUrl = getDefaultArchUrl();
+        const firstUrl = archImageUrls[0];
+        const mosqueAlt = String(snapshot.mosque?.name || 'Masjid');
+
+        let activeSlide = els.archTrack.querySelector('.tv-arch-slide.is-active');
+        const allSlides = Array.from(els.archTrack.querySelectorAll('.tv-arch-slide'));
+        if (!activeSlide || allSlides.length > 1) {
+            els.archTrack.innerHTML = '';
+            activeSlide = document.createElement('div');
+            activeSlide.className = 'tv-arch-slide is-active';
+            activeSlide.dataset.archSlide = '0';
+            const freshImg = document.createElement('img');
+            freshImg.id = 'tvArchImg';
+            freshImg.className = 'tv-arch-img';
+            freshImg.alt = mosqueAlt;
+            freshImg.dataset.defaultArchUrl = defaultArchUrl;
+            activeSlide.appendChild(freshImg);
+            els.archTrack.appendChild(activeSlide);
+            els.archImg = freshImg;
+        } else {
+            els.archImg = activeSlide.querySelector('img') || els.archImg;
+        }
+
+        const img = els.archImg;
+        if (!img) {
+            return;
+        }
+
+        img.alt = mosqueAlt;
+        img.dataset.defaultArchUrl = defaultArchUrl;
+        img.dataset.fallbackApplied = '';
+
+        let initialActivated = false;
+        const activateInitial = () => {
+            if (initialActivated || token !== archSwapToken) {
+                return;
+            }
+            initialActivated = true;
+            const isMulti = archImageUrls.length > 1;
+            const cfg = applyArchImagePan(img, isMulti, 0);
+            const effectiveCycleSec = isMulti
+                ? Number(Math.max(4, cfg.durationSec - ARCH_OVERLAP_LEAD_SEC).toFixed(2))
+                : cfg.durationSec;
+            renderArchDots(archImageUrls.length, 0, effectiveCycleSec);
+            if (isMulti) {
+                scheduleNextArchSwap(effectiveCycleSec * 1000);
+                // Warm the second image in memory so the first slide-swap is instantaneous
+                preloadArchImage(archImageUrls[1]);
+            }
+        };
+
+        if (img.dataset.loadedUrl === firstUrl && img.complete && img.naturalWidth > 0) {
+            activateInitial();
+            return;
+        }
+
+        img.dataset.loadedUrl = firstUrl;
+        img.onerror = () => {
+            if (img.dataset.fallbackApplied === '1') {
+                return;
+            }
+            img.dataset.fallbackApplied = '1';
+            img.src = defaultArchUrl;
+        };
+
+        if (img.getAttribute('src') === firstUrl) {
+            if (img.complete && img.naturalWidth > 0) {
+                activateInitial();
+            } else {
+                img.addEventListener('load', activateInitial, { once: true });
+            }
+        } else {
+            img.addEventListener('load', activateInitial, { once: true });
+            img.src = firstUrl;
+            if (img.complete && img.naturalWidth > 0) {
+                img.removeEventListener('load', activateInitial);
+                activateInitial();
+            }
+        }
     }
 
     syncViewportUnit();
-    window.addEventListener('resize', syncViewportUnit);
-    window.addEventListener('orientationchange', syncViewportUnit);
+    window.addEventListener('resize', () => {
+        syncViewportUnit();
+        refreshActiveArchPanBounds();
+    });
+    window.addEventListener('orientationchange', () => {
+        syncViewportUnit();
+        refreshActiveArchPanBounds();
+    });
+
+    function renderCashWidget() {
+        if (!els.cashWidget) return;
+        const showCash = snapshot.display_settings?.show_cash_widget !== false;
+        const cash = snapshot.cash_widget || {};
+
+        if (!showCash) {
+            els.cashWidget.classList.add('hidden');
+            return;
+        }
+
+        els.cashWidget.classList.remove('hidden');
+        if (els.cashTitle) {
+            els.cashTitle.textContent = tvLabel('cash_balance_title');
+        }
+        if (els.cashIncomeLabel) {
+            els.cashIncomeLabel.textContent = tvLabel('cash_income_period');
+        }
+        if (els.cashExpenseLabel) {
+            els.cashExpenseLabel.textContent = tvLabel('expense');
+        }
+
+        if (!cash.available) {
+            if (els.cashAmount) {
+                els.cashAmount.textContent = 'Rp 0';
+                els.cashAmount.classList.remove('tv-cash-amount-md', 'tv-cash-amount-sm');
+            }
+            if (els.cashAsOf) {
+                els.cashAsOf.textContent = tvLabel('no_entries');
+            }
+            if (els.cashIncome) els.cashIncome.textContent = '+0';
+            if (els.cashExpense) els.cashExpense.textContent = '−0';
+            return;
+        }
+
+        const amountText = String(cash.closing_balance || 'Rp 0');
+        if (els.cashAmount) {
+            els.cashAmount.textContent = amountText;
+            els.cashAmount.classList.toggle('tv-cash-amount-md', amountText.length >= 14 && amountText.length < 17);
+            els.cashAmount.classList.toggle('tv-cash-amount-sm', amountText.length >= 17);
+        }
+
+        if (els.cashAsOf) {
+            const asOfFormatted = cash.as_of_date
+                ? `${tvLabel('cash_as_of_prefix')} ${formatIsoDateForLocale(cash.as_of_date, activeLocaleTag())}`
+                : (cash.period_label || '');
+            els.cashAsOf.textContent = asOfFormatted;
+        }
+
+        if (els.cashIncome) {
+            els.cashIncome.textContent = String(cash.income_formatted || '+0');
+        }
+        if (els.cashExpense) {
+            els.cashExpense.textContent = String(cash.expense_formatted || '−0');
+        }
+    }
+
+    function renderWeatherWidget() {
+        if (!els.weatherWidget) return;
+        const weather = snapshot.weather || {};
+        const isEn = (snapshot.display_settings?.display_language || 'id') === 'en';
+        const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+
+        if (weather.available && weather.temperature_c !== null && weather.temperature_c !== undefined) {
+            if (els.weatherTemp) {
+                els.weatherTemp.textContent = `${weather.temperature_c}°C`;
+                els.weatherTemp.classList.remove('tv-weather-temp-fallback');
+            }
+            if (els.weatherCondition) {
+                els.weatherCondition.textContent = isEn
+                    ? (weather.condition_en || weather.condition_id || '')
+                    : (weather.condition_id || weather.condition_en || '');
+            }
+            if (els.weatherHumidity) {
+                els.weatherHumidity.textContent = weather.humidity !== null && weather.humidity !== undefined
+                    ? `${tvLabel('weather_humidity')} ${weather.humidity}%`
+                    : '';
+            }
+            return;
+        }
+
+        // Clean fallback when weather is disabled or offline before first sync
+        if (els.weatherTemp) {
+            els.weatherTemp.textContent = resolveTimezoneAbbr(tz);
+            els.weatherTemp.classList.add('tv-weather-temp-fallback');
+        }
+        if (els.weatherCondition) {
+            els.weatherCondition.textContent = snapshot.mosque?.location_label || snapshot.mosque?.short_address || '';
+        }
+        if (els.weatherHumidity) {
+            els.weatherHumidity.textContent = snapshot.mosque?.contact || '';
+        }
+    }
+
+    function getActiveQuotes() {
+        const settings = snapshot.display_settings || {};
+        if (Array.isArray(settings.left_quotes) && settings.left_quotes.length > 0) {
+            const cleaned = settings.left_quotes
+                .filter((q) => q && typeof q.text === 'string' && q.text.trim() !== '')
+                .map((q) => ({
+                    text: q.text.trim(),
+                    source: String(q.source || '').trim(),
+                }));
+            if (cleaned.length > 0) {
+                return cleaned;
+            }
+        }
+
+        const singleText = String(settings.left_quote_text || '').trim();
+        const singleSource = String(settings.left_quote_source || '').trim();
+        if (singleText !== '') {
+            return [{ text: singleText, source: singleSource }];
+        }
+
+        return DEFAULT_QUOTES_ID;
+    }
+
+    function renderQuoteDots(total, activeIdx) {
+        if (!els.quoteDots) return;
+        if (total <= 1) {
+            els.quoteDots.innerHTML = '';
+            return;
+        }
+        const maxDots = Math.min(total, 6);
+        const start = total > maxDots
+            ? Math.max(0, Math.min(total - maxDots, activeIdx - Math.floor(maxDots / 2)))
+            : 0;
+        const html = [];
+        for (let i = start; i < start + maxDots; i += 1) {
+            html.push(`<span class="tv-quote-dot ${i === activeIdx ? 'is-active' : ''}"></span>`);
+        }
+        els.quoteDots.innerHTML = html.join('');
+    }
+
+    function renderCurrentQuote(animate = false) {
+        const quotes = getActiveQuotes();
+        if (quotes.length === 0) return;
+
+        if (currentQuoteIdx >= quotes.length) {
+            currentQuoteIdx = 0;
+        }
+
+        const active = quotes[currentQuoteIdx];
+        const applyQuoteContent = () => {
+            if (els.quoteText) {
+                const clean = active.text.replace(/^[“"]|[”"]$/g, '');
+                els.quoteText.textContent = `“${clean}”`;
+            }
+            if (els.quoteSource) {
+                els.quoteSource.textContent = active.source;
+                els.quoteSource.classList.toggle('hidden', active.source === '');
+            }
+            renderQuoteDots(quotes.length, currentQuoteIdx);
+        };
+
+        if (!animate || !els.quoteStage) {
+            applyQuoteContent();
+            return;
+        }
+
+        if (quoteTransitionTimer) {
+            window.clearTimeout(quoteTransitionTimer);
+        }
+
+        els.quoteStage.classList.remove('tv-quote-entering');
+        els.quoteStage.classList.add('tv-quote-leaving');
+
+        quoteTransitionTimer = window.setTimeout(() => {
+            applyQuoteContent();
+            els.quoteStage.classList.remove('tv-quote-leaving');
+            void els.quoteStage.offsetWidth;
+            els.quoteStage.classList.add('tv-quote-entering');
+        }, 220);
+    }
+
+    function scheduleNextQuote() {
+        if (quoteTimer) {
+            window.clearTimeout(quoteTimer);
+        }
+        const rotationSec = Math.max(8, Math.min(60, Number(snapshot.display_settings?.quote_rotation_seconds || 15)));
+        quoteTimer = window.setTimeout(() => {
+            const quotes = getActiveQuotes();
+            if (lastMode === 'NORMAL' && quotes.length > 1) {
+                currentQuoteIdx = (currentQuoteIdx + 1) % quotes.length;
+                renderCurrentQuote(true);
+            }
+            scheduleNextQuote();
+        }, rotationSec * 1000);
+    }
+
+    function renderQuoteAndAdab() {
+        const settings = snapshot.display_settings || {};
+        const quotes = getActiveQuotes();
+        const sig = JSON.stringify(quotes);
+        if (sig !== lastQuotesSignature) {
+            lastQuotesSignature = sig;
+            if (currentQuoteIdx >= quotes.length) {
+                currentQuoteIdx = 0;
+            }
+            renderCurrentQuote(false);
+            scheduleNextQuote();
+        }
+
+        if (els.adabList) {
+            const items = Array.isArray(settings.adab_items) && settings.adab_items.length > 0
+                ? settings.adab_items.slice(0, 4)
+                : DEFAULT_ADAB_ITEMS_ID;
+            els.adabList.innerHTML = items
+                .map((item, idx) => `
+                    <div class="tv-adab-item flex flex-col items-center justify-center text-center">
+                        <span class="tv-adab-icon inline-flex items-center justify-center shrink-0" aria-hidden="true">${resolveAdabIconSvg(item, idx)}</span>
+                        <span class="tv-adab-label font-semibold">${formatAdabTwoLines(item)}</span>
+                    </div>
+                `)
+                .join('');
+        }
+    }
 
     function applyMosqueHeader() {
         applyThemeAndTimeMode();
         const m = snapshot.mosque || {};
-        const mosqueName = m.name || 'Masjid';
-        els.mosqueName.textContent = mosqueName;
-        els.mosqueAddress.textContent = m.short_address || '';
+        const mosqueName = String(m.name || 'Masjid').trim();
 
-        if (m.contact) {
-            els.mosqueContact.textContent = m.contact;
-            els.mosqueContact.classList.remove('hidden');
-        } else {
-            els.mosqueContact.classList.add('hidden');
+        if (els.mosqueName) {
+            els.mosqueName.textContent = mosqueName;
+            els.mosqueName.classList.toggle('tv-mosque-name-compact', mosqueName.length > 18 && mosqueName.length <= 30);
+            els.mosqueName.classList.toggle('tv-mosque-name-xs', mosqueName.length > 30);
         }
 
-        if (els.headerBrand) {
-            const isCompactBrand = Boolean(m.contact) && String(mosqueName).trim().length > 30;
-            els.headerBrand.classList.toggle('tv-header-brand-compact', isCompactBrand);
+        if (els.mosqueContact) {
+            if (m.contact) {
+                els.mosqueContact.textContent = m.contact;
+                els.mosqueContact.classList.remove('hidden');
+            } else {
+                els.mosqueContact.classList.add('hidden');
+            }
         }
 
-        if (m.logo_url) {
-            els.logoImg.src = m.logo_url;
-            els.logoImg.onerror = () => {
-                els.logoWrap.classList.add('hidden');
-                els.logoWrap.classList.remove('flex');
-            };
-            els.logoWrap.classList.remove('hidden');
-            els.logoWrap.classList.add('flex');
-        } else {
-            els.logoWrap.classList.add('hidden');
-            els.logoWrap.classList.remove('flex');
+        if (els.logoWrap && els.logoImg) {
+            if (m.logo_url) {
+                els.logoImg.src = m.logo_url;
+                els.logoImg.onerror = () => {
+                    els.logoImg.classList.add('hidden');
+                    els.logoWrap.classList.remove('tv-logo-has-img');
+                };
+                els.logoImg.classList.remove('hidden');
+                els.logoWrap.classList.add('tv-logo-has-img');
+            } else {
+                els.logoImg.classList.add('hidden');
+                els.logoWrap.classList.remove('tv-logo-has-img');
+            }
+        }
+
+        syncArchCarousel();
+
+        if (els.prayerScheduleTitle) {
+            els.prayerScheduleTitle.textContent = tvLabel('prayer_schedule_title');
+        }
+        if (els.prayerLocation) {
+            els.prayerLocation.textContent = m.location_label || m.short_address || '';
+        }
+        if (els.infoHeaderTitle) {
+            els.infoHeaderTitle.textContent = tvLabel('info_panel_title');
+        }
+        if (els.tickerBadge) {
+            els.tickerBadge.textContent = tvLabel('ticker_badge');
+        }
+
+        // Keep prayer row names synced with active display language
+        for (const pKey of PRAYER_DISPLAY_ORDER) {
+            const row = document.querySelector(`[data-prayer-row="${pKey}"]`);
+            const nameEl = row?.querySelector('.tv-prayer-row-name');
+            if (nameEl) {
+                nameEl.textContent = prayerNameLabel(pKey);
+            }
         }
 
         const hasTickerItems = Array.isArray(snapshot.running_text) && snapshot.running_text.length > 0;
         const showTicker = snapshot.display_settings?.show_ticker !== false && hasTickerItems;
-        els.footer.classList.toggle('hidden', !showTicker);
-        els.footer.classList.toggle('flex', showTicker);
-
-        const fontScale = snapshot.display_settings?.ticker_font_scale || 'normal';
-        els.footer.classList.remove('tv-footer-sm', 'tv-footer-normal', 'tv-footer-lg');
-        els.footer.classList.add(`tv-footer-${fontScale === 'sm' || fontScale === 'lg' ? fontScale : 'normal'}`);
-
-        const nextLabelEl = document.getElementById('tvNextPrayerLabel');
-        if (nextLabelEl) {
-            nextLabelEl.textContent = tvLabel('next_prayer');
+        if (els.footer) {
+            els.footer.classList.toggle('hidden', !showTicker);
+            els.footer.classList.toggle('flex', showTicker);
+            const fontScale = snapshot.display_settings?.ticker_font_scale || 'normal';
+            els.footer.classList.remove('tv-footer-sm', 'tv-footer-normal', 'tv-footer-lg');
+            els.footer.classList.add(`tv-footer-${fontScale === 'sm' || fontScale === 'lg' ? fontScale : 'normal'}`);
         }
+
+        renderCashWidget();
+        renderQuoteAndAdab();
+        renderWeatherWidget();
     }
 
     function renderPrayerRows(resolvedState) {
@@ -714,31 +1532,33 @@ async function initTvPlayer() {
         const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
         const nowLocalMin = getLocalMinutesOfDay(nowMs, tz);
         const obligatoryKeys = new Set(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
-        const countdownLabels = {
-            hours_short: tvLabel('hours_short'),
-            minutes_short: tvLabel('minutes_short'),
-            remaining_suffix: tvLabel('remaining_suffix'),
-        };
 
-        for (const key of Object.keys(PRAYER_NAMES_ID)) {
-            if (key === 'jumuah') continue;
+        let activeRowIndex = -1;
+
+        PRAYER_DISPLAY_ORDER.forEach((key, idx) => {
             const row = document.querySelector(`[data-prayer-row="${key}"]`);
             const timeEl = document.querySelector(`[data-prayer-time="${key}"]`);
             const badgeEl = document.querySelector(`[data-prayer-badge="${key}"]`);
-            const countdownEl = document.querySelector(`[data-prayer-countdown="${key}"]`);
             const statusEl = document.querySelector(`[data-prayer-status="${key}"]`);
             const iqamahEl = document.querySelector(`[data-prayer-iqamah="${key}"]`);
-            if (!row || !timeEl || !badgeEl) continue;
+            if (!row || !timeEl) return;
 
             timeEl.textContent = verified && times[key] ? times[key] : '--:--';
+            row.classList.remove('tv-prayer-row-before-active');
+
+            if (key === 'syuruq') {
+                const dhuhaTimeEl = document.querySelector('[data-prayer-time="dhuha"]');
+                if (dhuhaTimeEl) {
+                    dhuhaTimeEl.textContent = verified && times.dhuha ? times.dhuha : '--:--';
+                }
+            }
 
             if (!obligatoryKeys.has(key)) {
-                if (key === 'imsak' || key === 'syuruq') {
-                    const refMin = verified ? parseTimeMinutes(times[key], null) : null;
-                    const refPassed = refMin !== null && refMin <= nowLocalMin;
-                    row.classList.toggle('tv-prayer-card-passed', refPassed);
-                }
-                continue;
+                const refMin = verified ? parseTimeMinutes(times[key], null) : null;
+                const refPassed = refMin !== null && refMin <= nowLocalMin;
+                row.classList.toggle('tv-prayer-row-passed', refPassed);
+                row.classList.remove('tv-prayer-row-current', 'tv-prayer-row-next');
+                return;
             }
 
             const isCurrent = resolvedState.activePrayer === key && resolvedState.mode !== 'NORMAL';
@@ -746,569 +1566,544 @@ async function initTvPlayer() {
             const prayerAtMs = utcObligatory[key] ? Date.parse(utcObligatory[key]) : NaN;
             const isPassed = verified && !isCurrent && !isNext && !Number.isNaN(prayerAtMs) && prayerAtMs <= nowMs;
 
-            row.classList.toggle('tv-prayer-card-current', isCurrent);
-            row.classList.toggle('tv-prayer-card-next', isNext);
-            row.classList.toggle('tv-prayer-card-passed', isPassed);
+            row.classList.toggle('tv-prayer-row-current', isCurrent);
+            row.classList.toggle('tv-prayer-row-next', isNext);
+            row.classList.toggle('tv-prayer-row-passed', isPassed);
 
-            if (statusEl) {
-                if (isCurrent) {
-                    statusEl.textContent = tvLabel('current_badge');
-                    statusEl.classList.remove('hidden');
-                } else if (isNext) {
-                    statusEl.textContent = tvLabel('towards');
-                    statusEl.classList.remove('hidden');
-                } else {
-                    statusEl.textContent = '';
-                    statusEl.classList.add('hidden');
-                }
+            if (isCurrent || isNext) {
+                activeRowIndex = idx;
             }
 
-            if (countdownEl) {
-                if ((isCurrent || isNext) && verified) {
-                    const sec = isCurrent && resolvedState.remainingSeconds > 0
-                        ? resolvedState.remainingSeconds
-                        : (resolvedState.nextPrayerAtMs ? Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000)) : 0);
-                    const formatted = formatCountdownWords(sec, countdownLabels);
-                    countdownEl.textContent = formatted.text;
-                    countdownEl.classList.remove('hidden');
-                    row.classList.toggle('tv-prayer-card-urgent', formatted.urgent);
-                } else {
-                    countdownEl.textContent = '';
-                    countdownEl.classList.add('hidden');
-                    row.classList.remove('tv-prayer-card-urgent');
-                }
+            if (statusEl) {
+                statusEl.textContent = isCurrent
+                    ? tvLabel('current_badge')
+                    : (isNext ? tvLabel('towards') : '');
             }
 
             if (iqamahEl) {
                 if (key === 'isya') {
                     iqamahEl.textContent = '';
+                    iqamahEl.classList.add('hidden');
                 } else {
                     const iqamahMin = Number(iqamahRules[key] ?? 0);
                     const iqamahTime = verified && times[key] && iqamahMin > 0
                         ? addMinutesToTimeString(times[key], iqamahMin)
                         : null;
                     iqamahEl.textContent = iqamahTime ? `${tvLabel('iqamah_label')} ${iqamahTime}` : '';
+                    const shouldShowIqamah = Boolean(iqamahTime) && (isCurrent || isNext);
+                    iqamahEl.classList.toggle('hidden', !shouldShowIqamah);
                 }
             }
 
-            if (isCurrent) {
-                badgeEl.textContent = tvLabel('current_badge');
-            } else if (isNext) {
-                badgeEl.textContent = tvLabel('next_badge');
-            } else if (isPassed) {
-                badgeEl.textContent = tvLabel('passed_badge');
-            } else {
-                badgeEl.textContent = tvLabel('schedule_badge');
+            if (badgeEl) {
+                if (isCurrent) {
+                    badgeEl.textContent = tvLabel('current_badge');
+                } else if (isNext) {
+                    badgeEl.textContent = tvLabel('next_badge');
+                } else if (isPassed) {
+                    badgeEl.textContent = tvLabel('passed_badge');
+                } else {
+                    badgeEl.textContent = tvLabel('schedule_badge');
+                }
+            }
+        });
+
+        // Hide the horizontal divider directly above the active blue gradient pill so it floats cleanly
+        if (activeRowIndex > 0) {
+            const prevKey = PRAYER_DISPLAY_ORDER[activeRowIndex - 1];
+            const prevRow = document.querySelector(`[data-prayer-row="${prevKey}"]`);
+            if (prevRow) {
+                prevRow.classList.add('tv-prayer-row-before-active');
             }
         }
 
+        // Update Countdown Box (Card 2B)
         if (!verified) {
-            els.nextPrayerName.textContent = tvLabel('schedule_unavailable');
-            els.nextPrayerCountdown.textContent = '--:--:--';
-        } else if (resolvedState.nextPrayer && resolvedState.nextPrayerAtMs) {
-            els.nextPrayerName.textContent = prayerNameLabel(resolvedState.nextPrayer);
-            const diffSec = Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000));
-            els.nextPrayerCountdown.textContent = formatCountdown(diffSec, true);
-        } else {
-            els.nextPrayerName.textContent = tvLabel('finished_today');
-            els.nextPrayerCountdown.textContent = '--:--:--';
+            if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = '';
+            if (els.nextPrayerName) els.nextPrayerName.textContent = tvLabel('schedule_unavailable');
+            if (els.nextPrayerCountdown) els.nextPrayerCountdown.textContent = '--:--:--';
+            els.countdownCard?.classList.remove('tv-countdown-urgent');
+            return;
         }
+
+        if (resolvedState.mode !== 'NORMAL' && resolvedState.activePrayer && resolvedState.remainingSeconds > 0) {
+            const pName = prayerNameLabel(resolvedState.activePrayer);
+            const prefix = resolvedState.mode === 'IQAMAH'
+                ? tvLabel('iqamah_label')
+                : tvLabel('countdown_prefix');
+            if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = prefix;
+            if (els.nextPrayerName) els.nextPrayerName.textContent = pName;
+            if (els.nextPrayerCountdown) {
+                els.nextPrayerCountdown.textContent = formatCountdown(resolvedState.remainingSeconds, true);
+            }
+            els.countdownCard?.classList.toggle('tv-countdown-urgent', resolvedState.remainingSeconds < 600);
+        } else if (resolvedState.nextPrayer && resolvedState.nextPrayerAtMs) {
+            const diffSec = Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000));
+            if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = tvLabel('countdown_prefix');
+            if (els.nextPrayerName) els.nextPrayerName.textContent = prayerNameLabel(resolvedState.nextPrayer);
+            if (els.nextPrayerCountdown) {
+                els.nextPrayerCountdown.textContent = formatCountdown(diffSec, true);
+            }
+            els.countdownCard?.classList.toggle('tv-countdown-urgent', diffSec > 0 && diffSec < 600);
+        } else {
+            if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = '';
+            if (els.nextPrayerName) els.nextPrayerName.textContent = tvLabel('finished_today');
+            if (els.nextPrayerCountdown) els.nextPrayerCountdown.textContent = '--:--:--';
+            els.countdownCard?.classList.remove('tv-countdown-urgent');
+        }
+    }
+
+    function renderSlideDots(slides, activeIndex, durationSec = 25) {
+        if (!els.slideDots) return;
+        const total = slides.length;
+        const safeSec = Math.max(15, Math.min(90, Number(durationSec) || 25));
+        if (total <= 1) {
+            els.slideDots.innerHTML = total === 1
+                ? `<span class="tv-slide-dot is-active" style="--slide-duration: ${safeSec}s"></span>`
+                : '';
+            return;
+        }
+
+        const maxVisible = 7;
+        let start = 0;
+        let end = total;
+        if (total > maxVisible) {
+            start = Math.max(0, Math.min(total - maxVisible, activeIndex - Math.floor(maxVisible / 2)));
+            end = start + maxVisible;
+        }
+
+        const html = [];
+        for (let i = start; i < end; i += 1) {
+            const activeStyle = i === activeIndex ? ` style="--slide-duration: ${safeSec}s"` : '';
+            html.push(`<span class="tv-slide-dot ${i === activeIndex ? 'is-active' : ''}"${activeStyle}></span>`);
+        }
+        els.slideDots.innerHTML = html.join('');
+    }
+
+    function renderFallbackArchHero() {
+        const m = snapshot.mosque || {};
+        return `
+            <div class="tv-arch-hero">
+                <div class="tv-arch-hero-frame" aria-hidden="true"></div>
+                <div class="tv-arch-hero-kicker">${escapeHtml(tvLabel('mosque_identity'))}</div>
+                <div class="tv-arch-hero-title">${escapeHtml(m.name || 'Masjid')}</div>
+                ${m.short_address ? `<div class="tv-arch-hero-sub">${escapeHtml(m.short_address)}</div>` : ''}
+                ${m.contact ? `<div class="tv-arch-hero-pill">${escapeHtml(m.contact)}</div>` : ''}
+            </div>
+        `;
     }
 
     function renderSlideHtml(slide) {
         const d = slide.data || {};
+        const localeTag = activeLocaleTag();
 
+        // MODE POSTER (3:4 Portrait Poster / Video)
+        if (slide.type === 'gallery' && d.media_url) {
+            const fitClass = d.crop_mode === 'cover' ? 'object-cover' : 'object-contain';
+            return `
+                <div class="tv-poster-stage">
+                    <div class="tv-poster-frame-3x4">
+                        ${d.kind === 'video'
+                            ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline loop class="tv-poster-media ${fitClass}"></video>`
+                            : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="tv-poster-media ${fitClass}">`}
+                    </div>
+                </div>
+            `;
+        }
+
+        // SLIDE: Jadwal Petugas Sholat Jumat (Portrait Stack)
         if (slide.type === 'friday_schedule') {
-            const localeTag = activeLocaleTag();
             const muadzinName = String(d.muadzin_name || '').trim();
-            const hasMuadzin = Boolean(muadzinName);
             const upcomingRows = (d.upcoming || [])
                 .filter((u) => u.friday_date && u.friday_date !== d.friday_date)
                 .slice(0, 3);
-            const hasUpcoming = upcomingRows.length > 0;
 
-            const calendarIcon = `
-                <svg class="tv-friday-date-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-            `;
+            return `
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill">${escapeHtml(formatDayDateForLocale(d.friday_date, localeTag))}</span>
+                    </div>
 
-            const upcomingPanelHtml = hasUpcoming
-                ? `
-                    <aside class="tv-friday-panel tv-friday-upcoming-panel flex min-h-0 min-w-0 flex-col">
-                        <div class="tv-friday-panel-header tv-friday-upcoming-header">
-                            <p class="tv-friday-upcoming-title font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_upcoming'))}</p>
-                        </div>
-                        <div class="tv-friday-divider"></div>
-                        <div class="tv-friday-upcoming-list flex flex-1 min-h-0 flex-col ${upcomingRows.length >= 3 ? 'tv-friday-upcoming-list-3' : ''}">
+                    <div class="tv-info-hero-box">
+                        <div class="tv-info-kicker">${escapeHtml(tvLabel('friday_khatib'))}</div>
+                        <div class="tv-info-hero-name">${escapeHtml(d.khatib_name)}</div>
+                        ${muadzinName ? `
+                            <div class="tv-info-meta-grid" style="grid-template-columns: minmax(0, 1fr);">
+                                <div>
+                                    <div class="tv-info-meta-label">${escapeHtml(tvLabel('friday_muadzin'))}</div>
+                                    <div class="tv-info-meta-val">${escapeHtml(muadzinName)}</div>
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${d.notes ? `<div class="tv-info-hero-sub">${escapeHtml(d.notes)}</div>` : ''}
+                    </div>
+
+                    ${upcomingRows.length > 0 ? `
+                        <div class="tv-info-list">
+                            <div class="tv-info-section-label">${escapeHtml(tvLabel('friday_upcoming'))}</div>
                             ${upcomingRows.map((u) => {
                                 const upcomingMuadzin = String(u.muadzin_name || '').trim();
                                 return `
-                                    <div class="tv-friday-subcard tv-friday-upcoming-card min-w-0 flex flex-col justify-center">
-                                        <span class="tv-friday-pill tv-friday-pill-sm self-start font-bold">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</span>
-                                        <p class="tv-friday-upcoming-name font-bold">${escapeHtml(u.khatib_name)}</p>
-                                        ${upcomingMuadzin ? `<p class="tv-friday-upcoming-muadzin truncate font-medium">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</p>` : ''}
+                                    <div class="tv-info-list-item">
+                                        <div class="tv-info-item-top">
+                                            <span class="tv-info-item-date">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</span>
+                                        </div>
+                                        <div class="tv-info-item-title">${escapeHtml(u.khatib_name)}</div>
+                                        ${upcomingMuadzin ? `<div class="tv-info-item-desc">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</div>` : ''}
                                     </div>
                                 `;
                             }).join('')}
                         </div>
-                    </aside>
-                `
-                : '';
-
-            return `
-                <div class="tv-friday-layout ${hasUpcoming ? 'tv-friday-layout-split' : 'tv-friday-layout-single'} h-full min-h-0">
-                    <section class="tv-friday-panel tv-friday-main-panel flex min-h-0 min-w-0 flex-col">
-                        <div class="tv-friday-panel-header flex flex-wrap items-center justify-between tv-gap-sm">
-                            <h2 class="tv-friday-heading font-bold">${escapeHtml(slide.title)}</h2>
-                            <span class="tv-friday-pill tv-friday-date-pill inline-flex items-center font-bold">
-                                ${calendarIcon}
-                                <span>${escapeHtml(formatDayDateForLocale(d.friday_date, localeTag))}</span>
-                            </span>
-                        </div>
-                        <div class="tv-friday-divider"></div>
-                        <div class="tv-friday-officers-grid grid flex-1 min-h-0 ${hasMuadzin ? 'grid-cols-2' : 'grid-cols-1'} items-stretch">
-                            <div class="tv-friday-subcard tv-friday-officer-card flex min-h-0 min-w-0 flex-col items-center justify-center text-center">
-                                <span class="tv-friday-pill tv-friday-role-pill font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_khatib'))}</span>
-                                <p class="tv-friday-officer ${hasMuadzin ? '' : 'tv-friday-officer-solo'} font-bold">${escapeHtml(d.khatib_name)}</p>
-                            </div>
-                            ${hasMuadzin ? `
-                                <div class="tv-friday-subcard tv-friday-officer-card flex min-h-0 min-w-0 flex-col items-center justify-center text-center">
-                                    <span class="tv-friday-pill tv-friday-role-pill font-bold uppercase tracking-wide">${escapeHtml(tvLabel('friday_muadzin'))}</span>
-                                    <p class="tv-friday-officer font-bold">${escapeHtml(muadzinName)}</p>
-                                </div>
-                            ` : ''}
-                        </div>
-                    </section>
-                    ${upcomingPanelHtml}
+                    ` : ''}
                 </div>
             `;
         }
 
-        if (slide.type === 'finance_summary') {
-            const localeTag = activeLocaleTag();
-            const incomeRows = (d.income_entries || []).slice(0, 5);
-            const expenseRows = (d.expense_entries || []).slice(0, 5);
-
-            const renderFinanceTable = (title, rows, toneClass) => `
-                <div class="tv-fin-panel flex min-h-0 min-w-0 flex-col bg-[var(--color-surface)]">
-                    <div class="tv-fin-panel-head flex items-center justify-between ${toneClass}">
-                        <span class="font-bold">${escapeHtml(title)}</span>
-                        <span class="tv-fin-subnote font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('latest_5_note'))}</span>
-                    </div>
-                    <div class="flex-1 min-h-0 overflow-hidden">
-                        <table class="tv-fin-table w-full border-collapse">
-                            <thead>
-                                <tr class="text-[var(--color-ink-muted)]">
-                                    <th class="text-left font-bold">${escapeHtml(tvLabel('date_col'))}</th>
-                                    <th class="text-left font-bold">${escapeHtml(tvLabel('description_col'))}</th>
-                                    <th class="text-right font-bold">${escapeHtml(tvLabel('amount_col'))}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${rows.length > 0
-                                    ? rows.map((r) => `
-                                        <tr>
-                                            <td class="whitespace-nowrap align-top font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(r.date, localeTag))}</td>
-                                            <td class="tv-fin-desc align-top font-medium text-[var(--color-ink-primary)]">${escapeHtml(r.description)}</td>
-                                            <td class="whitespace-nowrap align-top text-right font-bold tabular-nums ${toneClass}">${escapeHtml(r.formatted_amount)}</td>
-                                        </tr>
-                                    `).join('')
-                                    : `<tr><td colspan="3" class="text-center font-medium text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('no_entries'))}</td></tr>`
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
-
-            return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-sm">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <div class="min-w-0">
-                            <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                            ${d.period_label ? `<p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(d.period_label)}</p>` : ''}
-                        </div>
-                    </div>
-                    <div class="grid flex-1 min-h-0 grid-cols-2 tv-gap-md">
-                        ${renderFinanceTable(tvLabel('income'), incomeRows, 'text-[var(--color-success-fg)]')}
-                        ${renderFinanceTable(tvLabel('expense'), expenseRows, 'text-[var(--color-danger-fg)]')}
-                    </div>
-                </div>
-            `;
-        }
-
+        // SLIDE: Rekap Saldo (Portrait Stacked Tiles)
         if (slide.type === 'finance_balance') {
             const primary = d.primary || null;
-            if (!primary) {
-                return '';
-            }
+            if (!primary) return renderFallbackArchHero();
             const periodLabel = primary.period_label || `${tvLabel('annual_year_prefix')} ${primary.year}`;
-            const periodBadgeText = primary.is_current_month
+            const badgeText = primary.is_current_month
                 ? `${tvLabel('current_month_badge')} · ${periodLabel}`
                 : periodLabel;
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <div class="min-w-0">
-                            <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                            <p class="tv-slide-meta font-bold text-[var(--color-brand-primary)]">${escapeHtml(primary.label || periodLabel)}</p>
-                        </div>
-                        <span class="tv-slide-date-pill bg-[var(--color-brand-primary)] font-bold text-[var(--color-brand-on-primary)]">${escapeHtml(periodBadgeText)}</span>
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill">${escapeHtml(badgeText)}</span>
                     </div>
 
-                    <div class="grid flex-1 min-h-0 grid-cols-3 tv-gap-md">
-                        <div class="tv-fin-balance-card tv-fin-balance-income flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-surface)]">
-                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide text-[var(--color-success-fg)]">${escapeHtml(tvLabel('total_income_label'))}</p>
-                            <p class="tv-fin-balance-period font-bold text-[var(--color-ink-secondary)]">${escapeHtml(periodLabel)}</p>
-                            <p class="tv-fin-balance-amount font-black tabular-nums text-[var(--color-success-fg)]">${escapeHtml(primary.formatted_income || 'Rp 0')}</p>
+                    <div class="tv-fin-stack">
+                        <div class="tv-fin-balance-tile tv-fin-balance-tile-closing">
+                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('closing_balance'))}</div>
+                            <div class="tv-fin-balance-val" data-countup-idr="${escapeHtml(primary.closing_balance || '0')}">${escapeHtml(primary.formatted_closing_balance || 'Rp 0')}</div>
                         </div>
-                        <div class="tv-fin-balance-card tv-fin-balance-expense flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-surface)]">
-                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide text-[var(--color-danger-fg)]">${escapeHtml(tvLabel('total_expense_label'))}</p>
-                            <p class="tv-fin-balance-period font-bold text-[var(--color-ink-secondary)]">${escapeHtml(periodLabel)}</p>
-                            <p class="tv-fin-balance-amount font-black tabular-nums text-[var(--color-danger-fg)]">${escapeHtml(primary.formatted_expense || 'Rp 0')}</p>
+                        <div class="tv-fin-balance-tile">
+                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_income_label'))} · ${escapeHtml(periodLabel)}</div>
+                            <div class="tv-fin-balance-val tv-fin-balance-val-income" data-countup-idr="${escapeHtml(primary.total_income || '0')}">${escapeHtml(primary.formatted_income || 'Rp 0')}</div>
                         </div>
-                        <div class="tv-fin-balance-card tv-fin-balance-closing flex min-h-0 min-w-0 flex-col justify-center bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)]">
-                            <p class="tv-fin-balance-label font-extrabold uppercase tracking-wide opacity-95">${escapeHtml(tvLabel('closing_balance'))}</p>
-                            <p class="tv-fin-balance-amount font-black tabular-nums">${escapeHtml(primary.formatted_closing_balance || 'Rp 0')}</p>
+                        <div class="tv-fin-balance-tile">
+                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_expense_label'))} · ${escapeHtml(periodLabel)}</div>
+                            <div class="tv-fin-balance-val tv-fin-balance-val-expense" data-countup-idr="${escapeHtml(primary.total_expense || '0')}">${escapeHtml(primary.formatted_expense || 'Rp 0')}</div>
                         </div>
                     </div>
 
-                    ${primary.notes ? `<p class="tv-fin-balance-note shrink-0 font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(primary.notes)}</p>` : ''}
+                    ${primary.notes ? `<p class="tv-fin-balance-note">${escapeHtml(primary.notes)}</p>` : ''}
                 </div>
             `;
         }
 
-        if (slide.type === 'kultum_malam_ahad' || slide.type === 'kultum_jumat_pagi') {
-            const localeTag = activeLocaleTag();
-            const items = (d.schedules || []).slice(0, 6);
+        // SLIDE: Laporan Keuangan (5 Pemasukan & 5 Pengeluaran Terbaru — Stacked Vertically for 624px width)
+        if (slide.type === 'finance_summary') {
+            const incomeRows = (d.income_entries || []).slice(0, 5);
+            const expenseRows = (d.expense_entries || []).slice(0, 5);
+
+            const renderGroup = (title, rows, toneClass) => `
+                <div class="tv-fin-ledger-group">
+                    <div class="tv-fin-ledger-head ${toneClass}">
+                        <span>${escapeHtml(title)}</span>
+                        <span class="tv-fin-ledger-head-sub">${escapeHtml(tvLabel('latest_5_note'))}</span>
+                    </div>
+                    <div class="tv-fin-ledger-rows">
+                        ${rows.length > 0
+                            ? rows.map((r) => `
+                                <div class="tv-fin-ledger-row">
+                                    <span class="tv-fin-ledger-date">${escapeHtml(formatShortDateForLocale(r.date, localeTag))}</span>
+                                    <span class="tv-fin-ledger-desc">${escapeHtml(r.description)}</span>
+                                    <span class="tv-fin-ledger-amt ${toneClass}">${escapeHtml(r.formatted_amount)}</span>
+                                </div>
+                            `).join('')
+                            : `<div class="tv-fin-ledger-row"><span class="tv-fin-ledger-desc">${escapeHtml(tvLabel('no_entries'))}</span></div>`
+                        }
+                    </div>
+                </div>
+            `;
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        ${d.time_label ? `<span class="tv-slide-date-pill bg-[var(--color-brand-primary)] font-bold text-[var(--color-brand-on-primary)]">${escapeHtml(d.time_label)}</span>` : ''}
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        ${d.period_label ? `<span class="tv-info-pill-soft">${escapeHtml(d.period_label)}</span>` : ''}
                     </div>
-                    <div class="tv-kultum-table-wrap flex-1 min-h-0 overflow-hidden bg-[var(--color-surface)]">
-                        <table class="tv-kultum-table w-full border-collapse">
-                            <thead>
-                                <tr class="bg-[var(--color-surface-subtle)] text-[var(--color-ink-secondary)]">
-                                    <th class="text-left font-bold">${escapeHtml(tvLabel('date_col'))}</th>
-                                    <th class="text-left font-bold">${escapeHtml(tvLabel('speaker_col'))}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${items.map((item, idx) => `
-                                    <tr class="${idx === 0 ? 'tv-kultum-row-next' : ''}">
-                                        <td class="whitespace-nowrap font-bold tabular-nums ${idx === 0 ? 'text-[var(--color-brand-primary)]' : 'text-[var(--color-ink-secondary)]'}">
-                                            ${escapeHtml(formatDayDateForLocale(item.date, localeTag))}
-                                        </td>
-                                        <td class="font-bold text-[var(--color-ink-primary)]">
-                                            <div>${escapeHtml(item.speaker_name)}</div>
-                                            ${item.topic ? `<div class="tv-kultum-topic font-medium text-[var(--color-ink-secondary)]">${escapeHtml(item.topic)}</div>` : ''}
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
+                    <div class="tv-fin-stack">
+                        ${renderGroup(tvLabel('income'), incomeRows, 'tv-tone-income')}
+                        ${renderGroup(tvLabel('expense'), expenseRows, 'tv-tone-expense')}
                     </div>
                 </div>
             `;
         }
 
+        // SLIDE: Kultum Malam Ahad & Kultum Jumat Pagi (Matches Mode informasi@2x.png clean vertical list!)
+        if (slide.type === 'kultum_malam_ahad' || slide.type === 'kultum_jumat_pagi') {
+            const items = (d.schedules || []).slice(0, 5);
+
+            return `
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        ${d.time_label ? `<span class="tv-info-pill">${escapeHtml(d.time_label)}</span>` : ''}
+                    </div>
+
+                    <div class="tv-info-list">
+                        ${items.map((item, idx) => `
+                            <div class="tv-info-list-item ${idx === 0 ? 'tv-info-list-item-highlight' : ''}">
+                                <div class="tv-info-item-top">
+                                    <span class="tv-info-item-date">${escapeHtml(formatDayDateForLocale(item.date, localeTag))}</span>
+                                </div>
+                                <div class="tv-info-item-title ${idx === 0 ? 'tv-info-item-title-lg' : ''}">${escapeHtml(item.speaker_name)}</div>
+                                ${item.topic ? `<div class="tv-info-item-desc">${escapeHtml(item.topic)}</div>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // SLIDE: PHBI Countdown (Arch-Framed Hero Card matching Mode poster@2x.png)
+        if (slide.type === 'phbi_countdown') {
+            const countdownDisplay = d.is_today
+                ? tvLabel('today')
+                : `${d.days_remaining} ${tvLabel('days_remaining')}`;
+
+            return `
+                <div class="tv-arch-hero">
+                    <div class="tv-arch-hero-frame" aria-hidden="true"></div>
+                    <div class="tv-arch-hero-kicker">${escapeHtml(tvLabel('phbi_label'))}</div>
+                    <div class="tv-arch-hero-title">${escapeHtml(slide.title)}</div>
+                    <div class="tv-arch-hero-big-num">${escapeHtml(countdownDisplay)}</div>
+                    <div class="tv-arch-hero-pill">${escapeHtml(formatIsoDateForLocale(d.event_date, localeTag))}</div>
+                    ${d.hijri_reference ? `<div class="tv-arch-hero-sub">${escapeHtml(d.hijri_reference)}</div>` : ''}
+                    <div class="tv-arch-hero-footer">${escapeHtml(snapshot.mosque?.name || '')}</div>
+                </div>
+            `;
+        }
+
+        // SLIDE: Ramadhan Tarawih
         if (slide.type === 'ramadan_tarawih') {
             const nowMs = clock.nowMs();
-            const localeTag = activeLocaleTag();
             const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
             const todayIso = getLocalIsoDate(nowMs, tz);
             const entries = filterActiveTimeboundItems(slide, nowMs) || [];
             const active = entries[0];
             if (!active) return '';
-            const upcoming = entries.slice(1, 5);
+            const upcoming = entries.slice(1, 4);
             const isTonight = active.date === todayIso;
-            const badgeClass = isTonight ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
             const badgeText = isTonight ? tvLabel('tarawih_tonight') : tvLabel('tarawih_next');
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
-                            ${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(active.ramadan_day)} / ${escapeHtml(d.duration_days || 30)} ${escapeHtml(tvLabel('ramadan_nights_unit'))}
-                        </span>
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill">${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(active.ramadan_day)} / ${escapeHtml(d.duration_days || 30)}</span>
                     </div>
-                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.35fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
-                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
-                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
-                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">${escapeHtml(active.time_label || "Ba'da Isya")}</span>
-                            </div>
-                            <div class="flex flex-col tv-gap-sm my-auto">
-                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('tarawih_speaker'))}</p>
-                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name)}</p>
-                                ${active.topic ? `<p class="tv-slide-body font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.topic)}</p>` : ''}
-                            </div>
-                            <div class="tv-slide-meta tv-divider-top flex flex-wrap items-center justify-between font-bold text-[var(--color-ink-secondary)]">
-                                <span>${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(active.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))} ${escapeHtml(d.hijri_year || '')} H</span>
-                                <span>${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
-                            </div>
+
+                    <div class="tv-info-hero-box">
+                        <div class="tv-info-item-top">
+                            <span class="tv-info-pill">${escapeHtml(badgeText)}</span>
+                            <span class="tv-info-item-date">${escapeHtml(active.time_label || "Ba'da Isya")}</span>
                         </div>
-                        ${upcoming.length > 0 ? `
-                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
-                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('tarawih_upcoming'))}</p>
-                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
-                                    ${upcoming.map((item) => `
-                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                            <div class="flex items-center justify-between tv-gap-sm">
-                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(item.ramadan_day)}</span>
-                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
-                                            </div>
-                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name)}</p>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
+                        <div class="tv-info-kicker">${escapeHtml(tvLabel('tarawih_speaker'))}</div>
+                        <div class="tv-info-hero-name">${escapeHtml(active.speaker_name)}</div>
+                        ${active.topic ? `<div class="tv-info-hero-sub">${escapeHtml(active.topic)}</div>` : ''}
+                        <div class="tv-info-item-date">${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</div>
                     </div>
+
+                    ${upcoming.length > 0 ? `
+                        <div class="tv-info-list">
+                            <div class="tv-info-section-label">${escapeHtml(tvLabel('tarawih_upcoming'))}</div>
+                            ${upcoming.map((item) => `
+                                <div class="tv-info-list-item">
+                                    <div class="tv-info-item-top">
+                                        <span class="tv-info-item-date">${escapeHtml(tvLabel('ramadan_night_prefix'))}${escapeHtml(item.ramadan_day)}</span>
+                                        <span class="tv-info-item-date">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                    </div>
+                                    <div class="tv-info-item-title">${escapeHtml(item.speaker_name)}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }
 
+        // SLIDE: Ramadhan Kuliah Subuh
         if (slide.type === 'ramadan_kuliah_subuh') {
             const nowMs = clock.nowMs();
-            const localeTag = activeLocaleTag();
             const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
             const todayIso = getLocalIsoDate(nowMs, tz);
             const entries = filterActiveTimeboundItems(slide, nowMs) || [];
             const active = entries[0];
             if (!active) return '';
-            const upcoming = entries.slice(1, 5);
+            const upcoming = entries.slice(1, 4);
             const isToday = active.date === todayIso;
-            const badgeClass = isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
             const badgeText = isToday ? tvLabel('kuliah_subuh_today') : tvLabel('kuliah_subuh_next');
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
-                            ${escapeHtml(active.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))} · ${escapeHtml(active.time_label || "Ba'da Subuh")}
-                        </span>
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill">${escapeHtml(active.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))}</span>
                     </div>
-                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.35fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
-                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
-                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
-                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
-                            </div>
-                            <div class="flex flex-col tv-gap-sm my-auto">
-                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('kuliah_subuh_speaker'))}</p>
-                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name)}</p>
-                                ${active.topic ? `<p class="tv-slide-meta font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.topic)}</p>` : ''}
-                            </div>
-                            <div class="tv-ramadan-mc-box flex items-center justify-between bg-[var(--color-surface-subtle)]">
-                                <span class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('kuliah_subuh_mc'))}</span>
-                                <span class="tv-text-lg font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.mc_name || '-')}</span>
+
+                    <div class="tv-info-hero-box">
+                        <div class="tv-info-item-top">
+                            <span class="tv-info-pill">${escapeHtml(badgeText)}</span>
+                            <span class="tv-info-item-date">${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
+                        </div>
+                        <div class="tv-info-kicker">${escapeHtml(tvLabel('kuliah_subuh_speaker'))}</div>
+                        <div class="tv-info-hero-name">${escapeHtml(active.speaker_name)}</div>
+                        ${active.topic ? `<div class="tv-info-hero-sub">${escapeHtml(active.topic)}</div>` : ''}
+                        <div class="tv-info-meta-grid" style="grid-template-columns: minmax(0, 1fr);">
+                            <div>
+                                <div class="tv-info-meta-label">${escapeHtml(tvLabel('kuliah_subuh_mc'))}</div>
+                                <div class="tv-info-meta-val">${escapeHtml(active.mc_name || '-')}</div>
                             </div>
                         </div>
-                        ${upcoming.length > 0 ? `
-                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
-                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('kuliah_subuh_upcoming'))}</p>
-                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
-                                    ${upcoming.map((item) => `
-                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                            <div class="flex items-center justify-between tv-gap-sm">
-                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(item.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))}</span>
-                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
-                                            </div>
-                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name)}</p>
-                                            ${item.mc_name ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">MC: ${escapeHtml(item.mc_name)}</p>` : ''}
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
                     </div>
+
+                    ${upcoming.length > 0 ? `
+                        <div class="tv-info-list">
+                            <div class="tv-info-section-label">${escapeHtml(tvLabel('kuliah_subuh_upcoming'))}</div>
+                            ${upcoming.map((item) => `
+                                <div class="tv-info-list-item">
+                                    <div class="tv-info-item-top">
+                                        <span class="tv-info-item-date">${escapeHtml(item.ramadan_day)} ${escapeHtml(tvLabel('ramadan_day_suffix'))}</span>
+                                        <span class="tv-info-item-date">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                    </div>
+                                    <div class="tv-info-item-title">${escapeHtml(item.speaker_name)}</div>
+                                    ${item.mc_name ? `<div class="tv-info-item-desc">MC: ${escapeHtml(item.mc_name)}</div>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }
 
+        // SLIDE: Ramadhan Buka Bersama Jumat
         if (slide.type === 'ramadan_buka_bersama') {
             const nowMs = clock.nowMs();
-            const localeTag = activeLocaleTag();
             const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
             const todayIso = getLocalIsoDate(nowMs, tz);
             const entries = filterActiveTimeboundItems(slide, nowMs) || [];
             const active = entries[0];
             if (!active) return '';
-            const upcoming = entries.slice(1, 5);
+            const upcoming = entries.slice(1, 4);
             const isToday = active.date === todayIso;
-            const badgeClass = isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next';
             const badgeText = isToday ? tvLabel('buka_bersama_today') : tvLabel('buka_bersama_next');
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('every_friday_ramadan'))}</span>
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill">${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(active.friday_index)}</span>
                     </div>
-                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.28fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
-                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
-                                <span class="tv-ramadan-badge ${badgeClass} font-bold uppercase tracking-wide">${escapeHtml(badgeText)}</span>
-                                <span class="tv-text-label font-bold text-[var(--color-ink-secondary)]">
-                                    ${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(active.friday_index)} · ${escapeHtml(formatDayDateForLocale(active.date, localeTag))}
-                                </span>
+
+                    <div class="tv-info-hero-box">
+                        <div class="tv-info-item-top">
+                            <span class="tv-info-pill">${escapeHtml(badgeText)}</span>
+                            <span class="tv-info-item-date">${escapeHtml(formatDayDateForLocale(active.date, localeTag))}</span>
+                        </div>
+                        <div class="tv-info-kicker">${escapeHtml(tvLabel('buka_bersama_speaker'))}</div>
+                        <div class="tv-info-hero-name">${escapeHtml(active.speaker_name || active.title)}</div>
+                        ${active.speaker_name && active.title ? `<div class="tv-info-hero-sub">${escapeHtml(active.title)}</div>` : ''}
+                        <div class="tv-info-meta-grid">
+                            <div>
+                                <div class="tv-info-meta-label">${escapeHtml(tvLabel('buka_bersama_mc'))}</div>
+                                <div class="tv-info-meta-val">${escapeHtml(active.mc_name || '-')}</div>
                             </div>
-                            <div class="flex flex-col tv-gap-sm my-auto">
-                                <p class="tv-text-kicker font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('buka_bersama_speaker'))}</p>
-                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.speaker_name || active.title)}</p>
-                                ${active.speaker_name && active.title ? `<p class="tv-slide-meta font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(active.title)}</p>` : ''}
-                                <p class="tv-text-md font-bold text-[var(--color-brand-primary)]">
-                                    ${escapeHtml(active.start_time || '16:30')} WIB ${active.venue ? `· ${escapeHtml(active.venue)}` : ''}
-                                </p>
-                            </div>
-                            <div class="tv-ramadan-mc-box flex items-center justify-between bg-[var(--color-surface-subtle)]">
-                                <span class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-secondary)]">${escapeHtml(tvLabel('buka_bersama_mc'))}</span>
-                                <span class="tv-text-lg font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.mc_name || '-')}</span>
+                            <div>
+                                <div class="tv-info-meta-label">${escapeHtml(active.start_time || '16:30')} WIB</div>
+                                <div class="tv-info-meta-val">${escapeHtml(active.venue || '-')}</div>
                             </div>
                         </div>
-                        ${upcoming.length > 0 ? `
-                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
-                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('buka_bersama_upcoming'))}</p>
-                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
-                                    ${upcoming.map((item) => `
-                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                            <div class="flex items-center justify-between tv-gap-sm">
-                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(item.friday_index)} (${escapeHtml(item.ramadan_day || '')} ${escapeHtml(tvLabel('ramadan_day_suffix'))})</span>
-                                                <span class="tv-text-label font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
-                                            </div>
-                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(item.speaker_name || item.title)}</p>
-                                            ${item.mc_name ? `<p class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">MC: ${escapeHtml(item.mc_name)}</p>` : ''}
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        ` : ''}
                     </div>
+
+                    ${upcoming.length > 0 ? `
+                        <div class="tv-info-list">
+                            <div class="tv-info-section-label">${escapeHtml(tvLabel('buka_bersama_upcoming'))}</div>
+                            ${upcoming.map((item) => `
+                                <div class="tv-info-list-item">
+                                    <div class="tv-info-item-top">
+                                        <span class="tv-info-item-date">${escapeHtml(tvLabel('friday_index_prefix'))}${escapeHtml(item.friday_index)}</span>
+                                        <span class="tv-info-item-date">${escapeHtml(formatShortDateForLocale(item.date, localeTag))}</span>
+                                    </div>
+                                    <div class="tv-info-item-title">${escapeHtml(item.speaker_name || item.title)}</div>
+                                    ${item.mc_name ? `<div class="tv-info-item-desc">MC: ${escapeHtml(item.mc_name)}</div>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }
 
+        // SLIDE: Booking Serambi Masjid
         if (slide.type === 'serambi_booking') {
             const nowMs = clock.nowMs();
-            const localeTag = activeLocaleTag();
             const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
             const todayIso = getLocalIsoDate(nowMs, tz);
             const bookings = filterActiveTimeboundItems(slide, nowMs) || [];
             const active = bookings[0];
             if (!active) return '';
-            const upcoming = bookings.slice(1, 5);
+            const upcoming = bookings.slice(1, 4);
 
             const startMs = active.starts_at_utc ? Date.parse(active.starts_at_utc) : NaN;
             const isOngoing = !Number.isNaN(startMs) && nowMs >= startMs;
             const isToday = active.booking_date === todayIso;
-            const statusClass = isOngoing
-                ? 'tv-serambi-badge-live'
-                : (isToday ? 'tv-ramadan-badge-now' : 'tv-ramadan-badge-next');
             const statusText = isOngoing
                 ? tvLabel('serambi_ongoing')
                 : (isToday ? tvLabel('serambi_today') : tvLabel('serambi_scheduled'));
 
             return `
-                <div class="flex h-full min-h-0 flex-col tv-gap-md">
-                    <div class="flex flex-wrap items-center justify-between tv-gap-sm shrink-0">
-                        <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                        <span class="tv-slide-date-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-brand-primary)]">
-                            ${escapeHtml(bookings.length)} ${escapeHtml(tvLabel('serambi_booked_badge'))}
-                        </span>
+                <div class="tv-info-shell">
+                    <div class="tv-info-head">
+                        <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
+                        <span class="tv-info-pill-soft">${escapeHtml(bookings.length)} ${escapeHtml(tvLabel('serambi_booked_badge'))}</span>
                     </div>
-                    <div class="grid flex-1 min-h-0 ${upcoming.length > 0 ? 'grid-cols-[1.28fr_1fr]' : 'grid-cols-1'} tv-gap-md items-stretch">
-                        <div class="tv-card-pad tv-card-pad-accent flex min-w-0 flex-col justify-between bg-[var(--color-surface)] tv-gap-sm">
-                            <div class="flex flex-wrap items-center justify-between tv-gap-sm">
-                                <div class="flex flex-wrap items-center tv-gap-sm">
-                                    <span class="tv-ramadan-badge ${statusClass} font-bold uppercase tracking-wide">${escapeHtml(statusText)}</span>
-                                    <span class="tv-serambi-cat-pill bg-[var(--color-surface-subtle)] font-bold text-[var(--color-ink-secondary)]">${escapeHtml(active.category_label || active.category)}</span>
-                                </div>
-                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(active.area_name)}</span>
-                            </div>
 
-                            <div class="flex flex-col tv-gap-sm my-auto">
-                                <p class="tv-ramadan-hero-name font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.event_name)}</p>
-                                <p class="tv-text-kicker font-bold tabular-nums text-[var(--color-brand-primary)]">
-                                    ${escapeHtml(formatDayDateForLocale(active.booking_date, localeTag))} · ${escapeHtml(active.start_time)} – ${escapeHtml(active.end_time)} WIB
-                                </p>
-                                ${active.notes ? `<p class="tv-slide-meta font-medium text-[var(--color-ink-secondary)]">${escapeHtml(active.notes)}</p>` : ''}
+                    <div class="tv-info-hero-box">
+                        <div class="tv-info-item-top">
+                            <span class="tv-info-pill">${escapeHtml(statusText)}</span>
+                            <span class="tv-info-item-date">${escapeHtml(active.area_name)}</span>
+                        </div>
+                        <div class="tv-info-hero-name">${escapeHtml(active.event_name)}</div>
+                        <div class="tv-info-hero-sub">${escapeHtml(formatDayDateForLocale(active.booking_date, localeTag))} · ${escapeHtml(active.start_time)}–${escapeHtml(active.end_time)} WIB</div>
+                        <div class="tv-info-meta-grid">
+                            <div>
+                                <div class="tv-info-meta-label">${escapeHtml(tvLabel('serambi_organizer'))}</div>
+                                <div class="tv-info-meta-val">${escapeHtml(active.organizer_name)}</div>
                             </div>
-
-                            <div class="tv-ramadan-mc-box grid grid-cols-2 tv-gap-sm bg-[var(--color-surface-subtle)]">
-                                <div class="min-w-0">
-                                    <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_organizer'))}</p>
-                                    <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(active.organizer_name)}</p>
-                                </div>
-                                <div class="min-w-0">
-                                    <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_contact'))}</p>
-                                    <p class="tv-text-md truncate font-bold tabular-nums text-[var(--color-brand-primary)]">${escapeHtml(active.contact_name)} · ${escapeHtml(active.contact_phone)}</p>
-                                </div>
+                            <div>
+                                <div class="tv-info-meta-label">${escapeHtml(tvLabel('serambi_contact'))}</div>
+                                <div class="tv-info-meta-val">${escapeHtml(active.contact_phone)}</div>
                             </div>
                         </div>
-                        ${upcoming.length > 0 ? `
-                            <div class="tv-upcoming-box min-w-0 bg-[var(--color-surface)]">
-                                <p class="tv-text-label font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">${escapeHtml(tvLabel('serambi_upcoming'))}</p>
-                                <div class="flex flex-1 min-h-0 flex-col justify-between tv-gap-sm">
-                                    ${upcoming.map((b) => `
-                                        <div class="tv-upcoming-item min-w-0 bg-[var(--color-surface-subtle)]">
-                                            <div class="flex items-center justify-between tv-gap-sm">
-                                                <span class="tv-text-label font-bold text-[var(--color-brand-primary)]">${escapeHtml(formatShortDateForLocale(b.booking_date, localeTag))} · ${escapeHtml(b.start_time)}–${escapeHtml(b.end_time)}</span>
-                                                <span class="tv-text-label truncate font-semibold text-[var(--color-ink-secondary)]">${escapeHtml(b.area_name)}</span>
-                                            </div>
-                                            <p class="tv-text-md truncate font-bold text-[var(--color-ink-primary)]">${escapeHtml(b.event_name)}</p>
-                                            <p class="tv-text-label truncate font-semibold tabular-nums text-[var(--color-ink-secondary)]">${escapeHtml(b.organizer_name)} · WA: ${escapeHtml(b.contact_phone)}</p>
-                                        </div>
-                                    `).join('')}
+                    </div>
+
+                    ${upcoming.length > 0 ? `
+                        <div class="tv-info-list">
+                            <div class="tv-info-section-label">${escapeHtml(tvLabel('serambi_upcoming'))}</div>
+                            ${upcoming.map((b) => `
+                                <div class="tv-info-list-item">
+                                    <div class="tv-info-item-top">
+                                        <span class="tv-info-item-date">${escapeHtml(formatShortDateForLocale(b.booking_date, localeTag))} · ${escapeHtml(b.start_time)}–${escapeHtml(b.end_time)}</span>
+                                        <span class="tv-info-item-date">${escapeHtml(b.area_name)}</span>
+                                    </div>
+                                    <div class="tv-info-item-title">${escapeHtml(b.event_name)}</div>
+                                    <div class="tv-info-item-desc">${escapeHtml(b.organizer_name)} · WA: ${escapeHtml(b.contact_phone)}</div>
                                 </div>
-                            </div>
-                        ` : ''}
-                    </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }
 
-        if (slide.type === 'phbi_countdown') {
-            return `
-                <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
-                    <p class="tv-text-kicker font-bold text-[var(--color-brand-primary)]">${escapeHtml(tvLabel('phbi_label'))}</p>
-                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title)}</h2>
-                    <p class="tv-text-2xl font-bold tabular-nums text-[var(--color-brand-primary)]">${d.is_today ? escapeHtml(tvLabel('today')) : `${d.days_remaining} ${escapeHtml(tvLabel('days_remaining'))}`}</p>
-                    <p class="tv-slide-meta font-bold text-[var(--color-ink-primary)]">${escapeHtml(formatIsoDateForLocale(d.event_date, activeLocaleTag()))} ${d.hijri_reference ? `· ${escapeHtml(d.hijri_reference)}` : ''}</p>
-                </div>
-            `;
-        }
-
-        if (slide.type === 'gallery' && d.media_url) {
-            const fitClass = d.crop_mode === 'cover' ? 'object-cover' : 'object-contain';
-            return `
-                <div class="tv-poster-stage flex h-full min-h-0 w-full items-center justify-center">
-                    <div class="tv-poster-frame aspect-video flex max-h-full max-w-full items-center justify-center overflow-hidden bg-[var(--color-surface)]">
-                        ${d.kind === 'video'
-                            ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline class="h-full w-full ${fitClass}"></video>`
-                            : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="h-full w-full ${fitClass}">`}
-                    </div>
-                </div>
-            `;
-        }
-
-        // Fallback mosque identity card
-        return `
-            <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
-                <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(slide.title || snapshot.mosque?.name || 'Masjid')}</h2>
-                ${snapshot.mosque?.short_address ? `<p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(snapshot.mosque.short_address)}</p>` : ''}
-            </div>
-        `;
+        return renderFallbackArchHero();
     }
 
     function postPreviewState() {
@@ -1326,7 +2121,7 @@ async function initTvPlayer() {
             slideKey: activeSlide?.slide_key || '',
             simMode: previewSimMode,
             resolvedMode: lastMode,
-            theme: root.dataset.theme || 'navy',
+            theme: root.dataset.theme || 'sky',
             timeMode: snapshot.display_settings?.time_mode || (snapshot.display_settings?.auto_night_mode === false ? 'day' : 'auto'),
             resolvedTimeMode: root.dataset.timeMode || 'day',
             autoPlay: previewAutoPlay,
@@ -1453,15 +2248,9 @@ async function initTvPlayer() {
             });
         }
 
-        if (els.debugPrev) {
-            els.debugPrev.addEventListener('click', goPrevSlide);
-        }
-        if (els.debugNext) {
-            els.debugNext.addEventListener('click', goNextSlide);
-        }
-        if (els.debugPause) {
-            els.debugPause.addEventListener('click', toggleAutoPlay);
-        }
+        if (els.debugPrev) els.debugPrev.addEventListener('click', goPrevSlide);
+        if (els.debugNext) els.debugNext.addEventListener('click', goNextSlide);
+        if (els.debugPause) els.debugPause.addEventListener('click', toggleAutoPlay);
         if (els.debugAudioTest) {
             els.debugAudioTest.addEventListener('click', async () => {
                 if (adhanBeepInterval !== null) {
@@ -1599,23 +2388,121 @@ async function initTvPlayer() {
         return resolved;
     }
 
+    const INFO_TRANSITION_VARIANTS = ['tv-fx-glide-left', 'tv-fx-curtain-rise', 'tv-fx-soft-flip', 'tv-fx-split-veil'];
+    const POSTER_TRANSITION_VARIANTS = ['tv-fx-depth-zoom', 'tv-fx-iris-expand', 'tv-fx-glide-left'];
+
+    function pickSlideTransitionClass(slide) {
+        slideTransitionCount += 1;
+        const isPosterOrArch = slide && (slide.type === 'gallery' || slide.type === 'phbi_countdown');
+        const pool = isPosterOrArch ? POSTER_TRANSITION_VARIANTS : INFO_TRANSITION_VARIANTS;
+        return pool[slideTransitionCount % pool.length];
+    }
+
+    function animateBalanceCounters(container) {
+        if (!container || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+        const nodes = container.querySelectorAll('[data-countup-idr]');
+        if (!nodes.length) return;
+
+        const formatIdrWhole = (num) => {
+            const neg = num < 0;
+            const rounded = Math.round(Math.abs(num));
+            return `${neg ? '-Rp ' : 'Rp '}${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+        };
+
+        nodes.forEach((node, idx) => {
+            const target = Number(node.dataset.countupIdr);
+            const finalText = node.textContent || 'Rp 0';
+            if (!Number.isFinite(target) || target === 0) return;
+
+            const startVal = target * 0.55;
+            const durationMs = 680;
+            const delayMs = 150 + idx * 90;
+            const startTime = performance.now() + delayMs;
+
+            const step = (now) => {
+                if (!node.isConnected) return;
+                if (now < startTime) {
+                    window.requestAnimationFrame(step);
+                    return;
+                }
+                const t = Math.min(1, (now - startTime) / durationMs);
+                const eased = 1 - ((1 - t) ** 3);
+                if (t >= 1) {
+                    node.textContent = finalText;
+                    return;
+                }
+                node.textContent = formatIdrWhole(startVal + (target - startVal) * eased);
+                window.requestAnimationFrame(step);
+            };
+
+            window.requestAnimationFrame(step);
+        });
+    }
+
+    function mountSlideLayer(htmlContent, fxClass, animateOverlap) {
+        if (slideTransitionTimer) {
+            window.clearTimeout(slideTransitionTimer);
+            slideTransitionTimer = null;
+        }
+
+        // Remove any previously exiting layers immediately if rapid switching occurs
+        els.slideContent.querySelectorAll('.tv-slide-layer-leaving').forEach((el) => el.remove());
+
+        const existingLayer = els.slideContent.querySelector('.tv-slide-layer');
+        const nextLayer = document.createElement('div');
+        nextLayer.className = `tv-slide-layer ${fxClass} tv-slide-layer-entering`;
+        nextLayer.innerHTML = htmlContent;
+
+        nextLayer.querySelectorAll('img').forEach((img) => {
+            img.addEventListener('error', () => {
+                img.style.display = 'none';
+                if (!isPreviewMode) {
+                    client.sendAck('asset_failed', snapshot.snapshot_version, null, img.src.slice(0, 180));
+                }
+            });
+        });
+
+        if (existingLayer && animateOverlap) {
+            existingLayer.classList.remove(
+                'tv-slide-layer-entering',
+                ...INFO_TRANSITION_VARIANTS,
+                ...POSTER_TRANSITION_VARIANTS,
+            );
+            existingLayer.classList.add(fxClass, 'tv-slide-layer-leaving');
+            els.slideContent.appendChild(nextLayer);
+
+            slideTransitionTimer = window.setTimeout(() => {
+                existingLayer.remove();
+                slideTransitionTimer = null;
+            }, 720);
+        } else {
+            els.slideContent.innerHTML = '';
+            els.slideContent.appendChild(nextLayer);
+        }
+
+        animateBalanceCounters(nextLayer);
+    }
+
     function renderCurrentSlide() {
         const nowMs = clock.nowMs();
         const slides = getActivePlaylist(nowMs);
+        const isPaused = isSimEnabled
+            ? !previewAutoPlay
+            : Boolean(snapshot.display_settings?.playlist_paused);
+        root.classList.toggle('tv-playlist-paused', isPaused);
+
+        const hasExistingLayer = Boolean(els.slideContent.querySelector('.tv-slide-layer'));
+
         if (slides.length === 0) {
-            if (els.stageBackdrop) els.stageBackdrop.innerHTML = '';
-            root.classList.remove('tv-is-gallery');
-            root.classList.remove('tv-is-friday-split');
+            root.classList.remove('tv-is-poster');
             if (els.debugHiddenBadge) {
                 els.debugHiddenBadge.classList.add('hidden');
             }
             lastActiveSlideSignature = '';
-            els.slideContent.innerHTML = `
-                <div class="flex h-full min-h-0 flex-col items-center justify-center text-center tv-gap-md">
-                    <h2 class="tv-slide-heading font-bold text-[var(--color-ink-primary)]">${escapeHtml(snapshot.mosque?.name || 'Masjid')}</h2>
-                    <p class="tv-slide-body font-medium text-[var(--color-ink-secondary)]">${escapeHtml(snapshot.mosque?.short_address || '')}</p>
-                </div>
-            `;
+            renderSlideDots([], 0, 25);
+            mountSlideLayer(renderFallbackArchHero(), 'tv-fx-depth-zoom', hasExistingLayer);
             syncDebugSlideOptions(slides);
             postPreviewState();
             return;
@@ -1626,51 +2513,40 @@ async function initTvPlayer() {
         }
 
         const slide = slides[currentSlideIdx];
+        const durationSec = slide.duration_seconds || snapshot.display_settings?.default_slide_duration_seconds || 25;
         lastActiveSlideSignature = computeDynamicSlideSignature(slide, nowMs);
+        renderSlideDots(slides, currentSlideIdx, durationSec);
         syncDebugSlideOptions(slides);
-        els.slideContent.style.opacity = '0';
 
-        window.setTimeout(() => {
-            const isPoster = slide.type === 'gallery' && Boolean(slide.data?.media_url);
-            if (els.stageBackdrop) {
-                els.stageBackdrop.innerHTML = '';
-            }
-            root.classList.remove('tv-is-gallery');
-            root.classList.toggle('tv-is-poster', isPoster);
-            root.classList.toggle('tv-is-friday-split', slide.type === 'friday_schedule');
-            if (els.debugHiddenBadge) {
-                els.debugHiddenBadge.classList.toggle('hidden', !Boolean(slide.debug_hidden));
-            }
-            els.slideContent.innerHTML = renderSlideHtml(slide);
+        const isPoster = slide.type === 'gallery' && Boolean(slide.data?.media_url);
+        root.classList.toggle('tv-is-poster', isPoster);
+        if (els.debugHiddenBadge) {
+            els.debugHiddenBadge.classList.toggle('hidden', !Boolean(slide.debug_hidden));
+        }
 
-            const imgs = els.slideContent.querySelectorAll('img');
-            imgs.forEach((img) => {
-                img.addEventListener('error', () => {
-                    img.style.display = 'none';
-                    if (!isPreviewMode) {
-                        client.sendAck('asset_failed', snapshot.snapshot_version, null, img.src.slice(0, 180));
-                    }
-                });
-            });
-
-            els.slideContent.style.opacity = '1';
-        }, 120);
+        const fxClass = pickSlideTransitionClass(slide);
+        mountSlideLayer(renderSlideHtml(slide), fxClass, hasExistingLayer);
 
         postPreviewState();
-        scheduleNextSlide(slide.duration_seconds || snapshot.display_settings?.default_slide_duration_seconds || 25);
+        scheduleNextSlide(durationSec);
     }
 
     function scheduleNextSlide(durationSec) {
         if (slideTimer) {
             window.clearTimeout(slideTimer);
         }
+        const paused = isSimEnabled
+            ? !previewAutoPlay
+            : Boolean(snapshot.display_settings?.playlist_paused);
+        root.classList.toggle('tv-playlist-paused', paused);
+
         const safeMs = Math.max(15, Math.min(90, Number(durationSec) || 25)) * 1000;
         slideTimer = window.setTimeout(() => {
-            const paused = isSimEnabled
+            const currentlyPaused = isSimEnabled
                 ? !previewAutoPlay
                 : Boolean(snapshot.display_settings?.playlist_paused);
             const activeSlides = getActivePlaylist();
-            if (!paused && lastMode === 'NORMAL' && activeSlides.length > 1) {
+            if (!currentlyPaused && lastMode === 'NORMAL' && activeSlides.length > 1) {
                 currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
                 renderCurrentSlide();
             } else {
@@ -1834,6 +2710,7 @@ async function initTvPlayer() {
         }
 
         lastMode = state.mode;
+        setArchCarouselPaused(state.mode !== 'NORMAL');
     }
 
     function updateClockAndState() {
@@ -1843,7 +2720,7 @@ async function initTvPlayer() {
         const locale = (snapshot.display_settings?.display_language || 'id') === 'en' ? 'en-GB' : 'id-ID';
         const dateObj = new Date(nowMs);
 
-        let currentSecondNum = dateObj.getSeconds();
+        let rawSec = String(dateObj.getSeconds()).padStart(2, '0');
         try {
             const hmsParts = new Intl.DateTimeFormat('en-GB', {
                 timeZone: tz,
@@ -1855,9 +2732,8 @@ async function initTvPlayer() {
             const rawHour = hmsParts.find((p) => p.type === 'hour')?.value ?? '00';
             const normHour = rawHour === '24' ? '00' : rawHour;
             const rawMin = hmsParts.find((p) => p.type === 'minute')?.value ?? '00';
-            const rawSec = hmsParts.find((p) => p.type === 'second')?.value ?? '00';
+            rawSec = hmsParts.find((p) => p.type === 'second')?.value ?? rawSec;
             currentFormattedClock = `${normHour}:${rawMin}`;
-            currentSecondNum = Number(rawSec) || 0;
 
             const rawGregorian = new Intl.DateTimeFormat(locale, {
                 timeZone: tz,
@@ -1866,7 +2742,9 @@ async function initTvPlayer() {
                 month: 'long',
                 year: 'numeric',
             }).format(dateObj);
-            els.gregorianDate.textContent = normalizeIndonesianWeekday(rawGregorian, locale);
+            if (els.gregorianDate) {
+                els.gregorianDate.textContent = normalizeIndonesianWeekday(rawGregorian, locale);
+            }
         } catch {
             currentFormattedClock = dateObj.toTimeString().slice(0, 5);
         }
@@ -1875,20 +2753,11 @@ async function initTvPlayer() {
         if (els.clockHour && els.clockMinute && hh && mm) {
             els.clockHour.textContent = hh;
             els.clockMinute.textContent = mm;
+            if (els.clockSecond) {
+                els.clockSecond.textContent = `:${rawSec}`;
+            }
         } else if (els.clock) {
-            els.clock.textContent = currentFormattedClock;
-        }
-        if (hh && mm) {
-            const hourNum = Number(hh) || 0;
-            const minuteNum = Number(mm) || 0;
-            const hourDeg = ((hourNum % 12) * 30) + (minuteNum * 0.5);
-            const minuteDeg = (minuteNum * 6) + (currentSecondNum * 0.1);
-            if (els.clockHandHour) {
-                els.clockHandHour.setAttribute('transform', `rotate(${hourDeg} 24 24)`);
-            }
-            if (els.clockHandMinute) {
-                els.clockHandMinute.setAttribute('transform', `rotate(${minuteDeg} 24 24)`);
-            }
+            els.clock.textContent = `${currentFormattedClock}:${rawSec}`;
         }
 
         const cal = snapshot.calendar || {};
@@ -1904,7 +2773,9 @@ async function initTvPlayer() {
                 resolvedHijri = cal.hijri_date_before_maghrib;
             }
         }
-        els.hijriDate.textContent = sanitizeHijriDateText(resolvedHijri);
+        if (els.hijriDate) {
+            els.hijriDate.textContent = sanitizeHijriDateText(resolvedHijri);
+        }
 
         const rawResolved = resolveClientPrayerState(snapshot, nowMs);
         lastRealMode = rawResolved.mode;
@@ -1915,7 +2786,6 @@ async function initTvPlayer() {
         maybeTriggerPreAdhanAudio(resolved, nowMs);
         syncDebugStatus();
 
-        // Live rollover for time-bound slides (Tarawih / Kuliah Subuh / Buka Bersama / Serambi Booking)
         if (resolved.mode === 'NORMAL') {
             const activeSlides = getActivePlaylist(nowMs);
             const currentSlide = activeSlides[currentSlideIdx];
@@ -1934,7 +2804,7 @@ async function initTvPlayer() {
         const showTicker = snapshot.display_settings?.show_ticker !== false && items.length > 0;
         if (!showTicker || lastMode !== 'NORMAL') {
             els.tickerTrack.textContent = '';
-            els.tickerTrack.dataset.renderedText = '';
+            els.tickerTrack.dataset.renderedSig = '';
             window.requestAnimationFrame(stepTicker);
             return;
         }
@@ -1952,20 +2822,23 @@ async function initTvPlayer() {
                 lastTickerSwapMs = nowPerf;
             }
         } else {
-            const separator = String(snapshot.display_settings?.ticker_separator || '•');
-            const fullText = items.map((i) => i.text).join(`   ${separator}   `);
+            const separator = String(snapshot.display_settings?.ticker_separator || '|');
+            const sig = `${separator}::${items.map((i) => i.text).join('||')}`;
             const viewportWidth = els.tickerViewport?.clientWidth || els.footer.clientWidth || 1920;
-            if (els.tickerTrack.dataset.renderedText !== fullText) {
-                const isFirstRender = !els.tickerTrack.dataset.renderedText;
-                els.tickerTrack.dataset.renderedText = fullText;
-                els.tickerTrack.textContent = fullText;
+
+            if (els.tickerTrack.dataset.renderedSig !== sig) {
+                const isFirstRender = !els.tickerTrack.dataset.renderedSig;
+                els.tickerTrack.dataset.renderedSig = sig;
+                els.tickerTrack.innerHTML = items
+                    .map((item) => `<span>${escapeHtml(item.text)}</span>`)
+                    .join(`<span class="tv-ticker-sep" aria-hidden="true">${escapeHtml(separator)}</span>`);
                 tickerOffset = isFirstRender ? 0 : viewportWidth;
                 tickerPauseUntilMs = 0;
             }
 
             if (nowPerf >= tickerPauseUntilMs) {
                 const speedPxPerSec = Math.max(18, Math.min(160, Number(snapshot.display_settings?.ticker_speed_px_per_sec || 55)));
-                const widthScale = Math.max(0.25, viewportWidth / 1920);
+                const widthScale = Math.max(0.25, viewportWidth / 1600);
                 tickerOffset -= speedPxPerSec * widthScale * dtSec;
                 if (tickerOffset < -els.tickerTrack.scrollWidth - 40 * widthScale) {
                     tickerOffset = viewportWidth;

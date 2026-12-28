@@ -91,9 +91,15 @@ class DummyTestingDataSeeder extends Seeder
         $displaySettings['default_slide_duration_seconds'] = 20;
         $displaySettings['ticker_speed_px_per_sec'] = 55;
         $displaySettings['ticker_pause_seconds'] = 2;
-        $displaySettings['ticker_separator'] = '•';
+        $displaySettings['theme'] = 'sky';
+        $displaySettings['ticker_separator'] = '|';
         $displaySettings['ticker_font_scale'] = 'normal';
         $displaySettings['hide_cursor_kiosk'] = true;
+        $displaySettings['left_quotes'] = DisplaySetting::DEFAULT_QUOTES;
+        $displaySettings['quote_rotation_seconds'] = 15;
+        $displaySettings['weather_enabled'] = true;
+        $displaySettings['weather_provider'] = 'auto';
+        $displaySettings['weather_bmkg_adm4'] = '34.02.08.2003';
         foreach (DisplaySetting::SLIDE_TYPES as $type) {
             $displaySettings['enabled_slide_types'][$type] = true;
         }
@@ -227,30 +233,55 @@ class DummyTestingDataSeeder extends Seeder
                 'crop' => 'contain',
                 'gallery' => false,
             ],
+            'kajian_ahad_3x4' => [
+                'file' => 'poster-kajian-ahad-pagi-3x4.jpg',
+                'title' => 'Poster 3:4 — Kajian Ahad Pagi Rutin',
+                'kind' => 'image',
+                'crop' => 'cover',
+                'gallery' => true,
+            ],
+            'tahfidz_tpq_3x4' => [
+                'file' => 'poster-tahfidz-tpq-3x4.jpg',
+                'title' => 'Poster 3:4 — Pendaftaran TPQ & Tahfidz Al-Qur\'an',
+                'kind' => 'image',
+                'crop' => 'cover',
+                'gallery' => true,
+            ],
+            'jumat_berkah_3x4' => [
+                'file' => 'poster-jumat-berkah-3x4.jpg',
+                'title' => 'Poster 3:4 — Gerakan Jumat Berkah & Sedekah Subuh',
+                'kind' => 'image',
+                'crop' => 'cover',
+                'gallery' => true,
+            ],
             'jumat' => [
                 'file' => 'poster-jumat-berkah.jpg',
-                'title' => 'Poster 16:9 — Agenda Jumat Berkah & Kajian',
+                'title' => 'Arsip Poster — Agenda Jumat Berkah & Kajian',
+                'legacy_titles' => ['Poster 3:4 — Agenda Jumat Berkah & Kajian', 'Poster 16:9 — Agenda Jumat Berkah & Kajian'],
                 'kind' => 'image',
                 'crop' => 'contain',
-                'gallery' => true,
+                'gallery' => false,
             ],
             'muslimah' => [
                 'file' => 'poster-kajian-muslimah.jpg',
-                'title' => 'Poster 16:9 — Kajian Muslimah Pekanan',
+                'title' => 'Arsip Poster — Kajian Muslimah Pekanan',
+                'legacy_titles' => ['Poster 3:4 — Kajian Muslimah Pekanan', 'Poster 16:9 — Kajian Muslimah Pekanan'],
                 'kind' => 'image',
                 'crop' => 'contain',
                 'gallery' => false,
             ],
             'hall' => [
                 'file' => 'galeri-ruang-sholat-utama.jpg',
-                'title' => 'Poster 16:9 — Ruang Sholat Utama Masjid',
+                'title' => 'Arsip Foto — Ruang Sholat Utama Masjid',
+                'legacy_titles' => ['Poster 3:4 — Ruang Sholat Utama Masjid', 'Poster 16:9 — Ruang Sholat Utama Masjid'],
                 'kind' => 'image',
                 'crop' => 'contain',
-                'gallery' => true,
+                'gallery' => false,
             ],
             'serambi' => [
                 'file' => 'galeri-serambi-masjid.jpg',
-                'title' => 'Poster 16:9 — Serambi & Area Wudhu Masjid',
+                'title' => 'Arsip Foto — Serambi & Area Wudhu Masjid',
+                'legacy_titles' => ['Poster 3:4 — Serambi & Area Wudhu Masjid', 'Poster 16:9 — Serambi & Area Wudhu Masjid'],
                 'kind' => 'image',
                 'crop' => 'contain',
                 'gallery' => false,
@@ -273,6 +304,10 @@ class DummyTestingDataSeeder extends Seeder
                 ->first();
 
             if ($existing !== null) {
+                $existing->update([
+                    'show_in_gallery' => $spec['gallery'],
+                    'crop_mode' => $spec['crop'],
+                ]);
                 $loaded[$key] = $existing;
 
                 continue;

@@ -2,10 +2,15 @@
 
 namespace App\Services\Display;
 
+use App\Enums\FinanceEntryStatus;
+use App\Enums\FinanceEntryType;
 use App\Events\DisplaySnapshotPublished;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
 use App\Models\DisplaySnapshot;
+use App\Models\FinanceAnnualSummary;
+use App\Models\FinanceEntry;
+use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
@@ -17,7 +22,9 @@ use App\Services\Audit\AuditLogService;
 use App\Services\Media\MediaProcessingService;
 use App\Services\Prayer\CalendarService;
 use App\Services\Prayer\PrayerModeResolver;
+use App\Services\Weather\WeatherService;
 use App\Support\Clock;
+use App\Support\IdrFormatter;
 use App\Support\MosqueTimezone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -31,6 +38,7 @@ class DisplaySnapshotService
         private readonly CalendarService $calendarService,
         private readonly PrayerModeResolver $prayerModeResolver,
         private readonly MediaProcessingService $mediaService,
+        private readonly WeatherService $weatherService,
         private readonly AuditLogService $audit,
         private readonly Clock $clock,
     ) {}
@@ -142,6 +150,7 @@ class DisplaySnapshotService
     public function currentLivePayload(Mosque $mosque, ?CarbonInterface $nowUtc = null): array
     {
         $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : $this->clock->now();
+        $mosque->loadMissing(['prayerRule', 'displaySetting']);
 
         $snapshot = DisplaySnapshot::query()
             ->forMosque($mosque->id)
@@ -157,6 +166,11 @@ class DisplaySnapshotService
         $payload['snapshot_id'] = $snapshot->id;
         $payload['checksum'] = $snapshot->checksum;
 
+        // Normalize display settings so newly added defaults apply immediately
+        $payload['display_settings'] = DisplaySetting::normalizeSettings(
+            is_array($payload['display_settings'] ?? null) ? $payload['display_settings'] : []
+        );
+
         // Recompute real-time prayer state, active schedule for today, calendar, and active emergency override
         $dynamic = $this->resolveRealtimeContext($mosque, $now);
         $payload['calendar'] = $dynamic['calendar'];
@@ -164,17 +178,32 @@ class DisplaySnapshotService
         $payload['prayer_state'] = $dynamic['prayer_state'];
         $payload['emergency_override'] = $dynamic['emergency_override'];
 
+        // Ensure mosque arch image gallery and prayer location label always resolve against the live request host
+        $payload['mosque']['location_label'] = $this->resolveLocationLabel($mosque);
+        $archMediaId = $payload['mosque']['arch_image_media_id']
+            ?? $payload['display_settings']['arch_image_media_id']
+            ?? null;
+        $payload['mosque']['arch_image_media_id'] = is_string($archMediaId) && $archMediaId !== '' ? $archMediaId : null;
+        $defaultArchUrls = $this->resolveDefaultArchImageUrls();
+        if ($payload['mosque']['arch_image_media_id'] === null) {
+            $payload['mosque']['arch_image_urls'] = $defaultArchUrls;
+            $payload['mosque']['arch_image_url'] = $defaultArchUrls[0];
+        } else {
+            $resolvedArchUrl = $payload['mosque']['arch_image_url'] ?? $defaultArchUrls[0];
+            $payload['mosque']['arch_image_url'] = $resolvedArchUrl;
+            $payload['mosque']['arch_image_urls'] = [$resolvedArchUrl];
+        }
+
         // Dynamically re-sign approved non-receipt media URLs so they never expire after 120 minutes
         $payload = $this->resignPayloadMediaUrls($mosque, $payload);
 
-        // Normalize display settings so newly added defaults (e.g. theme, auto_night_mode) apply immediately
-        $payload['display_settings'] = DisplaySetting::normalizeSettings(
-            is_array($payload['display_settings'] ?? null) ? $payload['display_settings'] : []
-        );
+        // Ensure left-column cash widget and live 5-minute cached weather are always fresh
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        $payload['cash_widget'] = $this->buildCashWidgetPayload($mosque, $now, $tz);
+        $payload['weather'] = $this->weatherService->resolveForMosque($mosque, $payload['display_settings'], $now);
 
         // If the local calendar day has rolled over since the snapshot was generated,
-        // refresh the playlist dynamically so date-gated slides (Serambi display_from_date & Ramadan H-7) activate on time
-        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        // refresh the playlist dynamically so date-gated slides activate on time
         $generatedLocalDate = isset($payload['generated_at'])
             ? CarbonImmutable::parse((string) $payload['generated_at'])->setTimezone($tz)->format('Y-m-d')
             : null;
@@ -230,8 +259,24 @@ class DisplaySnapshotService
             $mosque->displaySetting?->settings ?? []
         );
 
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $dynamic = $this->resolveRealtimeContext($mosque, $nowUtc);
         $playlist = $this->playlistResolver->resolve($mosque, $displaySettings, $nowUtc);
+
+        $archAsset = null;
+        if (is_string($displaySettings['arch_image_media_id'] ?? null)) {
+            $archAsset = MediaAsset::query()
+                ->forMosque($mosque->id)
+                ->whereKey($displaySettings['arch_image_media_id'])
+                ->where('status', 'approved')
+                ->where('kind', '!=', 'receipt')
+                ->first();
+        }
+
+        $defaultArchUrls = $this->resolveDefaultArchImageUrls();
+        $resolvedArchUrl = $archAsset !== null
+            ? $this->mediaService->signedTvUrl($archAsset, 'tv')
+            : $defaultArchUrls[0];
 
         $runningTexts = RunningText::query()
             ->forMosque($mosque->id)
@@ -255,20 +300,172 @@ class DisplaySnapshotService
             'mosque' => [
                 'name' => $mosque->name,
                 'short_address' => $mosque->short_address,
+                'location_label' => $this->resolveLocationLabel($mosque),
                 'contact' => $mosque->show_contact_on_tv ? $mosque->contact_phone : null,
                 'logo_media_id' => $mosque->logo?->isApproved() ? $mosque->logo->id : null,
                 'logo_url' => $mosque->logo?->isApproved()
                     ? $this->mediaService->signedTvUrl($mosque->logo, 'tv')
                     : null,
+                'arch_image_media_id' => $archAsset?->id,
+                'arch_image_url' => $resolvedArchUrl,
+                'arch_image_urls' => $archAsset !== null ? [$resolvedArchUrl] : $defaultArchUrls,
             ],
             'display_settings' => $displaySettings,
             'ui_labels' => $this->tvLabels((string) ($displaySettings['display_language'] ?? 'id')),
             'calendar' => $dynamic['calendar'],
             'prayer_schedule' => $dynamic['prayer_schedule'],
             'prayer_state' => $dynamic['prayer_state'],
+            'cash_widget' => $this->buildCashWidgetPayload($mosque, $nowUtc, $tz),
+            'weather' => $this->weatherService->resolveForMosque($mosque, $displaySettings, $nowUtc),
             'playlist' => $playlist,
             'running_text' => $runningTexts,
             'emergency_override' => $dynamic['emergency_override'],
+        ];
+    }
+
+    private function resolveLocationLabel(Mosque $mosque): string
+    {
+        $rawLocation = trim((string) ($mosque->prayerRule?->location_name ?? ''));
+        if ($rawLocation !== '') {
+            // Strip plus-code suffix like " (486Q+G28)" for cleaner TV display
+            $cleaned = trim((string) preg_replace('/\s*\([A-Z0-9]{4,}\+[A-Z0-9]{2,}\)\s*$/i', '', $rawLocation));
+
+            return $cleaned !== '' ? $cleaned : $rawLocation;
+        }
+
+        return trim((string) $mosque->short_address);
+    }
+
+    /**
+     * Build the persistent left-column Saldo Kas Masjid widget payload.
+     * Prioritizes approved manual FinanceAnnualSummary, falling back to latest published FinanceReport.
+     *
+     * @return array{
+     *     available: bool,
+     *     source: string|null,
+     *     closing_balance: string|null,
+     *     as_of_date: string|null,
+     *     period_label: string|null,
+     *     income_formatted: string|null,
+     *     expense_formatted: string|null,
+     *     updated_at: string|null
+     * }
+     */
+    private function buildCashWidgetPayload(Mosque $mosque, CarbonImmutable $nowUtc, string $tz): array
+    {
+        $localToday = $nowUtc->setTimezone($tz);
+        $currentYear = (int) $localToday->format('Y');
+        $currentMonth = (int) $localToday->format('n');
+
+        $summaries = FinanceAnnualSummary::query()
+            ->forMosque($mosque->id)
+            ->where('show_on_tv', true)
+            ->orderByDesc('year')
+            ->orderByDesc('month')
+            ->limit(12)
+            ->get();
+
+        /** @var FinanceAnnualSummary|null $summary */
+        $summary = $summaries->first(fn (FinanceAnnualSummary $s): bool => $s->year === $currentYear && $s->month === $currentMonth)
+            ?? $summaries->first();
+
+        if ($summary !== null) {
+            $asOfDate = $summary->updated_at !== null
+                ? $summary->updated_at->setTimezone($tz)->format('Y-m-d')
+                : sprintf('%04d-%02d-01', $summary->year, max(1, min(12, $summary->month)));
+
+            return [
+                'available' => true,
+                'source' => 'annual_summary',
+                'closing_balance' => IdrFormatter::format((string) $summary->closing_balance),
+                'as_of_date' => $asOfDate,
+                'period_label' => $summary->periodLabel(),
+                'income_formatted' => '+'.IdrFormatter::formatDigits((string) $summary->total_income),
+                'expense_formatted' => '−'.IdrFormatter::formatDigits((string) $summary->total_expense),
+                'updated_at' => $summary->updated_at?->utc()->toIso8601String(),
+            ];
+        }
+
+        $report = FinanceReport::query()
+            ->forMosque($mosque->id)
+            ->where('status', 'published')
+            ->whereNotNull('approved_at')
+            ->orderByDesc('published_at')
+            ->first();
+
+        if ($report !== null) {
+            $baseQuery = FinanceEntry::query()
+                ->forMosque($mosque->id)
+                ->where('status', FinanceEntryStatus::Posted->value)
+                ->when($report->fund_account_id !== null, fn ($q) => $q->where('fund_account_id', $report->fund_account_id));
+
+            $rangeStartUtc = CarbonImmutable::parse($report->period_start->format('Y-m-d'), $tz)->startOfDay()->utc();
+            $reportEndLocal = CarbonImmutable::parse($report->period_end->format('Y-m-d'), $tz)->endOfDay();
+            $todayEndLocal = $localToday->endOfDay();
+            $rangeEndUtc = ($todayEndLocal->gt($reportEndLocal) ? $todayEndLocal : $reportEndLocal)->utc();
+
+            $openingTotal = '0.00';
+            $priorRows = (clone $baseQuery)
+                ->where('occurred_at', '<', $rangeStartUtc)
+                ->whereIn('entry_type', [
+                    FinanceEntryType::OpeningBalance->value,
+                    FinanceEntryType::Income->value,
+                    FinanceEntryType::Expense->value,
+                ])
+                ->get(['entry_type', 'amount']);
+
+            foreach ($priorRows as $row) {
+                if ($row->entry_type === FinanceEntryType::Expense) {
+                    $openingTotal = bcsub($openingTotal, (string) $row->amount, 2);
+                } else {
+                    $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
+                }
+            }
+
+            $incomeTotal = '0.00';
+            $expenseTotal = '0.00';
+            $periodRows = (clone $baseQuery)
+                ->whereBetween('occurred_at', [$rangeStartUtc, $rangeEndUtc])
+                ->whereIn('entry_type', [
+                    FinanceEntryType::OpeningBalance->value,
+                    FinanceEntryType::Income->value,
+                    FinanceEntryType::Expense->value,
+                ])
+                ->get(['entry_type', 'amount']);
+
+            foreach ($periodRows as $row) {
+                if ($row->entry_type === FinanceEntryType::OpeningBalance) {
+                    $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
+                } elseif ($row->entry_type === FinanceEntryType::Income) {
+                    $incomeTotal = bcadd($incomeTotal, (string) $row->amount, 2);
+                } elseif ($row->entry_type === FinanceEntryType::Expense) {
+                    $expenseTotal = bcadd($expenseTotal, (string) $row->amount, 2);
+                }
+            }
+
+            $closingTotal = bcsub(bcadd($openingTotal, $incomeTotal, 2), $expenseTotal, 2);
+
+            return [
+                'available' => true,
+                'source' => 'finance_report',
+                'closing_balance' => IdrFormatter::format($closingTotal),
+                'as_of_date' => ($report->published_at ?? $report->period_end)->setTimezone($tz)->format('Y-m-d'),
+                'period_label' => $report->period_label,
+                'income_formatted' => '+'.IdrFormatter::formatDigits($incomeTotal),
+                'expense_formatted' => '−'.IdrFormatter::formatDigits($expenseTotal),
+                'updated_at' => $report->published_at?->utc()->toIso8601String(),
+            ];
+        }
+
+        return [
+            'available' => false,
+            'source' => null,
+            'closing_balance' => null,
+            'as_of_date' => null,
+            'period_label' => null,
+            'income_formatted' => null,
+            'expense_formatted' => null,
+            'updated_at' => null,
         ];
     }
 
@@ -433,6 +630,11 @@ class DisplaySnapshotService
             $ids[] = $logoId;
         }
 
+        $archId = $payload['mosque']['arch_image_media_id'] ?? null;
+        if (is_string($archId) && $archId !== '') {
+            $ids[] = $archId;
+        }
+
         foreach ($payload['playlist'] ?? [] as $slide) {
             foreach (['media_id', 'poster_media_id'] as $field) {
                 $id = $slide['data'][$field] ?? null;
@@ -470,6 +672,18 @@ class DisplaySnapshotService
             $payload['mosque']['logo_url'] = $signUrl($logoId);
         }
 
+        if (is_string($archId) && $archId !== '') {
+            $signedArchUrl = $signUrl($archId);
+            if ($signedArchUrl !== null) {
+                $payload['mosque']['arch_image_url'] = $signedArchUrl;
+                $payload['mosque']['arch_image_urls'] = [$signedArchUrl];
+            } else {
+                $defaultArchUrls = $this->resolveDefaultArchImageUrls();
+                $payload['mosque']['arch_image_url'] = $defaultArchUrls[0];
+                $payload['mosque']['arch_image_urls'] = $defaultArchUrls;
+            }
+        }
+
         foreach ($payload['playlist'] ?? [] as $idx => $slide) {
             $data = $slide['data'] ?? [];
             if (is_string($data['media_id'] ?? null) && $data['media_id'] !== '') {
@@ -481,6 +695,57 @@ class DisplaySnapshotService
         }
 
         return $payload;
+    }
+
+    /**
+     * Discover all public mosque arch images under public/assets/image/ so the
+     * TV arch strip can pan and cycle through them automatically.
+     *
+     * @return non-empty-list<string>
+     */
+    private function resolveDefaultArchImageUrls(): array
+    {
+        $dir = public_path('assets/image');
+        $filenames = [];
+
+        if (is_dir($dir)) {
+            $entries = scandir($dir);
+            if (is_array($entries)) {
+                foreach ($entries as $entry) {
+                    if ($entry === '.' || $entry === '..' || str_starts_with($entry, '.')) {
+                        continue;
+                    }
+                    $fullPath = $dir.DIRECTORY_SEPARATOR.$entry;
+                    if (! is_file($fullPath)) {
+                        continue;
+                    }
+                    $ext = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
+                    if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                        continue;
+                    }
+                    $filenames[] = $entry;
+                }
+            }
+        }
+
+        if ($filenames === []) {
+            return [asset('assets/image/masjid-lama.jpg')];
+        }
+
+        usort($filenames, static function (string $a, string $b): int {
+            $aPrimary = strcasecmp($a, 'masjid-lama.jpg') === 0;
+            $bPrimary = strcasecmp($b, 'masjid-lama.jpg') === 0;
+            if ($aPrimary !== $bPrimary) {
+                return $aPrimary ? -1 : 1;
+            }
+
+            return strcasecmp($a, $b);
+        });
+
+        return array_values(array_map(
+            static fn (string $file): string => asset('assets/image/'.$file),
+            $filenames,
+        ));
     }
 
     /**

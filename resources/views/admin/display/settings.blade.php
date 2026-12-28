@@ -4,40 +4,52 @@
 
 @section('content')
     @php
-        $activeTheme = $settings['theme'] ?? 'navy';
+        $activeTheme = $settings['theme'] ?? 'sky';
         $activeTimeMode = $settings['time_mode'] ?? (($settings['auto_night_mode'] ?? true) ? 'auto' : 'day');
         $timeModeLabels = [
-            'auto' => 'Otomatis (Siang Syuruq–Maghrib, Malam Cerah setelah Maghrib)',
-            'day' => 'Selalu Siang (Palet Terang)',
-            'night' => 'Selalu Malam (Cerah Nyaman)',
+            'auto' => 'Otomatis (Siang Syuruq–Maghrib, Malam Senja Lembut setelah Maghrib)',
+            'day' => 'Selalu Siang (Palet Cerah Lembut)',
+            'night' => 'Selalu Malam (Senja Lembut Nyaman)',
         ];
-        $swatchRoleLabels = ['Latar', 'Header', 'Sorotan Sholat', 'Teks Berjalan'];
+        $swatchRoleLabels = ['Latar', 'Aksen & Info', 'Hitung Mundur', 'Saldo Kas'];
         $themeSwatches = [
+            'sky' => [
+                'title' => 'Biru Langit',
+                'sub' => 'Gradasi Biru Langit Lembut & Navy (#0F3557)',
+                'day' => ['#9FD3F7', '#1F6DB0', '#8CCBF5', '#BFE4FC'],
+                'night' => ['#4B8CC4', '#16548C', '#6BB3E8', '#A3D4F8'],
+            ],
             'navy' => [
-                'title' => 'Papan Stasiun',
-                'sub' => 'Biru Safir, Emas Kunyit & Merah Bata',
-                'day' => ['#DCE7F5', '#153E75', '#F5B800', '#C43E2B'],
-                'night' => ['#5882BE', '#102952', '#FFC929', '#D1432E'],
+                'title' => 'Safir Lembut',
+                'sub' => 'Gradasi Biru Safir & Putih Es',
+                'day' => ['#8CB7E8', '#153E75', '#86B3E8', '#B9D6F8'],
+                'night' => ['#3D6294', '#102F5C', '#6A98D1', '#9EC2EE'],
             ],
             'paper' => [
-                'title' => 'Kertas Pengumuman',
-                'sub' => 'Aqua/Krem, Toska, Marigold & Terakota',
-                'day' => ['#F6ECD8', '#0D5F61', '#F2A724', '#C44B27'],
-                'night' => ['#58A4A2', '#0A4145', '#F7B538', '#C84A29'],
+                'title' => 'Toska Mint',
+                'sub' => 'Gradasi Hijau Mint & Toska Lembut',
+                'day' => ['#9AD9CF', '#0D6B6D', '#8AD4C9', '#B9E8E0'],
+                'night' => ['#3D8A84', '#0A5355', '#68B8AE', '#9CD8CF'],
             ],
             'nusantara' => [
-                'title' => 'Keramik Nusantara',
-                'sub' => 'Hijau Giok/Sirih, Emas Batik & Marun',
-                'day' => ['#ECE8D5', '#235C49', '#F2B134', '#8E2924'],
-                'night' => ['#5BA185', '#133E30', '#F7BE3B', '#A82E2B'],
+                'title' => 'Giok Nusantara',
+                'sub' => 'Gradasi Hijau Giok & Sage Lembut',
+                'day' => ['#9DD5B5', '#1E6B4D', '#8ED0AB', '#BCE6CE'],
+                'night' => ['#3D8463', '#16543C', '#6BB48E', '#9DD7B8'],
             ],
             'walnut' => [
-                'title' => 'Kayu & Lampu Hangat',
-                'sub' => 'Karamel/Walnut, Amber & Toska Masjid',
-                'day' => ['#F0E5D3', '#4D3222', '#F2A929', '#236B5E'],
-                'night' => ['#C29670', '#3E2417', '#F7B733', '#1D7368'],
+                'title' => 'Pasir Hangat',
+                'sub' => 'Gradasi Krem Hangat & Kayu Lembut',
+                'day' => ['#E5C59E', '#8A5328', '#E6C196', '#F0D6B6'],
+                'night' => ['#8F6540', '#6E3F1C', '#D2A677', '#E2BE96'],
             ],
         ];
+        $adabItems = $settings['adab_items'] ?? \App\Models\DisplaySetting::DEFAULT_ADAB_ITEMS;
+        $adabItems = array_pad(array_slice($adabItems, 0, 4), 4, '');
+        $leftQuotes = $settings['left_quotes'] ?? \App\Models\DisplaySetting::DEFAULT_QUOTES;
+        if (! is_array($leftQuotes) || $leftQuotes === []) {
+            $leftQuotes = \App\Models\DisplaySetting::DEFAULT_QUOTES;
+        }
     @endphp
 
     <x-admin.page-header
@@ -152,7 +164,7 @@
             </div>
 
             {{-- Visual Theme Swatch Cards (Both Day & Night Palettes) --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
                 @foreach ($themeSwatches as $tKey => $swatch)
                     <button
                         type="button"
@@ -268,7 +280,7 @@
 
                 <x-ui.input name="ticker_pause_seconds" label="Jeda Antar Siklus Teks Berjalan (0–15 detik)" type="number" min="0" max="15" :value="$settings['ticker_pause_seconds']" required help="Jeda diam sebelum seluruh teks mulai bergulir ulang (0 = tanpa jeda)." />
                 <x-ui.input name="ticker_static_interval_seconds" label="Interval Mode Statis Teks Berjalan (6–30 detik)" type="number" min="6" max="30" :value="$settings['ticker_static_interval_seconds']" required help="Durasi tampil per pesan saat mode statis aktif." />
-                <x-ui.select name="ticker_separator" label="Pemisah Antar Pesan Teks Berjalan" :value="$settings['ticker_separator'] ?? '•'" :options="['•' => 'Titik ( • )', '✦' => 'Bintang ( ✦ )', '—' => 'Garis Panjang ( — )', '|' => 'Garis Tegak ( | )']" required />
+                <x-ui.select name="ticker_separator" label="Pemisah Antar Pesan Teks Berjalan" :value="$settings['ticker_separator'] ?? '|'" :options="['|' => 'Garis Tegak ( | ) — Disarankan', '•' => 'Titik ( • )', '✦' => 'Bintang ( ✦ )', '—' => 'Garis Panjang ( — )']" required />
                 <x-ui.select name="ticker_font_scale" label="Ukuran Huruf Teks Berjalan" :value="$settings['ticker_font_scale'] ?? 'normal'" :options="['sm' => 'Kecil / Ringkas', 'normal' => 'Normal (Disarankan)', 'lg' => 'Besar (Jarak Baca Jauh)']" required />
             </div>
 
@@ -289,6 +301,149 @@
                     <input type="checkbox" name="hide_cursor_kiosk" value="1" @checked($settings['hide_cursor_kiosk']) class="w-5 h-5 accent-[var(--color-brand-primary)]">
                     <span class="font-bold text-[15px]">Sembunyikan kursor mouse pada mode TV kiosk</span>
                 </label>
+            </div>
+        </x-admin.form-section>
+
+        <x-admin.form-section title="Foto Strip Kubah, Widget Kolom Kiri & Cuaca Live" description="Atur foto pada bingkai kubah melengkung (kolom 3), widget saldo kas, daftar kutipan ayat/hadits bergantian, 4 poin adab masjid, dan cuaca live (refresh otomatis tiap 5 menit).">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <x-ui.select
+                    name="arch_image_media_id"
+                    label="Foto Strip Kubah Melengkung (Kolom 3)"
+                    placeholder="-- Gunakan galeri foto masjid bawaan (geser panorama otomatis) --"
+                    :value="$settings['arch_image_media_id'] ?? ''"
+                    :options="($archImages ?? collect())->pluck('title', 'id')->all()"
+                    help="Biarkan kosong agar foto bawaan di folder aset (Masjid Lama & Taman Masjid) tampil bergantian dengan animasi panorama geser otomatis. Jika memilih 1 foto kustom dari Pustaka Media, foto tersebut tetap menyapu kiri–kanan secara halus."
+                />
+
+                <div class="flex items-end pb-1">
+                    <input type="hidden" name="show_cash_widget" value="0">
+                    <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+                        <input type="checkbox" name="show_cash_widget" value="1" @checked($settings['show_cash_widget'] ?? true) class="w-5 h-5 accent-[var(--color-brand-primary)]">
+                        <span class="font-bold text-[15px]">Tampilkan kartu Saldo Kas Masjid di kolom kiri</span>
+                    </label>
+                </div>
+            </div>
+
+            {{-- Dynamic Rotating Quotes Editor --}}
+            <div
+                x-data="{
+                    quotes: @js(array_values($leftQuotes)),
+                    addQuote() {
+                        if (this.quotes.length < 10) {
+                            this.quotes.push({ text: '', source: '' });
+                        }
+                    },
+                    removeQuote(idx) {
+                        if (this.quotes.length > 1) {
+                            this.quotes.splice(idx, 1);
+                        }
+                    }
+                }"
+                class="pt-3 border-t border-[var(--color-border-subtle)] space-y-3"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[15px] font-bold text-[var(--color-ink-primary)]">Kutipan Ayat / Hadits Bergantian (Mini-Slide Kolom Kiri)</p>
+                        <p class="text-xs text-[var(--color-ink-muted)]">Kutipan akan berganti otomatis dengan animasi melayang halus (maks. 10 kutipan).</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label for="quote_rotation_seconds" class="text-xs font-bold text-[var(--color-ink-secondary)]">Ganti tiap (detik):</label>
+                        <input
+                            id="quote_rotation_seconds"
+                            name="quote_rotation_seconds"
+                            type="number"
+                            min="8"
+                            max="60"
+                            value="{{ (int) ($settings['quote_rotation_seconds'] ?? 15) }}"
+                            class="w-20 min-h-10 px-2.5 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)] font-bold tabular-nums text-sm"
+                        >
+                        <button
+                            type="button"
+                            @click="addQuote()"
+                            :disabled="quotes.length >= 10"
+                            class="min-h-10 px-3 text-xs font-bold rounded-[var(--radius-md)] border border-[var(--color-brand-primary)] text-[var(--color-brand-primary)] hover:bg-[var(--color-surface-subtle)] disabled:opacity-40 cursor-pointer"
+                        >+ Tambah Kutipan</button>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <template x-for="(q, idx) in quotes" :key="idx">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/40 items-end">
+                            <div class="md:col-span-7 flex flex-col gap-1">
+                                <label :for="'quote_text_' + idx" class="text-xs font-bold text-[var(--color-ink-secondary)]" x-text="'Isi Kutipan #' + (idx + 1)"></label>
+                                <input
+                                    :id="'quote_text_' + idx"
+                                    :name="'left_quotes[' + idx + '][text]'"
+                                    type="text"
+                                    maxlength="260"
+                                    x-model="q.text"
+                                    placeholder="Tulis kutipan ayat Al-Qur'an atau hadits..."
+                                    class="min-h-10 px-3 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)] text-sm"
+                                >
+                            </div>
+                            <div class="md:col-span-4 flex flex-col gap-1">
+                                <label :for="'quote_source_' + idx" class="text-xs font-bold text-[var(--color-ink-secondary)]">Sumber (mis. QS. Ar-Ra’d: 28)</label>
+                                <input
+                                    :id="'quote_source_' + idx"
+                                    :name="'left_quotes[' + idx + '][source]'"
+                                    type="text"
+                                    maxlength="80"
+                                    x-model="q.source"
+                                    placeholder="QS. ... / HR. ..."
+                                    class="min-h-10 px-3 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)] text-sm"
+                                >
+                            </div>
+                            <div class="md:col-span-1 flex justify-end">
+                                <button
+                                    type="button"
+                                    @click="removeQuote(idx)"
+                                    :disabled="quotes.length <= 1"
+                                    title="Hapus kutipan"
+                                    class="min-h-10 px-3 text-xs font-bold rounded-[var(--radius-md)] border border-[var(--color-danger-fg)]/40 text-[var(--color-danger-fg)] hover:bg-[var(--color-danger-bg)] disabled:opacity-30 cursor-pointer"
+                                >Hapus</button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-[var(--color-border-subtle)] space-y-2">
+                <p class="text-[15px] font-bold text-[var(--color-ink-primary)]">4 Poin Adab Masjid (Bawah Hitung Mundur)</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    @for ($i = 0; $i < 4; $i++)
+                        <x-ui.input :name="'adab_items['.$i.']'" :label="'Adab #'.($i + 1)" maxlength="40" :value="$adabItems[$i] ?? ''" />
+                    @endfor
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-[var(--color-border-subtle)] grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                <div class="flex items-center pt-2">
+                    <input type="hidden" name="weather_enabled" value="0">
+                    <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+                        <input type="checkbox" name="weather_enabled" value="1" @checked($settings['weather_enabled'] ?? true) class="w-5 h-5 accent-[var(--color-brand-primary)]">
+                        <span class="font-bold text-[15px]">Aktifkan Cuaca Live (Update tiap 5 menit)</span>
+                    </label>
+                </div>
+
+                <x-ui.select
+                    name="weather_provider"
+                    label="Sumber Data Cuaca"
+                    :value="$settings['weather_provider'] ?? 'auto'"
+                    :options="[
+                        'auto' => 'Otomatis (BMKG jika kode adm4 diisi → fallback Open-Meteo)',
+                        'bmkg' => 'BMKG (API Publik Resmi)',
+                        'open_meteo' => 'Open-Meteo (Koordinat Masjid)',
+                    ]"
+                />
+
+                <x-ui.input
+                    name="weather_bmkg_adm4"
+                    label="Kode Wilayah BMKG (adm4, opsional)"
+                    maxlength="32"
+                    placeholder="Contoh: 34.02.08.2003"
+                    :value="$settings['weather_bmkg_adm4'] ?? ''"
+                    help="Kode desa/kelurahan BMKG (format xx.xx.xx.xxxx). Kosongkan untuk memakai koordinat masjid via Open-Meteo."
+                />
             </div>
 
             <div class="flex justify-end pt-3 border-t border-[var(--color-border-subtle)]">

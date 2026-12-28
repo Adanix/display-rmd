@@ -146,18 +146,18 @@ class SixSlidesAndRunningTextTest extends TestCase
             'updated_by' => $this->admin->id,
         ]);
 
-        // 6. Poster 16:9
+        // 6. Poster 3:4
         $poster = MediaAsset::query()->create([
             'mosque_id' => $this->mosque->id,
             'kind' => 'image',
-            'title' => 'Poster 16:9 Kajian Akbar',
+            'title' => 'Poster 3:4 Kajian Akbar',
             'storage_disk' => 'local',
-            'object_key' => 'private/poster16x9.png',
+            'object_key' => 'private/poster3x4.png',
             'mime_type' => 'image/png',
             'size_bytes' => 2048,
-            'width' => 1920,
-            'height' => 1080,
-            'checksum' => hash('sha256', 'poster-16-9'),
+            'width' => 1200,
+            'height' => 1600,
+            'checksum' => hash('sha256', 'poster-3-4'),
             'crop_mode' => 'contain',
             'show_in_gallery' => true,
             'status' => 'approved',

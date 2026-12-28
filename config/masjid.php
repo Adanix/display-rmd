@@ -93,6 +93,19 @@ return [
         'signed_url_ttl_minutes' => 120,
     ],
 
+    'weather' => [
+        'enabled' => (bool) env('MASJID_WEATHER_ENABLED', true),
+        'provider' => (string) env('MASJID_WEATHER_PROVIDER', 'auto'),
+        'bmkg_base_url' => (string) env('BMKG_API_BASE_URL', 'https://api.bmkg.go.id/publik/prakiraan-cuaca'),
+        'open_meteo_base_url' => (string) env('OPEN_METEO_API_BASE_URL', 'https://api.open-meteo.com/v1/forecast'),
+        'default_bmkg_adm4' => env('BMKG_DEFAULT_ADM4', ''),
+        'cache_ttl_seconds' => (int) env('MASJID_WEATHER_CACHE_SECONDS', 300),
+        'stale_ttl_seconds' => (int) env('MASJID_WEATHER_STALE_SECONDS', 21600),
+        'failure_cooldown_seconds' => (int) env('MASJID_WEATHER_FAILURE_COOLDOWN_SECONDS', 60),
+        'connect_timeout' => (int) env('MASJID_WEATHER_CONNECT_TIMEOUT', 2),
+        'timeout' => (int) env('MASJID_WEATHER_TIMEOUT', 3),
+    ],
+
     'security' => [
         'min_password_length' => 12,
         'idle_timeout_minutes' => (int) env('MASJID_SESSION_IDLE_MINUTES', 0),

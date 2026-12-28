@@ -117,6 +117,10 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $payload = $this->getJson('/display/snapshot')
             ->assertOk()
             ->assertJsonPath('mosque.name', $mosque->name)
+            ->assertJsonPath('cash_widget.available', true)
+            ->assertJsonPath('cash_widget.closing_balance', 'Rp 96.750.000')
+            ->assertJsonPath('cash_widget.income_formatted', '+22.200.000')
+            ->assertJsonPath('cash_widget.expense_formatted', '−6.880.000')
             ->json();
 
         // All playlist slides must strictly belong to the 11 active slide types (and no pinned_qris)
@@ -129,6 +133,20 @@ class PublicDisplayAndRealtimeTest extends TestCase
         foreach (['event', 'announcement', 'lelayu', 'education', 'donation_instruction', 'ramadan_activity', 'ramadan_finance', 'qurban'] as $removedType) {
             $this->assertNotContains($removedType, $slideTypes);
         }
+
+        $gallerySlides = array_values(array_filter(
+            $payload['playlist'] ?? [],
+            static fn (array $slide): bool => ($slide['type'] ?? '') === 'gallery',
+        ));
+        $this->assertGreaterThanOrEqual(3, count($gallerySlides));
+
+        $portraitPoster = MediaAsset::query()
+            ->forMosque($mosque->id)
+            ->where('title', 'Poster 3:4 — Kajian Ahad Pagi Rutin')
+            ->firstOrFail();
+        $this->assertNotNull($portraitPoster->width);
+        $this->assertNotNull($portraitPoster->height);
+        $this->assertEqualsWithDelta(0.75, $portraitPoster->width / max(1, $portraitPoster->height), 0.02);
 
         $initialLogoUrl = $payload['mosque']['logo_url'] ?? null;
         $this->assertNotNull($initialLogoUrl);
@@ -154,20 +172,31 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         app(DisplaySnapshotService::class)->publish($mosque, $admin);
 
-        // Default theme (navy), header logo containment, iqamah slots (omitted for Isya), status pills, blinking colon, and no legacy prayer bg icons
+        // Default theme (sky), 4-column soft-gradient layout, 7 prayer rows + iqamah (omitted for Isya), clock seconds, cash/weather/arch/dots widgets
         $this->get('/')
             ->assertOk()
-            ->assertSee('data-theme="navy"', false)
+            ->assertSee('data-theme="sky"', false)
             ->assertSee('data-time-mode="', false)
             ->assertSee('tv-clock-colon', false)
+            ->assertSee('tv-clock-seconds', false)
             ->assertSee('tv-logo-wrap', false)
             ->assertSee('tv-logo-img', false)
+            ->assertSee('id="tvCashWidget"', false)
+            ->assertSee('id="tvWeatherWidget"', false)
+            ->assertSee('id="tvArchImg"', false)
+            ->assertSee('id="tvSlideDots"', false)
+            ->assertSee('tv-hijri-pill', false)
+            ->assertSee('tv-adab-icon', false)
+            ->assertSee('id="tvQuoteStage"', false)
+            ->assertSee('id="tvQuoteDots"', false)
+            ->assertSee('Info terkini')
             ->assertDontSee('tv-prayer-card-bg-icon', false)
             ->assertDontSee('h-dvh', false)
             ->assertDontSee('13dvh', false)
             ->assertDontSee('22.5dvh', false)
             ->assertDontSee('6dvh', false)
             ->assertSee('tv-prayer-tone-subuh', false)
+            ->assertSee('tv-prayer-tone-syuruq', false)
             ->assertSee('tv-prayer-tone-maghrib', false)
             ->assertSee('tv-ticker-badge', false)
             ->assertSee('data-prayer-status="ashar"', false)
@@ -181,7 +210,7 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         $snap = $this->getJson('/display/snapshot')
             ->assertOk()
-            ->assertJsonPath('display_settings.theme', 'navy')
+            ->assertJsonPath('display_settings.theme', 'sky')
             ->assertJsonPath('display_settings.auto_night_mode', true)
             ->assertJsonPath('ui_labels.tv.towards', 'Menuju')
             ->assertJsonPath('ui_labels.tv.hours_short', 'jam')
@@ -189,11 +218,13 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertJsonPath('ui_labels.tv.remaining_suffix', 'lagi')
             ->assertJsonPath('ui_labels.tv.iqamah_label', 'Iqamah')
             ->assertJsonPath('ui_labels.tv.passed_badge', 'Selesai')
+            ->assertJsonPath('ui_labels.tv.info_panel_title', 'Informasi masjid')
+            ->assertJsonPath('ui_labels.tv.ticker_badge', 'Info terkini')
             ->json();
 
         $this->assertStringNotContainsString('✓', (string) ($snap['ui_labels']['tv']['passed_badge'] ?? ''));
 
-        // Admin updates theme to 'paper' and disables auto_night_mode -> forces bright day mode
+        // Admin updates theme to 'paper', disables auto_night_mode, and sets custom rotating quotes
         $this->actingAs($admin)
             ->put(route('admin.display.settings.update'), [
                 'default_slide_duration_seconds' => 25,
@@ -206,17 +237,26 @@ class PublicDisplayAndRealtimeTest extends TestCase
                 'auto_night_mode' => '0',
                 'display_language' => 'id',
                 'show_ticker' => '1',
+                'quote_rotation_seconds' => 12,
+                'left_quotes' => [
+                    ['text' => 'Dirikanlah shalat untuk mengingat-Ku.', 'source' => 'QS. Thaha: 14'],
+                    ['text' => 'Kebersihan adalah sebagian dari iman.', 'source' => 'HR. Muslim'],
+                ],
             ])
             ->assertRedirect();
 
         $setting = DisplaySetting::query()->where('mosque_id', $mosque->id)->firstOrFail();
         $this->assertSame('paper', $setting->settings['theme']);
         $this->assertFalse($setting->settings['auto_night_mode']);
+        $this->assertSame(12, $setting->settings['quote_rotation_seconds']);
+        $this->assertCount(2, $setting->settings['left_quotes']);
 
         $this->getJson('/display/snapshot')
             ->assertOk()
             ->assertJsonPath('display_settings.theme', 'paper')
-            ->assertJsonPath('display_settings.auto_night_mode', false);
+            ->assertJsonPath('display_settings.auto_night_mode', false)
+            ->assertJsonPath('display_settings.quote_rotation_seconds', 12)
+            ->assertJsonPath('display_settings.left_quotes.1.source', 'HR. Muslim');
 
         $this->get('/')
             ->assertOk()
@@ -312,7 +352,7 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertDontSee('onsubmit="return confirm(', false);
     }
 
-    public function test_public_display_uses_taman_masjid_full_background_image(): void
+    public function test_public_display_uses_default_and_custom_arch_photo_strip(): void
     {
         $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid Ad Da\'wah', 'timezone' => 'Asia/Jakarta']);
         $admin = User::factory()->create(['is_active' => true]);
@@ -321,21 +361,73 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         app(DisplaySnapshotService::class)->publish($mosque, $admin);
 
-        $expectedUrl = asset('assets/image/taman_masjid.jpeg');
+        $expectedDefaultArchUrl = asset('assets/image/masjid-lama.jpg');
+        $expectedSecondArchUrl = asset('assets/image/taman_masjid.jpeg');
+
+        // Even if a stored snapshot contains a stale CLI APP_URL host, currentLivePayload resolves against the active request host
+        $currentSnap = $mosque->displaySnapshots()->where('is_current', true)->firstOrFail();
+        $stalePayload = $currentSnap->payload;
+        $stalePayload['mosque']['arch_image_url'] = 'http://stale-cli-host:8000/assets/image/masjid-lama.jpg';
+        $stalePayload['mosque']['arch_image_urls'] = ['http://stale-cli-host:8000/assets/image/masjid-lama.jpg'];
+        $currentSnap->update(['payload' => $stalePayload]);
 
         $this->get('/')
             ->assertOk()
             ->assertSee('data-mode="public"', false)
-            ->assertSee('row-span-3', false)
-            ->assertDontSee('row-span-4', false)
-            ->assertSee('--tv-public-bg-image: url(\''.$expectedUrl.'\');', false);
+            ->assertSee('id="tvArchStage"', false)
+            ->assertSee('id="tvArchTrack"', false)
+            ->assertSee('id="tvArchImg"', false)
+            ->assertSee('id="tvArchDots"', false)
+            ->assertSee($expectedDefaultArchUrl, false)
+            ->assertDontSee('http://stale-cli-host:8000/assets/image/masjid-lama.jpg', false);
+
+        $defaultSnap = $this->getJson('/display/snapshot')->assertOk()->json();
+        $this->assertSame($expectedDefaultArchUrl, $defaultSnap['mosque']['arch_image_url']);
+        $this->assertContains($expectedDefaultArchUrl, $defaultSnap['mosque']['arch_image_urls']);
+        $this->assertContains($expectedSecondArchUrl, $defaultSnap['mosque']['arch_image_urls']);
+        $this->assertGreaterThanOrEqual(2, count($defaultSnap['mosque']['arch_image_urls']));
+
+        // Admin selects a custom approved photo for the arch strip -> dynamically signed on TV snapshot
+        Storage::disk('local')->put("mosques/{$mosque->id}/media/arch/tv.jpg", 'fake-arch-bytes');
+        $customArch = MediaAsset::query()->create([
+            'mosque_id' => $mosque->id,
+            'title' => 'Foto Kubah Kustom',
+            'kind' => 'image',
+            'storage_disk' => 'local',
+            'object_key' => "mosques/{$mosque->id}/media/arch/tv.jpg",
+            'derivative_tv_key' => "mosques/{$mosque->id}/media/arch/tv.jpg",
+            'derivative_thumb_key' => "mosques/{$mosque->id}/media/arch/tv.jpg",
+            'mime_type' => 'image/jpeg',
+            'size_bytes' => 15,
+            'checksum' => hash('sha256', 'fake-arch-bytes'),
+            'status' => 'approved',
+            'uploaded_by' => $admin->id,
+            'approved_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.display.settings.update'), [
+                'default_slide_duration_seconds' => 25,
+                'ticker_speed_px_per_sec' => 55,
+                'ticker_pause_seconds' => 2,
+                'ticker_static_interval_seconds' => 12,
+                'display_language' => 'id',
+                'show_ticker' => '1',
+                'arch_image_media_id' => $customArch->id,
+            ])
+            ->assertRedirect();
+
+        $snap = $this->getJson('/display/snapshot')->assertOk()->json();
+        $this->assertSame($customArch->id, $snap['mosque']['arch_image_media_id']);
+        $this->assertStringContainsString('/display/media/'.$customArch->id.'/tv', (string) ($snap['mosque']['arch_image_url'] ?? ''));
+        $this->assertCount(1, $snap['mosque']['arch_image_urls']);
+        $this->assertSame($snap['mosque']['arch_image_url'], $snap['mosque']['arch_image_urls'][0]);
 
         $this->actingAs($admin)
             ->get(route('admin.display.preview.frame'))
             ->assertOk()
             ->assertSee('data-mode="preview"', false)
-            ->assertSee('row-span-3', false)
-            ->assertDontSee('--tv-public-bg-image:', false);
+            ->assertSee('id="tvArchImg"', false);
     }
 
     public function test_public_display_and_signed_media_are_stateless_and_do_not_overwrite_admin_session(): void
@@ -479,8 +571,8 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('id="tvLogoWrap"', false)
-            ->assertSee('class="tv-logo-img block h-full w-full max-h-full max-w-full object-contain"', false)
-            ->assertSee('tv-header-brand-text', false)
+            ->assertSee('tv-logo-img', false)
+            ->assertSee('tv-brand-text', false)
             ->assertDontSee('h-dvh', false)
             ->assertDontSee('grid-rows-[13dvh', false)
             ->assertDontSee('h-[6dvh]', false);
@@ -505,8 +597,25 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertStringNotContainsString('width>=', $tvCss);
         $this->assertStringContainsString('.tv-logo-wrap{', $tvCss);
         $this->assertStringContainsString('.tv-logo-img{', $tvCss);
+        $this->assertStringContainsString('.tv-poster-frame-3x4{', $tvCss);
+        $this->assertStringContainsString('.tv-slide-layer{', $tvCss);
+        $this->assertStringContainsString('tv-fx-glide-left-in', $tvCss);
+        $this->assertStringContainsString('tv-fx-depth-zoom-in', $tvCss);
+        $this->assertStringContainsString('tv-fx-curtain-rise-in', $tvCss);
+        $this->assertStringContainsString('tv-fx-soft-flip-in', $tvCss);
+        $this->assertStringContainsString('tv-fx-iris-expand-in', $tvCss);
+        $this->assertStringContainsString('tv-fx-split-veil-in', $tvCss);
+        $this->assertStringContainsString('tv-poster-kenburns', $tvCss);
+        $this->assertStringContainsString('tv-arch-pan-sweep', $tvCss);
+        $this->assertStringContainsString('tv-arch-pan-pingpong', $tvCss);
+        $this->assertStringContainsString('tv-arch-slide-in-right', $tvCss);
+        $this->assertStringContainsString('tv-arch-slide-out-left', $tvCss);
+        $this->assertStringContainsString('cubic-bezier(.37,0,.63,1)', $tvCss);
+        $this->assertStringContainsString('tv-dot-progress', $tvCss);
+        $this->assertStringContainsString('tv-quote-enter', $tvCss);
         $this->assertStringContainsString('height:100vh', $tvCss);
-        $this->assertStringContainsString('13.5vh minmax(0,1fr) 22.5vh auto', $tvCss);
+        $this->assertStringContainsString('400fr', $tvCss);
+        $this->assertStringContainsString('680fr', $tvCss);
     }
 
     public function test_pre_adhan_audio_is_configured_for_ten_seconds_before_adhan(): void

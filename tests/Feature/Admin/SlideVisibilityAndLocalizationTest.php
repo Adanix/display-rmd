@@ -279,7 +279,7 @@ class SlideVisibilityAndLocalizationTest extends TestCase
             ->assertSee('Pengaturan per Jenis Slide')
             ->assertSee('Daftar Semua Slide Layar TV')
             ->assertSee('Jadwal Sholat Jumat')
-            ->assertSee('Poster 16:9 &amp; Galeri', false)
+            ->assertSee('Poster 3:4 &amp; Galeri', false)
             ->assertDontSee('Kegiatan &amp; Kajian', false)
             ->assertDontSee('Pengumuman &amp; Layanan', false)
             ->assertDontSee('Lelayu / Berita Duka')

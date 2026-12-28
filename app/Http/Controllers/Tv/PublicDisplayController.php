@@ -75,6 +75,8 @@ class PublicDisplayController extends Controller
             (string) ($payload['prayer_state']['state'] ?? ''),
             (string) ($payload['emergency_override']['id'] ?? ''),
             (string) ($payload['display_settings']['skip_nonce'] ?? 0),
+            (string) ($payload['weather']['fetched_at'] ?? ''),
+            (string) ($payload['cash_widget']['updated_at'] ?? ''),
             (string) (int) $debugEnabled,
         ];
         if ($debugEnabled) {

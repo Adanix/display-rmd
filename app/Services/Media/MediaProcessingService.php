@@ -239,9 +239,15 @@ class MediaProcessingService
 
         $srcW = imagesx($source);
         $srcH = imagesy($source);
+        $isPortrait = $srcH > $srcW;
 
-        $tvKey = $this->saveResizedDerivative($source, $srcW, $srcH, 1920, 1080, $disk, "{$baseDir}/tv", $mime === 'image/png');
-        $thumbKey = $this->saveResizedDerivative($source, $srcW, $srcH, 480, 360, $disk, "{$baseDir}/thumb", $mime === 'image/png');
+        $tvMaxW = $isPortrait ? 1440 : 1920;
+        $tvMaxH = $isPortrait ? 1920 : 1080;
+        $thumbMaxW = 480;
+        $thumbMaxH = $isPortrait ? 640 : 360;
+
+        $tvKey = $this->saveResizedDerivative($source, $srcW, $srcH, $tvMaxW, $tvMaxH, $disk, "{$baseDir}/tv", $mime === 'image/png');
+        $thumbKey = $this->saveResizedDerivative($source, $srcW, $srcH, $thumbMaxW, $thumbMaxH, $disk, "{$baseDir}/thumb", $mime === 'image/png');
 
         imagedestroy($source);
 

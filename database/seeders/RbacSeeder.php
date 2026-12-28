@@ -94,7 +94,7 @@ class RbacSeeder extends Seeder
             ],
             'content_editor' => [
                 'name' => 'Editor Konten',
-                'description' => 'Menyiapkan dan mengunggah poster 16:9 serta galeri media masjid.',
+                'description' => 'Menyiapkan dan mengunggah poster 3:4 serta galeri media masjid.',
                 'permissions' => [
                     'content.view',
                     'content.draft',

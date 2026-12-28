@@ -12,7 +12,7 @@
 
     <x-admin.page-header
         :title="__('masjid.nav.playlist')"
-        description="Atur slide mana yang tampil di layar TV dan mana yang disembunyikan — berlaku untuk seluruh jenis slide aktif (jadwal Jumat, saldo & ringkasan keuangan, kultum, PHBI, galeri poster 16:9, Ramadhan, dan booking serambi)."
+        description="Atur slide mana yang tampil di layar TV dan mana yang disembunyikan — berlaku untuk seluruh jenis slide aktif (jadwal Jumat, saldo & ringkasan keuangan, kultum, PHBI, galeri poster 3:4, Ramadhan, dan booking serambi)."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">{{ __('masjid.actions.preview_tv') }}</x-ui.button>

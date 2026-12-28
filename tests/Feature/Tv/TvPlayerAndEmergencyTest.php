@@ -44,27 +44,22 @@ class TvPlayerAndEmergencyTest extends TestCase
 
         $this->assertNotSame('', $rawToken);
 
-        // Paired TV renders player & diagnostics cleanly without admin CSS/JS, session cookies, or removed clutter elements
+        // Paired TV renders 4-column player & diagnostics cleanly without admin CSS/JS or session cookies
         $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
         $this->assertSame([], $playerRes->headers->getCookies(), 'Expected zero Set-Cookie headers on /tv/player');
         $playerRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
-            ->assertSee('tvAnalogClock')
-            ->assertSee('tvClockHandHour')
-            ->assertSee('tvClockHandMinute')
+            ->assertSee('tvClockSecond')
+            ->assertSee('tvCashWidget')
+            ->assertSee('tvCountdownCard')
+            ->assertSee('tvArchImg')
+            ->assertSee('tvSlideDots')
             ->assertSee('tv-logo-img', false)
             ->assertDontSee('h-dvh', false)
             ->assertDontSee('13dvh', false)
             ->assertDontSee('22.5dvh', false)
             ->assertDontSee('6dvh', false)
-            ->assertDontSee('tvCountdownBadge')
-            ->assertDontSee('tv-slide-footer', false)
-            ->assertDontSee('tvSlideCategory', false)
-            ->assertDontSee('tvSlideProgressDots', false)
-            ->assertDontSee('tvSlideCounter', false)
-            ->assertDontSee('tvQuoteBar', false)
-            ->assertDontSee('tvQuoteText', false)
             ->assertDontSee('tv-prayer-card-bg-icon', false)
             ->assertDontSee('tv-prayer-bg-svg', false)
             ->assertSee(route('tv.api.version'), false)
@@ -82,12 +77,11 @@ class TvPlayerAndEmergencyTest extends TestCase
         $publicRes->assertOk()
             ->assertSee('Masjid Raya Baiturrahman')
             ->assertSee('tvPlayerRoot')
-            ->assertSee('tvAnalogClock')
-            ->assertSee('tvClockHandHour')
-            ->assertSee('tvClockHandMinute')
-            ->assertDontSee('tvCountdownBadge')
-            ->assertDontSee('tv-slide-footer', false)
-            ->assertDontSee('tvQuoteBar', false)
+            ->assertSee('tvClockSecond')
+            ->assertSee('tvCashWidget')
+            ->assertSee('tvCountdownCard')
+            ->assertSee('tvArchImg')
+            ->assertSee('tvSlideDots')
             ->assertDontSee('tv-prayer-card-bg-icon', false);
 
         $pubVer = $this->getJson(route('display.version'))->assertOk()->json();
