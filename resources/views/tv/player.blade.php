@@ -204,7 +204,7 @@
         <p id="tvOverlayInstruction" class="tv-mode-instruction font-bold"></p>
         <p id="tvOverlayMeta" class="tv-overlay-meta font-bold text-[var(--color-ink-secondary)]"></p>
         <button id="tvAdhanAudioHint" type="button" class="tv-adhan-audio-hint hidden">
-            Klik untuk mengaktifkan bunyi Adzan ("tit tit" 30 detik)
+            Klik untuk mengaktifkan bunyi penanda 10 detik sebelum Adzan ("tit tit" 10 detik)
         </button>
     </div>
 
@@ -265,7 +265,7 @@
             </div>
 
             <button id="tvDebugAudioTest" type="button" class="tv-debug-btn tv-debug-btn-accent tv-debug-btn-full">
-                Tes Bunyi Adzan (30 dtk)
+                Tes Bunyi Pra-Adzan (10 dtk)
             </button>
 
             <p class="tv-debug-hint">F2 panel · ←/→ slide · P jeda</p>

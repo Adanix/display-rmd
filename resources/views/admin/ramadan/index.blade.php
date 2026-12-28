@@ -17,7 +17,6 @@
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">{{ __('masjid.actions.preview_tv') }}</x-ui.button>
-            <x-ui.button variant="secondary" :href="route('admin.ramadan.finance')">Lihat Keuangan Ramadhan</x-ui.button>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -162,7 +161,6 @@
                     'tarawih' => 'Penceramah Tarawih ('.count($ramadanDays).' Malam)',
                     'kuliah_subuh' => 'Kuliah Subuh & MC ('.count($ramadanDays).' Hari)',
                     'buka_bersama' => 'Buka Bersama Jumat & MC ('.count($ramadanFridays).' Jumat)',
-                    'lainnya' => 'Kegiatan Lainnya ('.$otherActivities->count().')',
                     'pengaturan' => 'Pengaturan Musim & Pergantian',
                 ] as $tabKey => $tabLabel)
                     <a
@@ -468,62 +466,7 @@
                 </form>
             @endif
 
-            {{-- TAB 4: KEGIATAN RAMADHAN LAINNYA --}}
-            @if ($activeTab === 'lainnya')
-                @if ($canManageProgram)
-                    <form method="POST" action="{{ route('admin.ramadan.activities.store', $activeSeason) }}" class="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--color-border-subtle)]">
-                        @csrf
-                        <x-ui.select name="activity_type" label="Jenis Kegiatan Ramadhan" :options="[
-                            'kajian_ramadan' => 'Kajian Ramadhan',
-                            'itikaf' => 'I\'tikaf',
-                            'general_activity' => 'Kegiatan Ramadhan Lainnya',
-                        ]" required />
-                        <x-ui.input name="title" label="Judul Kegiatan" required />
-                        <x-ui.input name="speaker_name" label="Ustadz / Penceramah" />
-                        <x-ui.input name="date" label="Tanggal" type="date" required />
-                        <x-ui.input name="start_time" label="Jam Mulai" type="time" value="16:00" required />
-                        <x-ui.select name="status" label="Status" :options="['published' => 'Dipublikasikan', 'draft' => 'Draf']" required />
-                        <div class="md:col-span-3 flex justify-end">
-                            <x-ui.button type="submit" size="sm" icon="plus">Tambah Jadwal Kegiatan</x-ui.button>
-                        </div>
-                    </form>
-                @endif
-
-                <div class="divide-y divide-[var(--color-border-subtle)] border border-[var(--color-border-subtle)] rounded-[var(--radius-md)]">
-                    @forelse ($otherActivities as $act)
-                        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <p class="font-bold">{{ $act->title }} <span class="text-sm font-normal text-[var(--color-ink-muted)]">({{ $act->activity_type->label() }})</span></p>
-                                <p class="text-sm text-[var(--color-ink-secondary)]">
-                                    {{ $act->date->translatedFormat('l, d M Y') }} · {{ $act->starts_at->setTimezone($currentMosque->timezone)->format('H:i') }}
-                                    @if ($act->speaker_name) · Pemateri: {{ $act->speaker_name }} @endif
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <x-ui.badge :status="$act->status" />
-                                @if ($canManageProgram)
-                                    <form
-                                        method="POST"
-                                        action="{{ route('admin.ramadan.activities.destroy', $act) }}"
-                                        data-confirm-title="Hapus Kegiatan Ramadhan?"
-                                        data-confirm-message="Hapus kegiatan {{ $act->title }}?"
-                                        data-confirm-button="Ya, Hapus"
-                                        data-confirm-tone="danger"
-                                    >
-                                        @csrf
-                                        @method('DELETE')
-                                        <x-ui.button type="submit" size="sm" variant="danger">Hapus</x-ui.button>
-                                    </form>
-                                @endif
-                            </div>
-                        </div>
-                    @empty
-                        <p class="p-4 text-sm text-[var(--color-ink-muted)]">Belum ada kegiatan Ramadhan tambahan (I'tikaf / Kajian Khusus).</p>
-                    @endforelse
-                </div>
-            @endif
-
-            {{-- TAB 5: PENGATURAN MUSIM & WINDOW TAYANG H-7 --}}
+            {{-- TAB 4: PENGATURAN MUSIM & WINDOW TAYANG H-7 --}}
             @if ($activeTab === 'pengaturan')
                 <form method="POST" action="{{ route('admin.ramadan.seasons.update', $activeSeason) }}" class="space-y-4">
                     @csrf

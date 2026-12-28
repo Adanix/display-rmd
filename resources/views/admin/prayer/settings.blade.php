@@ -80,7 +80,7 @@
                 </label>
                 <label class="flex items-center gap-3 min-h-11 cursor-pointer">
                     <input type="checkbox" name="adhan_enabled" value="1" @checked($rule->enabled_audio['adhan_enabled'] ?? true) class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                    <span class="font-bold text-[15px]">Aktifkan bunyi penanda masuk waktu Adzan ("tit tit" durasi 30 detik)</span>
+                    <span class="font-bold text-[15px]">Aktifkan bunyi penanda 10 detik sebelum Adzan ("tit tit" durasi 10 detik)</span>
                 </label>
                 <label class="flex items-center gap-3 min-h-11 cursor-pointer">
                     <input type="checkbox" name="show_dim_clock" value="1" @checked($rule->show_dim_clock) class="w-5 h-5 accent-[var(--color-brand-primary)]">

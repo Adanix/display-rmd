@@ -119,9 +119,16 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertJsonPath('mosque.name', $mosque->name)
             ->json();
 
-        // Private Qurban participant labels must NEVER leak to TV snapshot
-        $encoded = (string) json_encode($payload);
-        $this->assertStringNotContainsString('(Data Privat)', $encoded);
+        // All playlist slides must strictly belong to the 11 active slide types (and no pinned_qris)
+        $this->assertArrayNotHasKey('pinned_qris', $payload);
+        $slideTypes = array_column($payload['playlist'] ?? [], 'type');
+        $this->assertNotEmpty($slideTypes);
+        foreach ($slideTypes as $type) {
+            $this->assertContains($type, DisplaySetting::SLIDE_TYPES, "Unexpected removed slide type {$type}");
+        }
+        foreach (['event', 'announcement', 'lelayu', 'education', 'donation_instruction', 'ramadan_activity', 'ramadan_finance', 'qurban'] as $removedType) {
+            $this->assertNotContains($removedType, $slideTypes);
+        }
 
         $initialLogoUrl = $payload['mosque']['logo_url'] ?? null;
         $this->assertNotNull($initialLogoUrl);
@@ -500,5 +507,40 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertStringContainsString('.tv-logo-img{', $tvCss);
         $this->assertStringContainsString('height:100vh', $tvCss);
         $this->assertStringContainsString('13.5vh minmax(0,1fr) 22.5vh auto', $tvCss);
+    }
+
+    public function test_pre_adhan_audio_is_configured_for_ten_seconds_before_adhan(): void
+    {
+        $mosque = Mosque::factory()->create(['is_active' => true, 'name' => 'Masjid An-Nur', 'timezone' => 'Asia/Jakarta']);
+        $admin = User::factory()->create(['is_active' => true]);
+        $role = Role::query()->where('slug', 'super_admin')->firstOrFail();
+        $admin->roles()->attach($role->id, ['mosque_id' => $mosque->id]);
+
+        app(DisplaySnapshotService::class)->publish($mosque, $admin);
+
+        $this->actingAs($admin)
+            ->get(route('admin.prayer.settings.edit'))
+            ->assertOk()
+            ->assertSee('10 detik sebelum Adzan')
+            ->assertDontSee('30 detik');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('10 detik sebelum Adzan')
+            ->assertDontSee('30 detik')
+            ->assertDontSee('30 dtk');
+
+        $manifestPath = public_path('build/manifest.json');
+        $this->assertFileExists($manifestPath);
+
+        /** @var array<string, array{file: string}> $manifest */
+        $manifest = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
+        $tvJsPath = public_path('build/'.$manifest['resources/js/tv-player.js']['file']);
+        $this->assertFileExists($tvJsPath);
+        $tvJs = (string) file_get_contents($tvJsPath);
+
+        $this->assertStringContainsString('PRE_ADHAN_10S', $tvJs);
+        $this->assertStringContainsString('Tes Bunyi Pra-Adzan (10 dtk)', $tvJs);
+        $this->assertStringNotContainsString('Tes Bunyi Adzan (30 dtk)', $tvJs);
     }
 }

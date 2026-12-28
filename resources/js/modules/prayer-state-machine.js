@@ -191,7 +191,12 @@ export function resolveClientPrayerState(snapshot, nowMs) {
     let nextPrayer = serverState.next_prayer ?? null;
     let nextPrayerAtMs = serverState.next_prayer_at ? Date.parse(serverState.next_prayer_at) : null;
 
+    const suppressDzuhurToday = Boolean(rules.suppress_dzuhur_today);
+
     for (const prayer of OBLIGATORY_ORDER) {
+        if (prayer === 'dzuhur' && suppressDzuhurToday) {
+            continue;
+        }
         const iso = utcMap[prayer];
         if (!iso) continue;
         const prayerAt = Date.parse(iso);

@@ -50,7 +50,7 @@ class MediaController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'kind' => ['required', 'in:image,video,logo,qris,receipt'],
+            'kind' => ['required', 'in:image,video,logo,receipt'],
             'crop_mode' => ['required', 'in:contain,cover,original'],
             'show_in_gallery' => ['nullable', 'boolean'],
             'file' => ['required', 'file', 'max:102400'],

@@ -343,67 +343,15 @@
                 </div>
             @endif
 
-            {{-- BIDANG 3: Konten, Publikasi & Media --}}
+            {{-- BIDANG 3: Media & Poster --}}
             @if ($sections['content'])
                 <div class="space-y-3 pt-2 border-t border-[var(--color-border-subtle)]">
                     <div class="flex items-center gap-2">
-                        <x-ui.icon name="megaphone" class="w-5 h-5 text-[var(--color-brand-primary)]" />
+                        <x-ui.icon name="image" class="w-5 h-5 text-[var(--color-brand-primary)]" />
                         <h3 class="text-base font-bold uppercase tracking-wide text-[var(--color-brand-primary)]">{{ __('masjid.nav.group_content_media') }}</h3>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                        <article class="admin-card flex flex-col justify-between gap-4">
-                            <div class="space-y-2">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-info-bg)] text-[var(--color-info-fg)] inline-flex items-center justify-center shrink-0">
-                                            <x-ui.icon name="megaphone" class="w-5 h-5" />
-                                        </span>
-                                        <div>
-                                            <h4 class="text-base font-bold leading-tight">Kegiatan &amp; Pengumuman</h4>
-                                            <p class="text-xs text-[var(--color-ink-muted)]">Agenda 7 hari &amp; info jamaah</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <p class="text-sm text-[var(--color-ink-secondary)]">
-                                    <strong>{{ $upcomingEventsCount }}</strong> kegiatan pekan ini ·
-                                    <strong>{{ $quickStats['active_announcements_count'] }}</strong> pengumuman terpublikasi.
-                                </p>
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
-                                <x-ui.button size="sm" variant="secondary" :href="route('admin.events.index')">Kegiatan</x-ui.button>
-                                <x-ui.button size="sm" variant="subtle" :href="route('admin.announcements.index')">Pengumuman</x-ui.button>
-                            </div>
-                        </article>
-
-                        @if ($can('education.manage') || $can('content.view'))
-                            <article class="admin-card flex flex-col justify-between gap-4">
-                                <div class="space-y-2">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-2.5">
-                                            <span class="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-info-bg)] text-[var(--color-info-fg)] inline-flex items-center justify-center shrink-0">
-                                                <x-ui.icon name="book" class="w-5 h-5" />
-                                            </span>
-                                            <div>
-                                                <h4 class="text-base font-bold leading-tight">Edukasi Islam</h4>
-                                                <p class="text-xs text-[var(--color-ink-muted)]">Ayat, hadits &amp; adab masjid</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-lg font-bold tabular-nums text-[var(--color-brand-primary)]">{{ $quickStats['education_count'] }}</span>
-                                    </div>
-                                    <p class="text-sm text-[var(--color-ink-secondary)]">Siapkan kutipan edukasi Islami yang akan ditinjau sebelum tayang di TV.</p>
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
-                                    <x-ui.button size="sm" variant="secondary" :href="route('admin.education.index')">Kelola</x-ui.button>
-                                    @if ($can('education.manage'))
-                                        <x-ui.button size="sm" variant="subtle" icon="plus" :href="route('admin.education.create')">Tambah</x-ui.button>
-                                    @endif
-                                </div>
-                            </article>
-                        @endif
-
                         @if ($can('media.manage'))
                             <article class="admin-card flex flex-col justify-between gap-4">
                                 <div class="space-y-2">
@@ -496,33 +444,12 @@
                                     <x-ui.button size="sm" variant="secondary" :href="route('admin.ramadan.index')">Kelola Ramadhan</x-ui.button>
                                 </div>
                             </article>
-
-                            <article class="admin-card flex flex-col justify-between gap-4">
-                                <div class="space-y-2">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-2.5">
-                                            <span class="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-info-bg)] text-[var(--color-info-fg)] inline-flex items-center justify-center shrink-0">
-                                                <x-ui.icon name="heart" class="w-5 h-5" />
-                                            </span>
-                                            <div>
-                                                <h4 class="text-base font-bold leading-tight">Program Qurban</h4>
-                                                <p class="text-xs text-[var(--color-ink-muted)]">Hitung mundur &amp; data hewan</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <p class="text-sm text-[var(--color-ink-secondary)]">Kelola jumlah sapi diterima, jadwal penyembelihan, dan distribusi daging qurban.</p>
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
-                                    <x-ui.button size="sm" variant="secondary" :href="route('admin.qurban.index')">Kelola Qurban</x-ui.button>
-                                </div>
-                            </article>
                         @endif
                     </div>
                 </div>
             @endif
 
-            {{-- BIDANG 5: Keuangan & Donasi --}}
+            {{-- BIDANG 5: Keuangan --}}
             @if ($sections['finance'])
                 <div class="space-y-3 pt-2 border-t border-[var(--color-border-subtle)]">
                     <div class="flex items-center gap-2">
@@ -565,32 +492,7 @@
                                     @endif
                                     @if ($canViewFinance)
                                         <x-ui.button size="sm" variant="subtle" :href="route('admin.finance.reports.index')">Laporan</x-ui.button>
-                                        <x-ui.button size="sm" variant="subtle" :href="route('admin.ramadan.finance')">Ramadhan</x-ui.button>
                                     @endif
-                                </div>
-                            </article>
-                        @endif
-
-                        @if ($canViewFinance || $can('donation.manage') || $can('donation.approve'))
-                            <article class="admin-card flex flex-col justify-between gap-4">
-                                <div class="space-y-2">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-2.5">
-                                            <span class="w-9 h-9 rounded-[var(--radius-md)] bg-[var(--color-success-bg)] text-[var(--color-success-fg)] inline-flex items-center justify-center shrink-0">
-                                                <x-ui.icon name="qr" class="w-5 h-5" />
-                                            </span>
-                                            <div>
-                                                <h4 class="text-base font-bold leading-tight">QRIS &amp; Rekening Donasi</h4>
-                                                <p class="text-xs text-[var(--color-ink-muted)]">Verifikasi &amp; instruksi infak</p>
-                                            </div>
-                                        </div>
-                                        <span class="text-lg font-bold tabular-nums text-[var(--color-brand-primary)]">{{ $quickStats['donation_count'] }}</span>
-                                    </div>
-                                    <p class="text-sm text-[var(--color-ink-secondary)]">Kelola instruksi rekening bank resmi dan gambar QRIS masjid untuk layar TV.</p>
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
-                                    <x-ui.button size="sm" variant="secondary" :href="route('admin.finance.donation-instructions.index')">Kelola Donasi</x-ui.button>
                                 </div>
                             </article>
                         @endif
@@ -605,12 +507,12 @@
                                             </span>
                                             <div>
                                                 <h4 class="text-base font-bold leading-tight">{{ __('masjid.nav.finance_media') }}</h4>
-                                                <p class="text-xs text-[var(--color-ink-muted)]">Bukti transaksi &amp; gambar QRIS</p>
+                                                <p class="text-xs text-[var(--color-ink-muted)]">Bukti transaksi keuangan (kwitansi privat)</p>
                                             </div>
                                         </div>
                                         <span class="text-lg font-bold tabular-nums text-[var(--color-brand-primary)]">{{ $quickStats['finance_media_count'] }}</span>
                                     </div>
-                                    <p class="text-sm text-[var(--color-ink-secondary)]">Unggah lampiran kwitansi privat dan gambar QRIS untuk kebutuhan pembukuan serta donasi.</p>
+                                    <p class="text-sm text-[var(--color-ink-secondary)]">Unggah lampiran kwitansi privat untuk kebutuhan pembukuan keuangan masjid.</p>
                                 </div>
 
                                 <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">

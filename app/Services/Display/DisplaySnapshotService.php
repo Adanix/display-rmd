@@ -6,7 +6,6 @@ use App\Events\DisplaySnapshotPublished;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
 use App\Models\DisplaySnapshot;
-use App\Models\DonationInstruction;
 use App\Models\FridaySchedule;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
@@ -19,6 +18,7 @@ use App\Services\Media\MediaProcessingService;
 use App\Services\Prayer\CalendarService;
 use App\Services\Prayer\PrayerModeResolver;
 use App\Support\Clock;
+use App\Support\MosqueTimezone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
@@ -247,31 +247,6 @@ class DisplaySnapshotService
             ])
             ->all();
 
-        $pinnedQris = null;
-        if ((bool) ($displaySettings['qris_pin_enabled'] ?? false)) {
-            $pinnedDonation = DonationInstruction::query()
-                ->forMosque($mosque->id)
-                ->where('status', 'published')
-                ->where('is_pinned_qris', true)
-                ->whereNotNull('verified_at')
-                ->whereNotNull('approved_at')
-                ->where('starts_at', '<=', $nowUtc)
-                ->where(function ($q) use ($nowUtc): void {
-                    $q->whereNull('ends_at')->orWhere('ends_at', '>', $nowUtc);
-                })
-                ->with('qrisMedia')
-                ->first();
-
-            if ($pinnedDonation !== null && $pinnedDonation->qrisMedia?->isApproved()) {
-                $pinnedQris = [
-                    'recipient_name' => $pinnedDonation->recipient_name,
-                    'purpose' => $pinnedDonation->purpose,
-                    'qris_media_id' => $pinnedDonation->qrisMedia->id,
-                    'qris_url' => $this->mediaService->signedTvUrl($pinnedDonation->qrisMedia, 'tv'),
-                ];
-            }
-        }
-
         return [
             'schema_version' => (int) config('masjid.schema_version', 1),
             'snapshot_version' => 'pending',
@@ -293,7 +268,6 @@ class DisplaySnapshotService
             'prayer_state' => $dynamic['prayer_state'],
             'playlist' => $playlist,
             'running_text' => $runningTexts,
-            'pinned_qris' => $pinnedQris,
             'emergency_override' => $dynamic['emergency_override'],
         ];
     }
@@ -328,6 +302,22 @@ class DisplaySnapshotService
                 ->where('status', 'published')
                 ->first()
             : null;
+
+        $suppressDzuhurToday = false;
+        if ($fridaySchedule !== null && $todaySchedule?->dzuhur_at_utc !== null) {
+            $suppressionStart = MosqueTimezone::localDateTimeToUtc(
+                $todayStr,
+                $rule->friday_suppression_start ?: '11:00',
+                $tz
+            );
+            $suppressionEnd = MosqueTimezone::localDateTimeToUtc(
+                $todayStr,
+                $rule->friday_suppression_end ?: '13:30',
+                $tz
+            );
+            $suppressDzuhurToday = $nowUtc->betweenIncluded($suppressionStart, $suppressionEnd)
+                || $todaySchedule->dzuhur_at_utc->betweenIncluded($suppressionStart, $suppressionEnd);
+        }
 
         $prayerState = $this->prayerModeResolver->resolve(
             $mosque,
@@ -366,6 +356,7 @@ class DisplaySnapshotService
                     'dim_minutes' => $rule->dim_minutes,
                     'show_dim_clock' => $rule->show_dim_clock,
                     'enabled_audio' => $rule->enabled_audio,
+                    'suppress_dzuhur_today' => $suppressDzuhurToday,
                 ],
             ]
             : [
@@ -442,13 +433,8 @@ class DisplaySnapshotService
             $ids[] = $logoId;
         }
 
-        $pinnedQrisId = $payload['pinned_qris']['qris_media_id'] ?? null;
-        if (is_string($pinnedQrisId) && $pinnedQrisId !== '') {
-            $ids[] = $pinnedQrisId;
-        }
-
         foreach ($payload['playlist'] ?? [] as $slide) {
-            foreach (['media_id', 'poster_media_id', 'qris_media_id'] as $field) {
+            foreach (['media_id', 'poster_media_id'] as $field) {
                 $id = $slide['data'][$field] ?? null;
                 if (is_string($id) && $id !== '') {
                     $ids[] = $id;
@@ -484,10 +470,6 @@ class DisplaySnapshotService
             $payload['mosque']['logo_url'] = $signUrl($logoId);
         }
 
-        if (is_string($pinnedQrisId) && $pinnedQrisId !== '') {
-            $payload['pinned_qris']['qris_url'] = $signUrl($pinnedQrisId);
-        }
-
         foreach ($payload['playlist'] ?? [] as $idx => $slide) {
             $data = $slide['data'] ?? [];
             if (is_string($data['media_id'] ?? null) && $data['media_id'] !== '') {
@@ -495,9 +477,6 @@ class DisplaySnapshotService
             }
             if (is_string($data['poster_media_id'] ?? null) && $data['poster_media_id'] !== '') {
                 $payload['playlist'][$idx]['data']['poster_url'] = $signUrl($data['poster_media_id']);
-            }
-            if (is_string($data['qris_media_id'] ?? null) && $data['qris_media_id'] !== '') {
-                $payload['playlist'][$idx]['data']['qris_url'] = $signUrl($data['qris_media_id']);
             }
         }
 

@@ -1461,18 +1461,6 @@
     line-height: 1.25;
 }
 
-.tv-arabic {
-    font-family: var(--font-arabic);
-    line-height: 1.8;
-    font-size: calc(2.05 * var(--tv-u));
-}
-
-.tv-arabic-box {
-    padding: calc(1.05 * var(--tv-u)) calc(1.4 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
-}
-
 .tv-gap-lg {
     gap: calc(1.6 * var(--tv-u));
 }
@@ -1495,20 +1483,6 @@
 .tv-card-pad-accent {
     border-width: calc(0.18 * var(--tv-u));
     border-color: var(--color-brand-primary);
-}
-
-.tv-row-pad {
-    padding: calc(0.82 * var(--tv-u)) calc(1.18 * var(--tv-u));
-    border-radius: var(--tv-radius-sm);
-    gap: calc(1.1 * var(--tv-u));
-}
-
-.tv-account-row {
-    padding-top: calc(0.42 * var(--tv-u));
-    padding-bottom: calc(0.42 * var(--tv-u));
-    border-bottom: var(--tv-hairline) solid var(--color-border-subtle);
-    font-size: calc(1.26 * var(--tv-u));
-    gap: calc(1 * var(--tv-u));
 }
 
 .tv-divider-top {
@@ -1537,35 +1511,9 @@
     line-height: 1.2;
 }
 
-.tv-text-xl {
-    font-size: calc(3.0 * var(--tv-u));
-    line-height: 1.08;
-}
-
 .tv-text-2xl {
     font-size: calc(3.6 * var(--tv-u));
     line-height: 1.06;
-}
-
-.tv-slide-pill {
-    padding: calc(0.56 * var(--tv-u)) calc(1.25 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    font-size: calc(1.55 * var(--tv-u));
-}
-
-.tv-slide-poster {
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
-}
-
-.tv-qris-box {
-    box-sizing: border-box;
-    width: calc(14.5 * var(--tv-u));
-    height: calc(14.5 * var(--tv-u));
-    max-height: 100%;
-    padding: calc(0.58 * var(--tv-u));
-    border-radius: var(--tv-radius-md);
-    border: var(--tv-hairline) solid var(--color-border-strong);
 }
 
 /* 4. Calm Running Text Ticker (with soft INFO pill badge) */
@@ -1822,27 +1770,19 @@
 .tv-shell[data-mode='public'] .tv-fin-panel,
 .tv-shell[data-mode='public'] .tv-fin-balance-card,
 .tv-shell[data-mode='public'] .tv-kultum-table-wrap,
-.tv-shell[data-mode='public'] .tv-arabic-box,
-.tv-shell[data-mode='public'] .tv-slide-poster,
 .tv-shell[data-mode='public'] .tv-poster-frame {
     border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.62);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
 .tv-shell[data-mode='public'] .tv-upcoming-item,
-.tv-shell[data-mode='public'] .tv-ramadan-mc-box,
-.tv-shell[data-mode='public'] .tv-row-pad {
+.tv-shell[data-mode='public'] .tv-ramadan-mc-box {
     border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.5);
 }
 
 .tv-shell[data-mode='public'] .tv-slide-date-pill {
     border: var(--tv-outline-thin) solid rgba(255, 255, 255, 0.66);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.38);
-}
-
-.tv-shell[data-mode='public'] .tv-qris-box {
-    border: var(--tv-outline-width) solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.32);
 }
 
 .tv-shell[data-mode='public'] .tv-fin-panel-head {
@@ -1862,7 +1802,6 @@
 
 .tv-shell[data-mode='public'] .tv-fin-balance-closing,
 .tv-shell[data-mode='public'] .tv-fin-balance-pill,
-.tv-shell[data-mode='public'] .tv-slide-pill,
 .tv-shell[data-mode='public'] .tv-ramadan-badge-now,
 .tv-shell[data-mode='public'] .tv-ramadan-badge-next,
 .tv-shell[data-mode='public'] .tv-slide-date-pill.bg-\[var\(--color-brand-primary\)\] {

@@ -26,7 +26,7 @@ class AdminNavigation
     public static function sidebarGroupsFor(?User $user, ?string $mosqueId): array
     {
         $can = static fn (string $perm): bool => $user !== null && $user->hasPermission($perm, $mosqueId);
-        $canContentArea = $can('content.view') || $can('content.draft') || $can('education.manage');
+        $canContentArea = $can('media.manage') && ($can('content.view') || $can('content.draft') || $can('content.manage'));
 
         $rawGroups = [
             [
@@ -58,10 +58,7 @@ class AdminNavigation
                 'label' => __('masjid.nav.group_content_media'),
                 'default_open' => false,
                 'items' => [
-                    ['route' => 'admin.events.index', 'active' => 'admin.events.*', 'label' => __('masjid.nav.events'), 'icon' => 'calendar', 'show' => $can('content.view') || $can('content.draft') || $can('content.manage')],
-                    ['route' => 'admin.announcements.index', 'active' => 'admin.announcements.*', 'label' => __('masjid.nav.announcements'), 'icon' => 'megaphone', 'show' => $can('content.view') || $can('content.draft') || $can('content.manage')],
-                    ['route' => 'admin.education.index', 'active' => 'admin.education.*', 'label' => __('masjid.nav.education'), 'icon' => 'book', 'show' => $can('education.manage') || $can('content.view')],
-                    ['route' => 'admin.media.index', 'active' => 'admin.media.*', 'label' => __('masjid.nav.media'), 'icon' => 'image', 'show' => $can('media.manage') && $canContentArea],
+                    ['route' => 'admin.media.index', 'active' => 'admin.media.*', 'label' => __('masjid.nav.media'), 'icon' => 'image', 'show' => $canContentArea],
                 ],
             ],
             [
@@ -71,7 +68,6 @@ class AdminNavigation
                 'items' => [
                     ['route' => 'admin.serambi-bookings.index', 'active' => 'admin.serambi-bookings.*', 'label' => __('masjid.nav.serambi_bookings'), 'icon' => 'building', 'show' => $can('content.manage')],
                     ['route' => 'admin.ramadan.index', 'active' => 'admin.ramadan.index', 'label' => __('masjid.nav.ramadan'), 'icon' => 'moon', 'show' => $can('program.view') || $can('program.manage')],
-                    ['route' => 'admin.qurban.index', 'active' => 'admin.qurban.*', 'label' => __('masjid.nav.qurban'), 'icon' => 'heart', 'show' => $can('program.view') || $can('program.manage')],
                 ],
             ],
             [
@@ -83,8 +79,6 @@ class AdminNavigation
                     ['route' => 'admin.finance.annual-summaries.index', 'active' => 'admin.finance.annual-summaries.*', 'label' => __('masjid.nav.finance_annual_summaries'), 'icon' => 'wallet', 'show' => $can('finance.manage')],
                     ['route' => 'admin.finance.reports.index', 'active' => 'admin.finance.reports.*', 'label' => __('masjid.nav.finance_reports'), 'icon' => 'receipt', 'show' => $can('finance.report') || $can('finance.view_aggregate')],
                     ['route' => 'admin.finance.accounts.index', 'active' => 'admin.finance.accounts.*', 'label' => __('masjid.nav.fund_accounts'), 'icon' => 'wallet', 'show' => $can('finance.manage')],
-                    ['route' => 'admin.finance.donation-instructions.index', 'active' => 'admin.finance.donation-instructions.*', 'label' => __('masjid.nav.donation_instructions'), 'icon' => 'qr', 'show' => $can('donation.manage') || $can('donation.approve') || $can('finance.view_aggregate')],
-                    ['route' => 'admin.ramadan.finance', 'active' => 'admin.ramadan.finance', 'label' => __('masjid.nav.ramadan_finance'), 'icon' => 'wallet', 'show' => $can('finance.report') || $can('finance.view_aggregate')],
                     ['route' => 'admin.media.index', 'active' => 'admin.media.*', 'label' => __('masjid.nav.finance_media'), 'icon' => 'image', 'show' => $can('media.manage') && ! $canContentArea],
                 ],
             ],

@@ -64,13 +64,15 @@ class RamadanSlidesAndKhgtTest extends TestCase
         $this->assertSame('2027-03-08', $season1448->ends_on->format('Y-m-d'));
         $this->assertSame('2027-03-09', $season1448->eid_fitri_date->format('Y-m-d'));
 
-        // CRUD Tarawih tab must render EXACTLY 29 rows (no row 30)
+        // CRUD Tarawih tab must render EXACTLY 29 rows (no row 30) and omit removed Ramadan tabs/links
         $this->actingAs($this->admin)
             ->get(route('admin.ramadan.index', ['season' => $season1448->id, 'tab' => 'tarawih']))
             ->assertOk()
             ->assertSee('data-tarawih-row="1"', false)
             ->assertSee('data-tarawih-row="29"', false)
-            ->assertDontSee('data-tarawih-row="30"', false);
+            ->assertDontSee('data-tarawih-row="30"', false)
+            ->assertDontSee('Kegiatan Lainnya')
+            ->assertDontSee('Lihat Keuangan Ramadhan');
 
         // CRUD Kuliah Subuh tab must render EXACTLY 29 rows
         $this->actingAs($this->admin)

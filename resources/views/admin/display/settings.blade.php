@@ -282,10 +282,6 @@
                     <span class="font-bold text-[15px]">Gunakan mode statis bergantian (tanpa gerakan geser)</span>
                 </label>
                 <label class="flex items-center gap-3 min-h-11 cursor-pointer">
-                    <input type="checkbox" name="qris_pin_enabled" value="1" @checked($settings['qris_pin_enabled']) class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                    <span class="font-bold text-[15px]">Sematkan QRIS terverifikasi di area khusus</span>
-                </label>
-                <label class="flex items-center gap-3 min-h-11 cursor-pointer">
                     <input type="checkbox" name="friday_show_next_week" value="1" @checked($settings['friday_show_next_week']) class="w-5 h-5 accent-[var(--color-brand-primary)]">
                     <span class="font-bold text-[15px]">Tampilkan slide terpisah untuk Jumat pekan berikutnya</span>
                 </label>

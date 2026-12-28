@@ -2,14 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\ContentStatus;
 use App\Enums\SerambiBookingStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Announcement;
 use App\Models\DisplaySnapshot;
-use App\Models\DonationInstruction;
-use App\Models\EducationItem;
-use App\Models\Event;
 use App\Models\FinanceReport;
 use App\Models\FridaySchedule;
 use App\Models\KultumSchedule;
@@ -41,9 +36,9 @@ class DashboardController extends Controller
         $user = $request->user();
 
         $can = static fn (string $perm): bool => $user->hasPermission($perm, $mosque->id);
-        $canContentArea = $can('content.view') || $can('content.draft') || $can('education.manage');
+        $canContentArea = $can('media.manage') && ($can('content.view') || $can('content.draft') || $can('content.manage'));
         $canViewFinance = $can('finance.view_aggregate') || $can('finance.report');
-        $canManageFinanceOrDonation = $can('finance.manage') || $can('donation.manage') || $can('donation.approve');
+        $canManageFinance = $can('finance.manage');
         $canViewTvArea = $can('display.view') || $can('display.manage') || $can('device.view') || $can('device.manage');
         $canViewHealthIssues = $can('display.view') || $can('prayer.view') || $can('system.health');
 
@@ -52,7 +47,7 @@ class DashboardController extends Controller
             'worship' => $can('prayer.view') || $can('prayer.manage') || $can('content.manage'),
             'content' => $canContentArea,
             'programs' => $can('content.manage') || $can('program.view') || $can('program.manage'),
-            'finance' => $canViewFinance || $canManageFinanceOrDonation || ($can('media.manage') && ! $canContentArea),
+            'finance' => $canViewFinance || $canManageFinance || ($can('media.manage') && ! $canContentArea),
             'system' => $can('mosque.view') || $can('mosque.manage') || $can('user.manage') || $can('system.manage') || $can('system.health') || $can('audit.view'),
         ];
 
@@ -116,30 +111,11 @@ class DashboardController extends Controller
                 ->first()
             : null;
 
-        $upcomingEventsCount = $canContentArea
-            ? Event::query()
-                ->forMosque($mosque->id)
-                ->whereHas('contentItem', fn ($q) => $q->where('status', ContentStatus::Published->value))
-                ->whereBetween('starts_at', [now()->utc(), now()->utc()->addDays(7)])
-                ->count()
-            : 0;
-
-        $activeAnnouncementsCount = $canContentArea
-            ? Announcement::query()
-                ->forMosque($mosque->id)
-                ->whereHas('contentItem', fn ($q) => $q->where('status', ContentStatus::Published->value))
-                ->count()
-            : 0;
-
-        $educationCount = ($can('education.manage') || $can('content.view'))
-            ? EducationItem::query()->forMosque($mosque->id)->count()
-            : 0;
-
         $pendingMedia = $can('media.manage')
             ? MediaAsset::query()->forMosque($mosque->id)->where('status', 'pending_approval')->count()
             : 0;
 
-        $activePostersCount = ($can('media.manage') && $canContentArea)
+        $activePostersCount = $canContentArea
             ? MediaAsset::query()
                 ->forMosque($mosque->id)
                 ->where('status', 'approved')
@@ -150,7 +126,7 @@ class DashboardController extends Controller
         $financeMediaCount = ($can('media.manage') && ! $canContentArea)
             ? MediaAsset::query()
                 ->forMosque($mosque->id)
-                ->whereIn('kind', ['receipt', 'qris'])
+                ->where('kind', 'receipt')
                 ->count()
             : 0;
 
@@ -178,19 +154,6 @@ class DashboardController extends Controller
                 ->first()
             : null;
 
-        $donationCount = ($canViewFinance || $can('donation.manage') || $can('donation.approve'))
-            ? DonationInstruction::query()->forMosque($mosque->id)->count()
-            : 0;
-
-        $expiredDonations = ($can('donation.manage') || $can('donation.approve') || $can('finance.manage'))
-            ? DonationInstruction::query()
-                ->forMosque($mosque->id)
-                ->where('status', 'published')
-                ->whereNotNull('ends_at')
-                ->where('ends_at', '<=', now()->utc())
-                ->count()
-            : 0;
-
         $usersCount = $can('user.manage')
             ? User::query()->whereHas('mosques', fn ($q) => $q->where('mosques.id', $mosque->id))->count()
             : 0;
@@ -203,13 +166,6 @@ class DashboardController extends Controller
             ];
         }
 
-        if ($expiredDonations > 0 && ($can('donation.manage') || $can('donation.approve') || $can('finance.manage'))) {
-            $contentWarnings[] = [
-                'message' => "{$expiredDonations} instruksi QRIS/donasi telah melewati masa berlaku.",
-                'route' => route('admin.finance.donation-instructions.index'),
-            ];
-        }
-
         $displaySettings = $livePayload['display_settings'] ?? [];
         $quickStats = [
             'active_slides_count' => count($livePayload['playlist'] ?? []),
@@ -217,15 +173,12 @@ class DashboardController extends Controller
             'active_time_mode' => (string) ($displaySettings['time_mode'] ?? (($displaySettings['auto_night_mode'] ?? true) ? 'auto' : 'day')),
             'playlist_paused' => (bool) ($displaySettings['playlist_paused'] ?? false),
             'upcoming_kultum_count' => $upcomingKultumCount,
-            'active_announcements_count' => $activeAnnouncementsCount,
-            'education_count' => $educationCount,
             'active_posters_count' => $activePostersCount,
             'pending_media_count' => $pendingMedia,
             'finance_media_count' => $financeMediaCount,
             'upcoming_serambi_count' => $upcomingSerambiCount,
             'pending_serambi_count' => $pendingSerambiCount,
             'upcoming_phbi_count' => $upcomingPhbiCount,
-            'donation_count' => $donationCount,
             'users_count' => $usersCount,
         ];
 
@@ -234,7 +187,6 @@ class DashboardController extends Controller
             'livePayload' => $livePayload,
             'latestSnapshot' => $latestSnapshot,
             'todaySchedule' => $todaySchedule,
-            'upcomingEventsCount' => $upcomingEventsCount,
             'thisFridayDate' => $thisFriday,
             'fridaySchedule' => $fridaySchedule,
             'canViewFinance' => $canViewFinance,

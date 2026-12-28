@@ -2,22 +2,15 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Enums\AnnouncementCategory;
-use App\Enums\ContentStatus;
-use App\Enums\ContentType;
-use App\Enums\EventAudience;
-use App\Enums\EventCategory;
-use App\Enums\NoticeSeverity;
-use App\Models\Announcement;
-use App\Models\ContentItem;
+use App\Enums\KultumSlot;
 use App\Models\DisplaySetting;
-use App\Models\Event;
+use App\Models\FinanceAnnualSummary;
 use App\Models\FridaySchedule;
+use App\Models\KultumSchedule;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
 use App\Models\PhbiEvent;
 use App\Models\PlaylistEntry;
-use App\Models\QurbanSeason;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
@@ -52,55 +45,12 @@ class SlideVisibilityAndLocalizationTest extends TestCase
     public function test_individual_slide_hide_and_type_toggle_suppress_all_slide_sources(): void
     {
         $now = now()->utc();
+        $localNow = $now->setTimezone('Asia/Jakarta');
 
-        // 1. Event slide
-        $eventItem = ContentItem::query()->create([
-            'mosque_id' => $this->mosque->id,
-            'type' => ContentType::Event,
-            'title' => 'Kajian Malam Jumat',
-            'body' => 'Pembahasan tafsir.',
-            'status' => ContentStatus::Published,
-            'starts_at' => $now->copy()->subHour(),
-            'ends_at' => $now->copy()->addDays(2),
-            'created_by' => $this->admin->id,
-            'published_by' => $this->admin->id,
-            'published_at' => $now,
-        ]);
-        Event::query()->create([
-            'mosque_id' => $this->mosque->id,
-            'content_item_id' => $eventItem->id,
-            'slug' => 'kajian-malam-jumat',
-            'category' => EventCategory::Kajian,
-            'audience' => EventAudience::Umum,
-            'starts_at' => $now->copy()->addDay(),
-            'ends_at' => $now->copy()->addDay()->addHours(2),
-        ]);
-
-        // 2. Urgent Announcement slide
-        $urgentItem = ContentItem::query()->create([
-            'mosque_id' => $this->mosque->id,
-            'type' => ContentType::Announcement,
-            'title' => 'Pengumuman Mendesak Parkir',
-            'body' => 'Mohon pindahkan kendaraan.',
-            'status' => ContentStatus::Published,
-            'starts_at' => $now->copy()->subMinute(),
-            'ends_at' => $now->copy()->addHours(4),
-            'priority' => 80,
-            'created_by' => $this->admin->id,
-            'published_by' => $this->admin->id,
-            'published_at' => $now,
-        ]);
-        Announcement::query()->create([
-            'mosque_id' => $this->mosque->id,
-            'content_item_id' => $urgentItem->id,
-            'category' => AnnouncementCategory::Parking,
-            'severity' => NoticeSeverity::Urgent,
-        ]);
-
-        // 3. Friday schedule slide
+        // 1. Friday schedule slide
         $friday = FridaySchedule::query()->create([
             'mosque_id' => $this->mosque->id,
-            'friday_date' => $now->copy()->addDays(3)->format('Y-m-d'),
+            'friday_date' => $localNow->copy()->addDays(3)->format('Y-m-d'),
             'imam_name' => 'Ust. Ahmad',
             'khatib_name' => 'Ust. Hasan',
             'muadzin_name' => 'Bpk. Budi',
@@ -110,28 +60,45 @@ class SlideVisibilityAndLocalizationTest extends TestCase
             'updated_by' => $this->admin->id,
         ]);
 
-        // 4. Qurban slide
-        $qurban = QurbanSeason::query()->create([
+        // 2. Finance balance slide
+        FinanceAnnualSummary::query()->create([
             'mosque_id' => $this->mosque->id,
-            'hijri_year' => 1448,
-            'eid_adha_date' => $now->copy()->addDays(30)->format('Y-m-d'),
-            'countdown_enabled' => true,
-            'status' => 'published',
+            'year' => (int) $localNow->format('Y'),
+            'month' => (int) $localNow->format('n'),
+            'title' => 'Rekap Kas Bulan Ini',
+            'total_income' => 15000000,
+            'total_expense' => 4500000,
+            'closing_balance' => 32500000,
+            'show_on_tv' => true,
+            'created_by' => $this->admin->id,
+            'updated_by' => $this->admin->id,
         ]);
 
-        // 5. PHBI slide
+        // 3. Kultum Malam Ahad slide
+        KultumSchedule::query()->create([
+            'mosque_id' => $this->mosque->id,
+            'slot' => KultumSlot::MalamAhad,
+            'schedule_date' => $localNow->copy()->addDays(2)->format('Y-m-d'),
+            'speaker_name' => 'Ust. Salman Al-Farisi',
+            'topic' => 'Tadabbur Surah Al-Mulk',
+            'status' => 'published',
+            'created_by' => $this->admin->id,
+            'updated_by' => $this->admin->id,
+        ]);
+
+        // 4. PHBI slide
         $phbi = PhbiEvent::query()->create([
             'mosque_id' => $this->mosque->id,
             'name' => 'Isra Miraj 1448 H',
             'slug' => 'isra-miraj-1448',
-            'event_date' => $now->copy()->addDays(10)->format('Y-m-d'),
+            'event_date' => $localNow->copy()->addDays(10)->format('Y-m-d'),
             'source' => 'khgt',
             'countdown_enabled' => true,
             'status' => 'published',
             'updated_by' => $this->admin->id,
         ]);
 
-        // 6. Gallery slide
+        // 5. Gallery slide
         $gallery = MediaAsset::query()->create([
             'mosque_id' => $this->mosque->id,
             'kind' => 'image',
@@ -150,30 +117,30 @@ class SlideVisibilityAndLocalizationTest extends TestCase
 
         $snapshots = app(DisplaySnapshotService::class);
         $initial = $snapshots->publish($this->mosque, $this->admin)->payload['playlist'];
-        $this->assertCount(6, $initial);
+        $this->assertCount(5, $initial);
 
-        // Hide urgent announcement individually -> MUST NOT reappear via auto-append
+        // Hide Kultum Malam Ahad individually -> MUST NOT reappear via auto-append
         $this->actingAs($this->admin)
             ->post(route('admin.display.playlist.toggle-slide'), [
-                'slide_key' => 'content:'.$urgentItem->id,
+                'slide_key' => 'kultum:malam_ahad',
                 'visible' => '0',
             ])
             ->assertRedirect();
 
-        $afterUrgentHidden = collect($snapshots->currentLivePayload($this->mosque)['playlist'])->pluck('slide_key')->all();
-        $this->assertNotContains('content:'.$urgentItem->id, $afterUrgentHidden);
-        $this->assertCount(5, $afterUrgentHidden);
+        $afterKultumHidden = collect($snapshots->currentLivePayload($this->mosque)['playlist'])->pluck('slide_key')->all();
+        $this->assertNotContains('kultum:malam_ahad', $afterKultumHidden);
+        $this->assertCount(4, $afterKultumHidden);
 
-        // Hide Qurban slide individually (non-content_item source)
+        // Hide Finance Balance slide individually
         $this->actingAs($this->admin)
             ->post(route('admin.display.playlist.toggle-slide'), [
-                'slide_key' => 'qurban:'.$qurban->id,
+                'slide_key' => 'finance_balance:'.$this->mosque->id,
                 'visible' => '0',
             ])
             ->assertRedirect();
 
-        $afterQurbanHidden = collect($snapshots->currentLivePayload($this->mosque)['playlist'])->pluck('slide_key')->all();
-        $this->assertNotContains('qurban:'.$qurban->id, $afterQurbanHidden);
+        $afterBalanceHidden = collect($snapshots->currentLivePayload($this->mosque)['playlist'])->pluck('slide_key')->all();
+        $this->assertNotContains('finance_balance:'.$this->mosque->id, $afterBalanceHidden);
 
         // Disable an entire slide type (gallery)
         $this->actingAs($this->admin)
@@ -199,8 +166,8 @@ class SlideVisibilityAndLocalizationTest extends TestCase
             ->assertRedirect();
 
         $afterSettings = collect($snapshots->currentLivePayload($this->mosque)['playlist'])->pluck('slide_key')->all();
-        $this->assertNotContains('content:'.$urgentItem->id, $afterSettings);
-        $this->assertNotContains('qurban:'.$qurban->id, $afterSettings);
+        $this->assertNotContains('kultum:malam_ahad', $afterSettings);
+        $this->assertNotContains('finance_balance:'.$this->mosque->id, $afterSettings);
         $this->assertNotContains('gallery:'.$gallery->id, $afterSettings);
 
         // Direct PlaylistEntry with enabled = false MUST suppress auto-append too
@@ -239,7 +206,7 @@ class SlideVisibilityAndLocalizationTest extends TestCase
         $this->assertNotNull($phbiSlide);
         $this->assertSame(45, $phbiSlide['duration_seconds']);
 
-        // Bulk disable all -> 0 slides; Bulk enable all -> all 6 slides back
+        // Bulk disable all -> 0 slides; Bulk enable all -> all 5 slides back
         $this->actingAs($this->admin)
             ->post(route('admin.display.playlist.bulk-visibility'), ['action' => 'disable_all'])
             ->assertRedirect();
@@ -248,7 +215,7 @@ class SlideVisibilityAndLocalizationTest extends TestCase
         $this->actingAs($this->admin)
             ->post(route('admin.display.playlist.bulk-visibility'), ['action' => 'enable_all'])
             ->assertRedirect();
-        $this->assertCount(6, $snapshots->currentLivePayload($this->mosque)['playlist']);
+        $this->assertCount(5, $snapshots->currentLivePayload($this->mosque)['playlist']);
     }
 
     public function test_display_language_syncs_from_mosque_profile_and_system_settings(): void
@@ -292,9 +259,9 @@ class SlideVisibilityAndLocalizationTest extends TestCase
 
         // Indonesian validation message
         $this->actingAs($this->admin)
-            ->post(route('admin.events.store'), [])
-            ->assertSessionHasErrors('title');
-        $errors = session('errors')->get('title');
+            ->post(route('admin.friday-schedules.store'), [])
+            ->assertSessionHasErrors('friday_date');
+        $errors = session('errors')->get('friday_date');
         $this->assertStringContainsString('wajib diisi', $errors[0]);
 
         // Dashboard & display pages render Indonesian labels for prayer state and connection status
@@ -305,13 +272,22 @@ class SlideVisibilityAndLocalizationTest extends TestCase
             ->assertSee('Terputus')
             ->assertDontSee('>NORMAL<', false);
 
+        // Playlist page shows the 11 active slide types and omits all 8 removed slide types
         $this->actingAs($this->admin)
             ->get(route('admin.display.playlist.index'))
             ->assertOk()
             ->assertSee('Pengaturan per Jenis Slide')
             ->assertSee('Daftar Semua Slide Layar TV')
-            ->assertSee('Kegiatan &amp; Kajian', false)
-            ->assertSee('Poster 16:9 &amp; Galeri', false);
+            ->assertSee('Jadwal Sholat Jumat')
+            ->assertSee('Poster 16:9 &amp; Galeri', false)
+            ->assertDontSee('Kegiatan &amp; Kajian', false)
+            ->assertDontSee('Pengumuman &amp; Layanan', false)
+            ->assertDontSee('Lelayu / Berita Duka')
+            ->assertDontSee('Edukasi Islam')
+            ->assertDontSee('Infak &amp; Donasi (QRIS)', false)
+            ->assertDontSee('Kegiatan Ramadhan Lainnya')
+            ->assertDontSee('Penerimaan Ramadhan')
+            ->assertDontSee('Informasi Qurban');
 
         // Snapshot includes localized Indonesian ui_labels for TV player
         $payload = app(DisplaySnapshotService::class)->currentLivePayload($this->mosque);
@@ -319,5 +295,6 @@ class SlideVisibilityAndLocalizationTest extends TestCase
         $this->assertSame('Jadwal Sholat Jumat', $payload['ui_labels']['slide_types']['friday_schedule']);
         $this->assertSame('Laporan Keuangan', $payload['ui_labels']['slide_types']['finance_summary']);
         $this->assertSame('Sholat Berikutnya', $payload['ui_labels']['tv']['next_prayer']);
+        $this->assertCount(11, $payload['ui_labels']['slide_types']);
     }
 }

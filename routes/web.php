@@ -1,13 +1,9 @@
 <?php
 
-use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\DisplayController;
-use App\Http\Controllers\Admin\DonationInstructionController;
-use App\Http\Controllers\Admin\EducationController;
-use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\FinanceAccountController;
 use App\Http\Controllers\Admin\FinanceAnnualSummaryController;
 use App\Http\Controllers\Admin\FinanceEntryController;
@@ -19,7 +15,6 @@ use App\Http\Controllers\Admin\MosqueProfileController;
 use App\Http\Controllers\Admin\PhbiEventController;
 use App\Http\Controllers\Admin\PrayerScheduleController;
 use App\Http\Controllers\Admin\PrayerSettingsController;
-use App\Http\Controllers\Admin\QurbanController;
 use App\Http\Controllers\Admin\RamadanController;
 use App\Http\Controllers\Admin\SerambiBookingController;
 use App\Http\Controllers\Admin\SystemHealthController;
@@ -135,7 +130,6 @@ Route::prefix('admin')
             Route::post('/display/skip-slide', [DisplayController::class, 'skipSlide'])->name('display.skip-slide');
 
             Route::get('/display/playlist', [DisplayController::class, 'playlistIndex'])->name('display.playlist.index');
-            Route::post('/display/playlist', [DisplayController::class, 'playlistStore'])->name('display.playlist.store');
             Route::put('/display/playlist/types', [DisplayController::class, 'updateSlideTypes'])->name('display.playlist.types.update');
             Route::post('/display/playlist/toggle-slide', [DisplayController::class, 'toggleSlideVisibility'])->name('display.playlist.toggle-slide');
             Route::post('/display/playlist/bulk-visibility', [DisplayController::class, 'bulkSlideVisibility'])->name('display.playlist.bulk-visibility');
@@ -210,52 +204,6 @@ Route::prefix('admin')
             Route::delete('/phbi-events/{phbiEvent}', [PhbiEventController::class, 'destroy'])->name('phbi-events.destroy');
         });
 
-        // Events & Kajian
-        Route::get('/events', [EventController::class, 'index'])
-            ->middleware('permission:content.view')
-            ->name('events.index');
-        Route::middleware('permission:content.draft')->group(function (): void {
-            Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
-            Route::post('/events', [EventController::class, 'store'])->name('events.store');
-            Route::get('/events/{event}/edit', [EventController::class, 'edit'])->name('events.edit');
-            Route::put('/events/{event}', [EventController::class, 'update'])->name('events.update');
-            Route::post('/events/{event}/duplicate', [EventController::class, 'duplicate'])->name('events.duplicate');
-        });
-        Route::delete('/events/{event}', [EventController::class, 'destroy'])
-            ->middleware('permission:content.manage')
-            ->name('events.destroy');
-
-        // Announcements
-        Route::get('/announcements', [AnnouncementController::class, 'index'])
-            ->middleware('permission:content.view')
-            ->name('announcements.index');
-        Route::middleware('permission:content.draft')->group(function (): void {
-            Route::get('/announcements/create', [AnnouncementController::class, 'create'])->name('announcements.create');
-            Route::post('/announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
-            Route::get('/announcements/{announcement}/edit', [AnnouncementController::class, 'edit'])->name('announcements.edit');
-            Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
-        });
-        Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])
-            ->middleware('permission:content.manage')
-            ->name('announcements.destroy');
-
-        // Islamic Education
-        Route::get('/education', [EducationController::class, 'index'])
-            ->middleware('permission:content.view')
-            ->name('education.index');
-        Route::middleware('permission:education.manage')->group(function (): void {
-            Route::get('/education/create', [EducationController::class, 'create'])->name('education.create');
-            Route::post('/education', [EducationController::class, 'store'])->name('education.store');
-            Route::get('/education/{education}/edit', [EducationController::class, 'edit'])->name('education.edit');
-            Route::put('/education/{education}', [EducationController::class, 'update'])->name('education.update');
-        });
-        Route::post('/education/{education}/review', [EducationController::class, 'reviewAndPublish'])
-            ->middleware('permission:education.review')
-            ->name('education.review');
-        Route::delete('/education/{education}', [EducationController::class, 'destroy'])
-            ->middleware('permission:content.manage')
-            ->name('education.destroy');
-
         // Media Library (Poster 16:9 & Media)
         Route::middleware('permission:media.manage')->group(function (): void {
             Route::get('/media', [MediaController::class, 'index'])->name('media.index');
@@ -300,18 +248,6 @@ Route::prefix('admin')
                 Route::post('/reports/{report}/publish', [FinanceReportController::class, 'publish'])->name('reports.publish');
                 Route::delete('/reports/{report}', [FinanceReportController::class, 'destroy'])->name('reports.destroy');
             });
-
-            Route::get('/donation-instructions', [DonationInstructionController::class, 'index'])
-                ->middleware('permission:finance.view_aggregate')
-                ->name('donation-instructions.index');
-            Route::middleware('permission:donation.manage')->group(function (): void {
-                Route::post('/donation-instructions', [DonationInstructionController::class, 'store'])->name('donation-instructions.store');
-                Route::put('/donation-instructions/{donationInstruction}', [DonationInstructionController::class, 'update'])->name('donation-instructions.update');
-                Route::post('/donation-instructions/{donationInstruction}/verify', [DonationInstructionController::class, 'verify'])->name('donation-instructions.verify');
-            });
-            Route::post('/donation-instructions/{donationInstruction}/approve', [DonationInstructionController::class, 'approve'])
-                ->middleware('permission:donation.approve')
-                ->name('donation-instructions.approve');
         });
 
         // Serambi Masjid Bookings (Rapat, Pertemuan, dsb.)
@@ -328,7 +264,7 @@ Route::prefix('admin')
             Route::put('/serambi-bookings-settings', [SerambiBookingController::class, 'updateSettings'])->name('serambi-bookings.settings.update');
         });
 
-        // Seasonal Programs: Ramadan (NO Takjil module!) & Qurban
+        // Seasonal Programs: Ramadan (Tarawih, Kuliah Subuh, Buka Bersama Jumat)
         Route::get('/ramadan', [RamadanController::class, 'index'])
             ->middleware('permission:program.view')
             ->name('ramadan.index');
@@ -340,21 +276,6 @@ Route::prefix('admin')
             Route::put('/ramadan/seasons/{season}/tarawih', [RamadanController::class, 'saveTarawihBulk'])->name('ramadan.tarawih.save');
             Route::put('/ramadan/seasons/{season}/kuliah-subuh', [RamadanController::class, 'saveKuliahSubuhBulk'])->name('ramadan.kuliah-subuh.save');
             Route::put('/ramadan/seasons/{season}/buka-bersama', [RamadanController::class, 'saveBukaBersamaBulk'])->name('ramadan.buka-bersama.save');
-            Route::post('/ramadan/seasons/{season}/activities', [RamadanController::class, 'storeActivity'])->name('ramadan.activities.store');
-            Route::delete('/ramadan/activities/{activity}', [RamadanController::class, 'destroyActivity'])->name('ramadan.activities.destroy');
-        });
-        Route::get('/ramadan/finance', [RamadanController::class, 'finance'])
-            ->middleware('permission:finance.view_aggregate')
-            ->name('ramadan.finance');
-
-        Route::get('/qurban', [QurbanController::class, 'index'])
-            ->middleware('permission:program.view')
-            ->name('qurban.index');
-        Route::middleware('permission:program.manage')->group(function (): void {
-            Route::post('/qurban/seasons', [QurbanController::class, 'storeSeason'])->name('qurban.seasons.store');
-            Route::put('/qurban/seasons/{season}', [QurbanController::class, 'updateSeason'])->name('qurban.seasons.update');
-            Route::post('/qurban/seasons/{season}/cows', [QurbanController::class, 'storeCow'])->name('qurban.cows.store');
-            Route::put('/qurban/cows/{cow}/status', [QurbanController::class, 'updateCowStatus'])->name('qurban.cows.status');
         });
 
         // TV Devices

@@ -20,18 +20,10 @@ class DisplaySetting extends Model
         'kultum_jumat_pagi',
         'phbi_countdown',
         'gallery',
-        'event',
-        'announcement',
-        'lelayu',
-        'education',
-        'donation_instruction',
         'ramadan_tarawih',
         'ramadan_kuliah_subuh',
         'ramadan_buka_bersama',
-        'ramadan_activity',
-        'ramadan_finance',
         'serambi_booking',
-        'qurban',
     ];
 
     /** @var list<string> */
@@ -105,7 +97,6 @@ class DisplaySetting extends Model
             'ticker_separator' => '•',
             'ticker_font_scale' => 'normal',
             'default_slide_duration_seconds' => 25,
-            'qris_pin_enabled' => false,
             'playlist_paused' => false,
             'playlist_shuffle' => false,
             'pinned_slide_id' => null,

@@ -2,8 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Enums\ContentStatus;
-use App\Models\ContentItem;
 use App\Models\DisplayOverride;
 use App\Models\Mosque;
 use App\Services\Display\DisplaySnapshotService;
@@ -18,22 +16,6 @@ class ExpirePublishedContent implements ShouldQueue
     {
         $now = now()->utc();
         $affectedMosques = [];
-
-        $expiredItems = ContentItem::query()
-            ->where('status', ContentStatus::Published->value)
-            ->where(function ($query) use ($now): void {
-                $query->where(function ($q) use ($now): void {
-                    $q->whereNotNull('ends_at')->where('ends_at', '<=', $now);
-                })->orWhere(function ($q) use ($now): void {
-                    $q->whereNotNull('unpublish_at')->where('unpublish_at', '<=', $now);
-                });
-            })
-            ->get();
-
-        foreach ($expiredItems as $item) {
-            $item->update(['status' => ContentStatus::Archived]);
-            $affectedMosques[$item->mosque_id] = true;
-        }
 
         $expiredOverrides = DisplayOverride::query()
             ->where('status', 'active')

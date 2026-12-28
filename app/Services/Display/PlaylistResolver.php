@@ -2,15 +2,11 @@
 
 namespace App\Services\Display;
 
-use App\Enums\ContentStatus;
 use App\Enums\FinanceEntryStatus;
 use App\Enums\FinanceEntryType;
 use App\Enums\KultumSlot;
-use App\Enums\NoticeSeverity;
 use App\Enums\RamadanActivityType;
-use App\Models\ContentItem;
 use App\Models\DisplaySetting;
-use App\Models\DonationInstruction;
 use App\Models\FinanceAnnualSummary;
 use App\Models\FinanceEntry;
 use App\Models\FinanceReport;
@@ -21,10 +17,8 @@ use App\Models\Mosque;
 use App\Models\PhbiEvent;
 use App\Models\PlaylistEntry;
 use App\Models\PrayerSchedule;
-use App\Models\QurbanSeason;
 use App\Models\RamadanSeason;
 use App\Models\SerambiBooking;
-use App\Services\Finance\FinanceReportService;
 use App\Services\Media\MediaProcessingService;
 use App\Support\IdrFormatter;
 use Carbon\CarbonImmutable;
@@ -34,7 +28,6 @@ class PlaylistResolver
 {
     public function __construct(
         private readonly MediaProcessingService $mediaService,
-        private readonly FinanceReportService $financeReportService,
         private readonly SlideCatalogService $catalogService,
     ) {}
 
@@ -160,7 +153,6 @@ class PlaylistResolver
             ->where(function ($q) use ($now): void {
                 $q->whereNull('active_until')->orWhere('active_until', '>', $now);
             })
-            ->with(['contentItem.event.poster', 'contentItem.announcement.poster', 'contentItem.educationItem.poster'])
             ->orderBy('position')
             ->get();
 
@@ -284,57 +276,7 @@ class PlaylistResolver
             $seenKeys[$key] = true;
         }
 
-        // 7. Supplementary Content Items (Events, Announcements, Lelayu, Education)
-        $contentItems = ContentItem::query()
-            ->forMosque($mosque->id)
-            ->eligibleAt($now)
-            ->with(['event.poster', 'announcement.poster', 'educationItem.poster'])
-            ->orderByDesc('priority')
-            ->orderBy('created_at')
-            ->get();
-
-        $urgentSlides = [];
-        foreach ($contentItems as $item) {
-            $slide = $this->buildContentItemSlide($item, $defaultDuration, $now, $tz);
-            if ($slide === null || isset($seenKeys[$slide['slide_key']])) {
-                continue;
-            }
-            $seenKeys[$slide['slide_key']] = true;
-
-            if (($slide['severity'] ?? null) === NoticeSeverity::Urgent->value) {
-                $urgentSlides[] = $slide;
-            } else {
-                $slides[] = $slide;
-            }
-        }
-
-        if ($urgentSlides !== []) {
-            $slides = array_merge($urgentSlides, $slides);
-        }
-
-        // 8. Approved Donation Instructions
-        $donations = DonationInstruction::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->whereNotNull('verified_at')
-            ->whereNotNull('approved_at')
-            ->where('starts_at', '<=', $now)
-            ->where(function ($q) use ($now): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-            })
-            ->with(['qrisMedia', 'fundAccount'])
-            ->get();
-
-        foreach ($donations as $donation) {
-            $key = 'donation:'.$donation->id;
-            if (isset($seenKeys[$key])) {
-                continue;
-            }
-            $seenKeys[$key] = true;
-            $slides[] = $this->buildDonationSlide($donation, $defaultDuration);
-        }
-
-        // 9. Active Ramadan Season (published and within H-N pre-Ramadan window .. ends_on, or force_show_now)
+        // 7. Active Ramadan Season (published and within H-N pre-Ramadan window .. ends_on, or force_show_now)
         $ramadanSeason = $this->findActiveRamadanSeason($mosque, $localToday);
 
         if ($ramadanSeason !== null) {
@@ -364,54 +306,15 @@ class PlaylistResolver
                     $seenKeys[$bukaKey] = true;
                 }
             }
-
-            $actKey = 'ramadan_activities:'.$ramadanSeason->id;
-            if (! isset($seenKeys[$actKey])) {
-                $actSlide = $this->buildRamadanActivitySlide($ramadanSeason, $defaultDuration, $localToday, $tz);
-                if ($actSlide !== null) {
-                    $slides[] = $actSlide;
-                    $seenKeys[$actKey] = true;
-                }
-            }
-
-            $finKey = 'ramadan_finance:'.$ramadanSeason->id;
-            if (! isset($seenKeys[$finKey])) {
-                $finSlide = $this->buildRamadanFinanceSlide($mosque, $ramadanSeason, $defaultDuration);
-                if ($finSlide !== null) {
-                    $slides[] = $finSlide;
-                    $seenKeys[$finKey] = true;
-                }
-            }
         }
 
-        // 10. Informasi Booking Serambi Masjid (only shown when active/upcoming bookings are due to display)
+        // 8. Informasi Booking Serambi Masjid (only shown when active/upcoming bookings are due to display)
         $serambiKey = 'serambi_booking:'.$mosque->id;
         if (! isset($seenKeys[$serambiKey])) {
             $serambiSlide = $this->buildSerambiBookingSlide($mosque, $defaultDuration, $now, $localToday, $tz);
             if ($serambiSlide !== null) {
                 $slides[] = $serambiSlide;
                 $seenKeys[$serambiKey] = true;
-            }
-        }
-
-        // 11. Active Qurban Season
-        $qurbanSeason = QurbanSeason::query()
-            ->forMosque($mosque->id)
-            ->where('status', 'published')
-            ->where(function ($q) use ($now): void {
-                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
-            })
-            ->where(function ($q) use ($now): void {
-                $q->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-            })
-            ->orderByDesc('hijri_year')
-            ->first();
-
-        if ($qurbanSeason !== null && ! isset($seenKeys['qurban:'.$qurbanSeason->id])) {
-            $qurbanSlide = $this->buildQurbanSlide($qurbanSeason, $defaultDuration, $localToday, $tz);
-            if ($qurbanSlide !== null) {
-                $slides[] = $qurbanSlide;
-                $seenKeys['qurban:'.$qurbanSeason->id] = true;
             }
         }
 
@@ -429,14 +332,6 @@ class PlaylistResolver
         string $tz,
     ): ?array {
         $duration = max(15, min(90, $entry->duration_seconds));
-
-        if ($entry->contentItem !== null) {
-            if (! $entry->contentItem->isEligibleAt($now)) {
-                return null;
-            }
-
-            return $this->buildContentItemSlide($entry->contentItem, $duration, $now, $tz);
-        }
 
         if ($entry->reference_id === null) {
             return null;
@@ -496,23 +391,6 @@ class PlaylistResolver
             return $slot !== null ? $this->buildKultumSlide($mosque, $slot, $duration, $localToday) : null;
         }
 
-        if ($entry->slide_type === 'donation_instruction') {
-            $donation = DonationInstruction::query()
-                ->forMosque($mosque->id)
-                ->where('id', $entry->reference_id)
-                ->where('status', 'published')
-                ->whereNotNull('verified_at')
-                ->whereNotNull('approved_at')
-                ->where('starts_at', '<=', $now)
-                ->where(function ($q) use ($now): void {
-                    $q->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-                })
-                ->with(['qrisMedia', 'fundAccount'])
-                ->first();
-
-            return $donation !== null ? $this->buildDonationSlide($donation, $duration) : null;
-        }
-
         if ($entry->slide_type === 'ramadan_tarawih') {
             $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
 
@@ -531,38 +409,10 @@ class PlaylistResolver
             return $season !== null ? $this->buildRamadanBukaBersamaSlide($season, $duration, $now, $tz) : null;
         }
 
-        if (in_array($entry->slide_type, ['ramadan_activities', 'ramadan_activity'], true)) {
-            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
-
-            return $season !== null ? $this->buildRamadanActivitySlide($season, $duration, $localToday, $tz) : null;
-        }
-
-        if ($entry->slide_type === 'ramadan_finance') {
-            $season = $this->findEligibleRamadanSeasonById($mosque, (string) $entry->reference_id, $localToday);
-
-            return $season !== null ? $this->buildRamadanFinanceSlide($mosque, $season, $duration) : null;
-        }
-
         if ($entry->slide_type === 'serambi_booking') {
             return (string) $entry->reference_id === $mosque->id
                 ? $this->buildSerambiBookingSlide($mosque, $duration, $now, $localToday, $tz)
                 : null;
-        }
-
-        if ($entry->slide_type === 'qurban') {
-            $season = QurbanSeason::query()
-                ->forMosque($mosque->id)
-                ->where('id', $entry->reference_id)
-                ->where('status', 'published')
-                ->where(function ($q) use ($now): void {
-                    $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
-                })
-                ->where(function ($q) use ($now): void {
-                    $q->whereNull('ends_at')->orWhere('ends_at', '>', $now);
-                })
-                ->first();
-
-            return $season !== null ? $this->buildQurbanSlide($season, $duration, $localToday, $tz) : null;
         }
 
         if (in_array($entry->slide_type, ['phbi', 'phbi_countdown'], true)) {
@@ -587,92 +437,6 @@ class PlaylistResolver
                 ->first();
 
             return $media !== null ? $this->buildGallerySlide($media, $duration) : null;
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function buildContentItemSlide(ContentItem $item, int $duration, CarbonImmutable $now, string $tz): ?array
-    {
-        if ($item->status !== ContentStatus::Published) {
-            return null;
-        }
-
-        if ($item->event !== null) {
-            if ($item->event->ends_at->lte($now)) {
-                return null;
-            }
-
-            return [
-                'id' => $item->id,
-                'slide_key' => 'content:'.$item->id,
-                'type' => 'event',
-                'title' => $item->title,
-                'duration_seconds' => $duration,
-                'data' => [
-                    'category' => $item->event->category->value,
-                    'speaker_name' => $item->event->speaker_name,
-                    'theme' => $item->event->theme,
-                    'book_title' => $item->event->book_title,
-                    'audience' => $item->event->audience->value,
-                    'starts_at_local' => $item->event->starts_at->setTimezone($tz)->translatedFormat('d M Y, H:i'),
-                    'ends_at_local' => $item->event->ends_at->setTimezone($tz)->format('H:i'),
-                    'venue' => $item->event->venue,
-                    'description' => $item->body,
-                    'poster_media_id' => $item->event->poster?->isApproved() ? $item->event->poster->id : null,
-                    'poster_url' => $item->event->poster?->isApproved()
-                        ? $this->mediaService->signedTvUrl($item->event->poster, 'tv')
-                        : null,
-                    'crop_mode' => $item->event->poster?->crop_mode ?? 'contain',
-                ],
-            ];
-        }
-
-        if ($item->announcement !== null) {
-            return [
-                'id' => $item->id,
-                'slide_key' => 'content:'.$item->id,
-                'type' => $item->announcement->category->value === 'lelayu' ? 'lelayu' : 'announcement',
-                'title' => $item->title,
-                'severity' => $item->announcement->severity->value,
-                'duration_seconds' => $duration,
-                'data' => [
-                    'category' => $item->announcement->category->value,
-                    'severity' => $item->announcement->severity->value,
-                    'body' => $item->body,
-                    'public_contact' => $item->announcement->public_contact_confirmed ? $item->announcement->public_contact_info : null,
-                    'poster_media_id' => $item->announcement->poster?->isApproved() ? $item->announcement->poster->id : null,
-                    'poster_url' => $item->announcement->poster?->isApproved()
-                        ? $this->mediaService->signedTvUrl($item->announcement->poster, 'tv')
-                        : null,
-                ],
-            ];
-        }
-
-        if ($item->educationItem !== null) {
-            if (! $item->educationItem->isReviewed()) {
-                return null;
-            }
-
-            return [
-                'id' => $item->id,
-                'slide_key' => 'content:'.$item->id,
-                'type' => 'education',
-                'title' => $item->title,
-                'duration_seconds' => $duration,
-                'data' => [
-                    'education_type' => $item->educationItem->education_type->value,
-                    'arabic_text' => $item->educationItem->arabic_text,
-                    'translation' => $item->educationItem->translation,
-                    'source_name' => $item->educationItem->source_name,
-                    'reference' => $item->educationItem->reference,
-                    'grade' => $item->educationItem->grade,
-                    'context_note' => $item->educationItem->context_note,
-                ],
-            ];
         }
 
         return null;
@@ -908,33 +672,6 @@ class PlaylistResolver
                     'topic' => $item->topic,
                     'notes' => $item->notes,
                 ])->values()->all(),
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function buildDonationSlide(DonationInstruction $donation, int $duration): array
-    {
-        return [
-            'id' => 'donation-'.$donation->id,
-            'slide_key' => 'donation:'.$donation->id,
-            'type' => 'donation_instruction',
-            'title' => 'Informasi Infak & Donasi Masjid',
-            'duration_seconds' => $duration,
-            'data' => [
-                'recipient_name' => $donation->recipient_name,
-                'purpose' => $donation->purpose,
-                'fund_account_name' => $donation->fundAccount?->name,
-                'bank_name' => $donation->bank_name,
-                'account_number' => $donation->account_number_encrypted,
-                'account_holder' => $donation->account_holder,
-                'instruction_text' => $donation->instruction_text ?: 'Pindai QRIS atau transfer melalui rekening resmi masjid.',
-                'qris_media_id' => $donation->qrisMedia?->isApproved() ? $donation->qrisMedia->id : null,
-                'qris_url' => $donation->qrisMedia?->isApproved()
-                    ? $this->mediaService->signedTvUrl($donation->qrisMedia, 'tv')
-                    : null,
             ],
         ];
     }
@@ -1233,113 +970,6 @@ class PlaylistResolver
                     'estimated_participants' => $b->estimated_participants,
                     'notes' => $b->notes,
                 ])->values()->all(),
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function buildRamadanActivitySlide(RamadanSeason $season, int $duration, CarbonImmutable $localToday, string $tz): ?array
-    {
-        $activities = $season->activities()
-            ->where('status', 'published')
-            ->whereIn('activity_type', [
-                RamadanActivityType::KajianRamadan->value,
-                RamadanActivityType::Itikaf->value,
-                RamadanActivityType::GeneralActivity->value,
-            ])
-            ->whereDate('date', '>=', $localToday->format('Y-m-d'))
-            ->orderBy('date')
-            ->orderBy('starts_at')
-            ->limit(6)
-            ->get();
-
-        if ($activities->isEmpty()) {
-            return null;
-        }
-
-        return [
-            'id' => 'ramadan-act-'.$season->id,
-            'slide_key' => 'ramadan_activities:'.$season->id,
-            'type' => 'ramadan_activity',
-            'title' => "Program Ramadhan {$season->hijri_year} H",
-            'duration_seconds' => $duration,
-            'data' => [
-                'hijri_year' => $season->hijri_year,
-                'activities' => $activities->map(fn ($act): array => [
-                    'type' => $act->activity_type->value,
-                    'title' => $act->title,
-                    'speaker_name' => $act->speaker_name,
-                    'date' => $act->date->format('Y-m-d'),
-                    'time' => $act->starts_at->setTimezone($tz)->format('H:i'),
-                    'venue' => $act->venue,
-                ])->all(),
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function buildRamadanFinanceSlide(Mosque $mosque, RamadanSeason $season, int $duration): ?array
-    {
-        $ramadanTotals = $this->financeReportService->ramadanFinanceSummary($mosque);
-        $approvedRamadanTotals = array_values(array_filter(
-            $ramadanTotals,
-            fn (array $row): bool => $row['approved_report_id'] !== null
-        ));
-
-        if ($approvedRamadanTotals === []) {
-            return null;
-        }
-
-        return [
-            'id' => 'ramadan-fin-'.$season->id,
-            'slide_key' => 'ramadan_finance:'.$season->id,
-            'type' => 'ramadan_finance',
-            'title' => "Laporan Penerimaan Ramadhan {$season->hijri_year} H",
-            'duration_seconds' => $duration,
-            'data' => [
-                'hijri_year' => $season->hijri_year,
-                'categories' => $approvedRamadanTotals,
-            ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function buildQurbanSlide(QurbanSeason $season, int $duration, CarbonImmutable $localToday, string $tz): ?array
-    {
-        $eidDate = CarbonImmutable::parse($season->eid_adha_date->format('Y-m-d'), $tz)->startOfDay();
-        $daysLeft = (int) $localToday->diffInDays($eidDate, false);
-
-        if ($daysLeft < -3) {
-            return null;
-        }
-
-        $counts = $season->cowCounts();
-
-        return [
-            'id' => 'qurban-'.$season->id,
-            'slide_key' => 'qurban:'.$season->id,
-            'type' => 'qurban',
-            'title' => "Informasi Qurban {$season->hijri_year} H",
-            'duration_seconds' => $duration,
-            'data' => [
-                'hijri_year' => $season->hijri_year,
-                'eid_adha_date' => $season->eid_adha_date->format('Y-m-d'),
-                'days_until_eid' => $season->countdown_enabled && $daysLeft >= 0 ? $daysLeft : null,
-                'received_cows' => $counts['received'],
-                'confirmed_cows' => $season->show_confirmed_count ? $counts['confirmed'] : null,
-                'pledged_cows' => $season->show_confirmed_count ? $counts['pledged'] : null,
-                'target_cows' => $season->target_cows,
-                'slaughter_starts_at' => $season->slaughter_starts_at?->setTimezone($tz)->translatedFormat('d M Y, H:i'),
-                'distribution_starts_at' => $season->distribution_starts_at?->setTimezone($tz)->translatedFormat('d M Y, H:i'),
-                'venue' => $season->venue,
-                'distribution_venue' => $season->distribution_venue,
-                'distribution_info' => $season->distribution_info,
             ],
         ];
     }

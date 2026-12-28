@@ -5,7 +5,7 @@
 @section('content')
     <x-admin.page-header
         :title="__('masjid.nav.media')"
-        description="Slide #6 di Layar TV — unggah poster rasio 16:9 (disarankan 1920×1080 atau 1280×720), logo masjid, QRIS, atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
+        description="Slide #6 di Layar TV — unggah poster rasio 16:9 (disarankan 1920×1080 atau 1280×720), logo masjid, atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="list" :href="route('admin.display.playlist.index')">Atur Urutan Slide</x-ui.button>
@@ -17,7 +17,7 @@
         <form method="POST" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @csrf
             <x-ui.input name="title" label="Judul Poster / Media" required />
-            <x-ui.select name="kind" label="Jenis Media" :options="['image' => 'Poster 16:9 / Foto (JPEG/PNG/WebP)', 'video' => 'Video Singkat (MP4)', 'logo' => 'Logo Masjid (PNG/WebP/SVG)', 'qris' => 'Gambar QRIS Donasi', 'receipt' => 'Bukti Kwitansi Keuangan (Privat)']" required />
+            <x-ui.select name="kind" label="Jenis Media" :options="['image' => 'Poster 16:9 / Foto (JPEG/PNG/WebP)', 'video' => 'Video Singkat (MP4)', 'logo' => 'Logo Masjid (PNG/WebP/SVG)', 'receipt' => 'Bukti Kwitansi Keuangan (Privat)']" required />
             <x-ui.select name="crop_mode" label="Mode Tampilan Rasio 16:9 di TV" :options="['contain' => 'Utuh 16:9 (tanpa memotong teks poster — disarankan)', 'cover' => 'Penuh 16:9 (mengisi penuh bingkai 16:9)', 'original' => 'Rasio Asli']" required />
 
             <div class="flex flex-col gap-1.5">
@@ -45,7 +45,7 @@
             @endphp
             <article x-data="{ editing: false }" class="admin-card flex flex-col justify-between gap-4">
                 <div class="space-y-2.5">
-                    @if (in_array($asset->kind, ['image', 'logo', 'qris'], true))
+                    @if (in_array($asset->kind, ['image', 'logo'], true))
                         <div class="relative aspect-video rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--color-border-subtle)] overflow-hidden flex items-center justify-center">
                             <img src="{{ route('tv.media.show', ['media' => $asset->id, 'variant' => 'thumb']) }}" alt="{{ $asset->title }}" class="h-full w-full {{ $asset->crop_mode === 'cover' ? 'object-cover' : 'object-contain' }}">
                             @if ($isPosterCapable && $is16x9)
@@ -127,7 +127,7 @@
             </article>
         @empty
             <div class="sm:col-span-2 lg:col-span-3">
-                <x-ui.empty-state title="Pustaka poster & media masih kosong" description="Unggah poster rasio 16:9, logo masjid, atau gambar QRIS resmi melalui formulir di atas." />
+                <x-ui.empty-state title="Pustaka poster & media masih kosong" description="Unggah poster rasio 16:9, logo masjid, atau bukti kwitansi melalui formulir di atas." />
             </div>
         @endforelse
     </div>

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\NoticeSeverity;
 use App\Events\EmergencyOverridePublished;
 use App\Http\Controllers\Controller;
-use App\Models\ContentItem;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
 use App\Models\DisplaySnapshot;
@@ -505,39 +504,6 @@ class DisplayController extends Controller
         return back()->with('status', __('masjid.messages.saved'));
     }
 
-    public function playlistStore(Request $request): RedirectResponse
-    {
-        /** @var Mosque $mosque */
-        $mosque = $request->attributes->get('currentMosque');
-        /** @var User $user */
-        $user = $request->user();
-
-        $validated = $request->validate([
-            'content_item_id' => ['required', 'string'],
-            'duration_seconds' => ['required', 'integer', 'between:15,90'],
-            'enabled' => ['nullable', 'boolean'],
-        ]);
-
-        $item = ContentItem::query()->forMosque($mosque->id)->findOrFail($validated['content_item_id']);
-        $enabled = $request->boolean('enabled', true);
-
-        $entry = $this->slideCatalog->upsertEntryForSlide(
-            mosque: $mosque,
-            slideKey: 'content:'.$item->id,
-            actor: $user,
-            durationSeconds: (int) $validated['duration_seconds'],
-            enabled: $enabled,
-            label: $item->title,
-        );
-
-        $this->syncDisabledKey($mosque, $user, 'content:'.$item->id, $enabled);
-
-        $this->audit->record('display.playlist_added', $mosque->id, $user, target: $entry, after: $entry->only(['label', 'position', 'duration_seconds', 'enabled']));
-        $this->snapshotService->publish($mosque, $user);
-
-        return back()->with('status', __('masjid.messages.saved'));
-    }
-
     public function playlistUpdate(Request $request, PlaylistEntry $playlistEntry): RedirectResponse
     {
         /** @var Mosque $mosque */
@@ -649,7 +615,6 @@ class DisplayController extends Controller
             'display_language' => ['required', 'in:id,en'],
             'show_ticker' => ['nullable', 'boolean'],
             'ticker_static_mode' => ['nullable', 'boolean'],
-            'qris_pin_enabled' => ['nullable', 'boolean'],
             'friday_show_next_week' => ['nullable', 'boolean'],
             'playlist_shuffle' => ['nullable', 'boolean'],
             'hide_cursor_kiosk' => ['nullable', 'boolean'],
@@ -682,7 +647,6 @@ class DisplayController extends Controller
             'display_language' => $validated['display_language'],
             'show_ticker' => $request->boolean('show_ticker'),
             'ticker_static_mode' => $request->boolean('ticker_static_mode'),
-            'qris_pin_enabled' => $request->boolean('qris_pin_enabled'),
             'friday_show_next_week' => $request->boolean('friday_show_next_week'),
             'playlist_shuffle' => $request->boolean('playlist_shuffle'),
             'hide_cursor_kiosk' => $request->boolean('hide_cursor_kiosk'),

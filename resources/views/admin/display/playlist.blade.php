@@ -12,7 +12,7 @@
 
     <x-admin.page-header
         :title="__('masjid.nav.playlist')"
-        description="Atur slide mana yang tampil di layar TV dan mana yang disembunyikan — berlaku untuk seluruh jenis slide (kegiatan, pengumuman, Jumat, keuangan, donasi, Ramadhan, Qurban, PHBI, edukasi, dan galeri)."
+        description="Atur slide mana yang tampil di layar TV dan mana yang disembunyikan — berlaku untuk seluruh jenis slide aktif (jadwal Jumat, saldo & ringkasan keuangan, kultum, PHBI, galeri poster 16:9, Ramadhan, dan booking serambi)."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">{{ __('masjid.actions.preview_tv') }}</x-ui.button>
@@ -64,7 +64,7 @@
         </div>
     </div>
 
-    {{-- Section 1: Category / Slide Type Toggles (All 12 Types) --}}
+    {{-- Section 1: Category / Slide Type Toggles (All 11 Types) --}}
     <x-admin.form-section
         title="Pengaturan per Jenis Slide"
         description="Matikan satu jenis slide jika ingin menyembunyikan seluruh slide di kategori tersebut sekaligus. Pengaturan ini tidak menghapus data konten."
@@ -181,7 +181,7 @@
         @if ($totalSlides === 0)
             <x-ui.empty-state
                 title="Belum ada slide yang siap tayang"
-                description="Publikasikan kegiatan, pengumuman, jadwal Jumat, materi edukasi, laporan keuangan, atau media galeri terlebih dahulu."
+                description="Publikasikan jadwal Jumat, laporan keuangan, jadwal kultum, hitung mundur PHBI, poster galeri, program Ramadhan, atau booking serambi terlebih dahulu."
             />
         @else
             {{-- Desktop Table --}}

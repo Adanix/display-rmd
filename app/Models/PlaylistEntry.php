@@ -14,7 +14,6 @@ class PlaylistEntry extends Model
 
     protected $fillable = [
         'mosque_id',
-        'content_item_id',
         'slide_type',
         'reference_id',
         'label',
@@ -48,10 +47,5 @@ class PlaylistEntry extends Model
     public function mosque(): BelongsTo
     {
         return $this->belongsTo(Mosque::class);
-    }
-
-    public function contentItem(): BelongsTo
-    {
-        return $this->belongsTo(ContentItem::class);
     }
 }

@@ -25,9 +25,7 @@ class RbacSeeder extends Seeder
 
             ['slug' => 'content.view', 'name' => 'View mosque content', 'group' => 'content'],
             ['slug' => 'content.draft', 'name' => 'Create and edit content drafts', 'group' => 'content'],
-            ['slug' => 'content.manage', 'name' => 'Publish and manage events, notices, Friday schedules', 'group' => 'content'],
-            ['slug' => 'education.manage', 'name' => 'Prepare Islamic education content', 'group' => 'content'],
-            ['slug' => 'education.review', 'name' => 'Review and approve Islamic education sources', 'group' => 'content'],
+            ['slug' => 'content.manage', 'name' => 'Publish and manage schedules, notices, and serambi bookings', 'group' => 'content'],
             ['slug' => 'media.manage', 'name' => 'Upload and manage media library', 'group' => 'content'],
             ['slug' => 'media.approve', 'name' => 'Approve media for TV display', 'group' => 'content'],
 
@@ -35,11 +33,9 @@ class RbacSeeder extends Seeder
             ['slug' => 'finance.manage', 'name' => 'Manage fund accounts and finance ledger drafts', 'group' => 'finance'],
             ['slug' => 'finance.post', 'name' => 'Post and reverse finance ledger entries', 'group' => 'finance'],
             ['slug' => 'finance.report', 'name' => 'Generate and publish finance reports', 'group' => 'finance'],
-            ['slug' => 'donation.manage', 'name' => 'Edit and verify QRIS and bank donation instructions', 'group' => 'finance'],
-            ['slug' => 'donation.approve', 'name' => 'Approve QRIS and bank instructions for TV', 'group' => 'finance'],
 
-            ['slug' => 'program.view', 'name' => 'View Ramadan and Qurban programs', 'group' => 'programs'],
-            ['slug' => 'program.manage', 'name' => 'Manage Ramadan and Qurban programs', 'group' => 'programs'],
+            ['slug' => 'program.view', 'name' => 'View Ramadan program', 'group' => 'programs'],
+            ['slug' => 'program.manage', 'name' => 'Manage Ramadan program', 'group' => 'programs'],
 
             ['slug' => 'device.view', 'name' => 'View TV devices', 'group' => 'devices'],
             ['slug' => 'device.pair', 'name' => 'Pair TV devices', 'group' => 'devices'],
@@ -62,12 +58,12 @@ class RbacSeeder extends Seeder
         $roleMatrix = [
             'super_admin' => [
                 'name' => 'Super Admin',
-                'description' => 'Akses penuh pengelolaan profil masjid, pengguna, perangkat TV, konten, keuangan, dan pengaturan sistem.',
+                'description' => 'Akses penuh pengelolaan profil masjid, pengguna, perangkat TV, media, keuangan, dan pengaturan sistem.',
                 'permissions' => array_keys($permissionModels),
             ],
             'admin_takmir' => [
                 'name' => 'Admin / Takmir',
-                'description' => 'Mengelola konten operasional masjid, jadwal Jumat, daftar putar, tampilan TV, dan program musiman.',
+                'description' => 'Mengelola jadwal Jumat, kultum, PHBI, serambi, daftar putar, tampilan TV, media, dan program Ramadhan.',
                 'permissions' => [
                     'mosque.view',
                     'mosque.manage',
@@ -77,8 +73,6 @@ class RbacSeeder extends Seeder
                     'content.view',
                     'content.draft',
                     'content.manage',
-                    'education.manage',
-                    'education.review',
                     'media.manage',
                     'media.approve',
                     'program.view',
@@ -89,23 +83,21 @@ class RbacSeeder extends Seeder
             ],
             'treasurer' => [
                 'name' => 'Bendahara',
-                'description' => 'Mengelola buku kas, pos dana, laporan keuangan, serta verifikasi QRIS dan rekening donasi.',
+                'description' => 'Mengelola buku kas, pos dana, rekap saldo, laporan keuangan, dan lampiran kwitansi.',
                 'permissions' => [
                     'finance.view_aggregate',
                     'finance.manage',
                     'finance.post',
                     'finance.report',
-                    'donation.manage',
                     'media.manage',
                 ],
             ],
             'content_editor' => [
                 'name' => 'Editor Konten',
-                'description' => 'Menyiapkan draf kegiatan, pengumuman, materi edukasi Islam, dan unggahan media.',
+                'description' => 'Menyiapkan dan mengunggah poster 16:9 serta galeri media masjid.',
                 'permissions' => [
                     'content.view',
                     'content.draft',
-                    'education.manage',
                     'media.manage',
                 ],
             ],
