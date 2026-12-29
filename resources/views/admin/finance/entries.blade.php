@@ -156,7 +156,7 @@
                                                 :id="'edit_amount_'.$entry->id"
                                                 name="amount"
                                                 label="Nominal (Rp / IDR)"
-                                                :value="number_format((float) $entry->amount, 0, ',', '.')"
+                                                :value="\App\Support\IdrFormatter::formatDigits((string) $entry->amount)"
                                                 placeholder="Rp. 10.000"
                                                 inputmode="numeric"
                                                 autocomplete="off"
@@ -226,6 +226,45 @@
                     </div>
                     <p class="text-lg font-bold tabular-nums text-[var(--color-brand-primary)]">{{ \App\Support\IdrFormatter::format((string) $entry->amount) }}</p>
                     <p class="text-sm text-[var(--color-ink-muted)]">{{ $entry->entry_type->label() }} · {{ $entry->fundAccount->name }} · {{ $entry->occurred_at->setTimezone($currentMosque->timezone)->format('d M Y') }}</p>
+                    @if ($entry->status === \App\Enums\FinanceEntryStatus::Draft)
+                        <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                            @if (auth()->user()->hasPermission('finance.post', $currentMosque->id))
+                                <form method="POST" action="{{ route('admin.finance.entries.post', $entry) }}">
+                                    @csrf
+                                    <x-ui.button type="submit" size="sm">{{ __('masjid.actions.post_entry') }}</x-ui.button>
+                                </form>
+                            @endif
+                            <form
+                                method="POST"
+                                action="{{ route('admin.finance.entries.destroy', $entry) }}"
+                                data-confirm-title="Hapus Draf Transaksi?"
+                                data-confirm-message="Hapus draf transaksi {{ $entry->description }}? Tindakan ini tidak dapat dibatalkan."
+                                data-confirm-button="Ya, Hapus Draf"
+                                data-confirm-tone="danger"
+                            >
+                                @csrf
+                                @method('DELETE')
+                                <x-ui.button type="submit" size="sm" variant="danger">Hapus Draf</x-ui.button>
+                            </form>
+                        </div>
+                    @elseif ($entry->status === \App\Enums\FinanceEntryStatus::Posted && $entry->entry_type !== \App\Enums\FinanceEntryType::Reversal && auth()->user()->hasPermission('finance.post', $currentMosque->id))
+                        <div class="pt-2 border-t border-[var(--color-border-subtle)]" x-data="confirmModal(false)">
+                            <x-ui.button size="sm" variant="secondary" @click="show($event)">{{ __('masjid.actions.reverse_entry') }}</x-ui.button>
+                            <x-ui.modal :name="'rev_mobile_'.$entry->id" title="Buat Pembalikan Entri Terposting">
+                                <p class="text-sm text-[var(--color-ink-secondary)]">
+                                    {{ __('masjid.messages.finance_locked') }}
+                                </p>
+                                <form id="revMobileForm_{{ $entry->id }}" method="POST" action="{{ route('admin.finance.entries.reverse', $entry) }}" class="space-y-4">
+                                    @csrf
+                                    <x-ui.textarea :id="'rev_mobile_reason_'.$entry->id" name="reversal_reason" label="Alasan Pembalikan (Wajib, minimal 10 karakter)" rows="3" required />
+                                </form>
+                                <x-slot:footer>
+                                    <x-ui.button variant="secondary" @click="close()">Batal</x-ui.button>
+                                    <x-ui.button type="submit" form="revMobileForm_{{ $entry->id }}" variant="danger">Konfirmasi Pembalikan</x-ui.button>
+                                </x-slot:footer>
+                            </x-ui.modal>
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </x-slot:mobile>

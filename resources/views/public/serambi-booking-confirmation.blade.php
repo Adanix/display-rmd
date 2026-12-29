@@ -1,9 +1,13 @@
+@php
+    $tzAbbr = \App\Support\MosqueTimezone::abbreviation($tz);
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Konfirmasi Booking Serambi — {{ $mosque->name }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/svg/logo-masjid.svg') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -27,7 +31,7 @@
                 <x-ui.alert tone="success" title="Status: Disetujui &amp; Terjadwal Otomatis">
                     Informasi pemakaian serambi akan otomatis tampil di layar TV masjid mulai tanggal
                     <strong>{{ $booking->display_from_date->translatedFormat('l, d F Y') }}</strong>
-                    hingga acara selesai pukul <strong>{{ $booking->ends_at->setTimezone($tz)->format('H:i') }} WIB</strong>.
+                    hingga acara selesai pukul <strong>{{ $booking->ends_at->setTimezone($tz)->format('H:i') }} {{ $tzAbbr }}</strong>.
                 </x-ui.alert>
             @else
                 <x-ui.alert tone="warning" title="Status: Menunggu Konfirmasi Takmir">
@@ -52,7 +56,7 @@
                     <dt class="text-xs font-bold uppercase text-[var(--color-ink-muted)]">Tanggal &amp; Jam</dt>
                     <dd class="font-bold text-[var(--color-brand-primary)]">
                         {{ $booking->booking_date->translatedFormat('l, d F Y') }}<br>
-                        {{ $booking->starts_at->setTimezone($tz)->format('H:i') }} – {{ $booking->ends_at->setTimezone($tz)->format('H:i') }} WIB
+                        {{ $booking->starts_at->setTimezone($tz)->format('H:i') }} – {{ $booking->ends_at->setTimezone($tz)->format('H:i') }} {{ $tzAbbr }}
                     </dd>
                 </div>
                 <div>

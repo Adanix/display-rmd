@@ -15,6 +15,13 @@ class FinanceReportPolicy
 
     public function approve(User $user, FinanceReport $report): bool
     {
-        return $user->hasPermission('finance.report', $report->mosque_id);
+        return $report->status !== 'published'
+            && $user->hasPermission('finance.report', $report->mosque_id);
+    }
+
+    public function delete(User $user, FinanceReport $report): bool
+    {
+        return $report->status !== 'published'
+            && $user->hasPermission('finance.report', $report->mosque_id);
     }
 }

@@ -83,6 +83,19 @@
                         <x-ui.badge :status="$account->is_active ? 'active' : 'archived'" :label="$account->is_active ? 'Aktif' : 'Nonaktif'" />
                     </div>
                     <p class="text-sm text-[var(--color-ink-muted)]">{{ $account->code }} · {{ $account->entries_count }} transaksi</p>
+                    <form method="POST" action="{{ route('admin.finance.accounts.update', $account) }}" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="name" value="{{ $account->name }}">
+                        <input type="text" name="target_amount" value="{{ $account->target_amount }}" placeholder="Target IDR" aria-label="Target dana" class="w-36 min-h-10 px-2.5 border border-[var(--color-border-strong)] rounded text-sm">
+                        <label class="inline-flex items-center gap-1.5 text-sm">
+                            <input type="checkbox" name="is_active" value="1" @checked($account->is_active) class="w-4 h-4"> Aktif
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 text-sm">
+                            <input type="checkbox" name="show_on_tv" value="1" @checked($account->show_on_tv) class="w-4 h-4"> TV
+                        </label>
+                        <x-ui.button type="submit" size="sm" variant="secondary">Simpan</x-ui.button>
+                    </form>
                 </div>
             @endforeach
         </x-slot:mobile>

@@ -17,8 +17,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
@@ -38,7 +41,8 @@ class FinanceEntryController extends Controller
         $accountId = (string) $request->query('fund_account_id', '');
         $status = (string) $request->query('status', '');
         $type = (string) $request->query('entry_type', '');
-        $search = trim((string) $request->query('q', ''));
+        $search = Str::limit(trim((string) $request->query('q', '')), 100, '');
+        $escapedSearch = addcslashes($search, '%_\\');
 
         $entries = FinanceEntry::query()
             ->forMosque($mosque->id)
@@ -46,10 +50,10 @@ class FinanceEntryController extends Controller
             ->when($accountId !== '', fn ($q) => $q->where('fund_account_id', $accountId))
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->when($type !== '', fn ($q) => $q->where('entry_type', $type))
-            ->when($search !== '', function ($q) use ($search): void {
-                $q->where(function ($sub) use ($search): void {
-                    $sub->where('description', 'like', "%{$search}%")
-                        ->orWhere('reference', 'like', "%{$search}%");
+            ->when($search !== '', function ($q) use ($escapedSearch): void {
+                $q->where(function ($sub) use ($escapedSearch): void {
+                    $sub->where('description', 'like', "%{$escapedSearch}%")
+                        ->orWhere('reference', 'like', "%{$escapedSearch}%");
                 });
             })
             ->orderByDesc('occurred_at')
@@ -73,7 +77,7 @@ class FinanceEntryController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
+            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)->where('is_active', true)],
             'entry_type' => ['required', Rule::in([FinanceEntryType::Income->value, FinanceEntryType::Expense->value, FinanceEntryType::OpeningBalance->value])],
             'amount' => ['required', 'string', 'max:32'],
             'occurred_at' => ['required', 'date'],
@@ -117,8 +121,12 @@ class FinanceEntryController extends Controller
             $this->ledgerService->createDraft($mosque, $payload, $user);
 
             return redirect()->route('admin.finance.entries.index')->with('status', __('masjid.messages.saved'));
-        } catch (Throwable $e) {
+        } catch (InvalidArgumentException|ConflictHttpException $e) {
             return back()->withInput()->withErrors(['amount' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['amount' => 'Gagal menyimpan transaksi keuangan. Periksa format nominal dan coba kembali.']);
         }
     }
 
@@ -134,8 +142,10 @@ class FinanceEntryController extends Controller
             abort(409, __('masjid.messages.finance_locked'));
         }
 
+        Gate::authorize('update', $entry);
+
         $validated = $request->validate([
-            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)],
+            'fund_account_id' => ['nullable', Rule::exists('fund_accounts', 'id')->where('mosque_id', $mosque->id)->where('is_active', true)],
             'entry_type' => ['required', Rule::in([FinanceEntryType::Income->value, FinanceEntryType::Expense->value, FinanceEntryType::OpeningBalance->value])],
             'amount' => ['required', 'string', 'max:32'],
             'occurred_at' => ['required', 'date'],
@@ -149,7 +159,17 @@ class FinanceEntryController extends Controller
             unset($validated['fund_account_id']);
         }
 
-        $this->ledgerService->updateDraft($entry, $validated, $user);
+        try {
+            $this->ledgerService->updateDraft($entry, $validated, $user);
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['amount' => $e->getMessage()]);
+        } catch (ConflictHttpException $e) {
+            abort(409, $e->getMessage());
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['amount' => 'Gagal memperbarui draf transaksi.']);
+        }
 
         return redirect()->route('admin.finance.entries.index')->with('status', __('masjid.messages.saved'));
     }
@@ -166,7 +186,13 @@ class FinanceEntryController extends Controller
             abort(409, __('masjid.messages.finance_locked'));
         }
 
-        $this->ledgerService->deleteDraft($entry, $user);
+        Gate::authorize('delete', $entry);
+
+        try {
+            $this->ledgerService->deleteDraft($entry, $user);
+        } catch (ConflictHttpException $e) {
+            abort(409, $e->getMessage());
+        }
 
         return redirect()->route('admin.finance.entries.index')->with('status', __('masjid.messages.saved'));
     }
@@ -180,8 +206,13 @@ class FinanceEntryController extends Controller
         abort_unless($entry->mosque_id === $mosque->id, 404);
         abort_unless($user->hasPermission('finance.post', $mosque->id), 403);
 
+        if ($entry->status === FinanceEntryStatus::Draft) {
+            Gate::authorize('post', $entry);
+        }
+
         try {
             $posted = $this->ledgerService->postDraft($entry, $user);
+            $this->ensurePublishedReportExists($mosque, $posted, $user);
             $this->snapshotService->publish($mosque, $user);
             $msg = $posted->entry_type === FinanceEntryType::Expense
                 ? __('masjid.messages.expense_posted')
@@ -202,6 +233,10 @@ class FinanceEntryController extends Controller
         abort_unless($entry->mosque_id === $mosque->id, 404);
         abort_unless($user->hasPermission('finance.post', $mosque->id), 403);
 
+        if ($entry->status === FinanceEntryStatus::Posted && $entry->entry_type !== FinanceEntryType::Reversal) {
+            Gate::authorize('reverse', $entry);
+        }
+
         $validated = $request->validate([
             'reversal_reason' => ['required', 'string', 'min:10', 'max:500'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
@@ -219,32 +254,36 @@ class FinanceEntryController extends Controller
 
     private function resolveDefaultFundAccount(Mosque $mosque, User $actor): FundAccount
     {
-        $account = FundAccount::query()
-            ->forMosque($mosque->id)
-            ->where('is_active', true)
-            ->orderByRaw("CASE WHEN code = 'KAS-OPS' THEN 0 WHEN category = 'operational' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->first();
+        return DB::transaction(function () use ($mosque, $actor): FundAccount {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
 
-        if ($account !== null) {
-            return $account;
-        }
+            $account = FundAccount::query()
+                ->forMosque($mosque->id)
+                ->where('is_active', true)
+                ->orderByRaw("CASE WHEN code = 'KAS-OPS' THEN 0 WHEN category = 'operational' THEN 1 ELSE 2 END")
+                ->orderBy('name')
+                ->first();
 
-        $hasAnyAccount = FundAccount::query()->forMosque($mosque->id)->exists();
+            if ($account !== null) {
+                return $account;
+            }
 
-        if (! $hasAnyAccount) {
-            return FundAccount::query()->create([
-                'mosque_id' => $mosque->id,
-                'code' => 'KAS-OPS',
-                'name' => 'Kas Operasional / Takmir',
-                'category' => 'operational',
-                'is_active' => true,
-                'show_on_tv' => true,
-                'created_by' => $actor->id,
-            ]);
-        }
+            $hasAnyAccount = FundAccount::query()->forMosque($mosque->id)->exists();
 
-        throw new ConflictHttpException('Tidak ada rekening dana aktif. Aktifkan minimal satu rekening dana terlebih dahulu.');
+            if (! $hasAnyAccount) {
+                return FundAccount::query()->create([
+                    'mosque_id' => $mosque->id,
+                    'code' => 'KAS-OPS',
+                    'name' => 'Kas Operasional / Takmir',
+                    'category' => 'operational',
+                    'is_active' => true,
+                    'show_on_tv' => true,
+                    'created_by' => $actor->id,
+                ]);
+            }
+
+            throw new ConflictHttpException('Tidak ada rekening dana aktif. Aktifkan minimal satu rekening dana terlebih dahulu.');
+        });
     }
 
     private function ensurePublishedReportExists(Mosque $mosque, FinanceEntry $entry, User $actor): void

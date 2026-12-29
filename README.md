@@ -13,7 +13,7 @@ Aplikasi ini dirancang khusus untuk operasional masjid nyata: tampilan publik la
 - **Pembaruan Hampir Realtime & Mode Offline:** Klien TV memantau versi snapshot melalui `/display/version` dan mengambil payload dengan `ETag` di `/display/snapshot`, serta menyimpan snapshot dan media di cache lokal agar tampilan tetap berjalan saat koneksi internet terputus sementara.
 - **Perangkat TV Terpasangkan (`/tv/pair`, `/tv/player`, `/api/v1/tv/*`):** Mendukung pendaftaran perangkat TV memakai kode *pairing* sementara (TTL 5 menit), autentikasi token perangkat (`tv.device`), laporan *heartbeat*, *acknowledgement*, halaman diagnostik (`/tv/diagnostics`), dan pencabutan akses perangkat (*revoke*).
 - **Kontrol Siaran Langsung:** Publikasi snapshot seketika (*Publish Now*), jeda/lanjutkan rotasi (*toggle pause*), lompat slide (*skip slide*), pengaturan visibilitas & urutan slide, teks berjalan (*running text*), serta **Emergency Override** untuk pengumuman darurat berbatas waktu.
-- **Katalog Slide Terstruktur:** Mendukung `content_item` (agenda/kajian/pengumuman/edukasi), `friday_schedule`, `finance_report`, `donation_instruction`, `ramadan_activities`, `ramadan_finance`, `qurban`, `phbi`, dan `gallery`.
+- **Katalog Slide Terstruktur (11 Jenis Slide Aktif):** Mendukung `friday_schedule` (Jadwal Jumat), `finance_balance` (Rekap Saldo), `finance_summary` (Laporan Keuangan 5 Pemasukan & 5 Pengeluaran), `kultum_malam_ahad`, `kultum_jumat_pagi`, `phbi_countdown`, `gallery` (Poster 3:4 & Video), `ramadan_tarawih`, `ramadan_kuliah_subuh`, `ramadan_buka_bersama`, dan `serambi_booking`.
 
 ### 2. Mode Sholat Otomatis & Integrasi KHGT Muhammadiyah
 - **State Machine Waktu Sholat:** Beralih otomatis antar status:
@@ -26,7 +26,7 @@ Aplikasi ini dirancang khusus untuk operasional masjid nyata: tampilan publik la
   - `JUMUAH_DIM`
 - **Sinkronisasi KHGT (`https://api-khgt.muhammadiyah.or.id`):** Mengambil jadwal sholat berdasarkan koordinat masjid, kalender Hijriah harian/tahunan, pencarian lokasi, dilengkapi *retry* otomatis, log sinkronisasi (`IntegrationSyncLog`), serta opsi *override* jadwal per tanggal oleh admin berwenang.
 
-### 3. Keuangan Masjid Immutabel & Instruksi Donasi
+### 3. Keuangan Masjid Immutabel & Rekap Saldo
 - **Buku Kas Audit-Ready:** Entri kas berstatus draf dapat disunting sebelum diposting; entri yang sudah berstatus *posted* bersifat **immutable** dan hanya dapat dikoreksi melalui entri pembalikan (*reversal*) yang tercatat di audit log.
 - **8 Pos Dana Default (`DefaultFundAccountSeeder`):**
   - `KAS-OPS` — Kas Operasional / Takmir
@@ -37,13 +37,13 @@ Aplikasi ini dirancang khusus untuk operasional masjid nyata: tampilan publik la
   - `RAM-TARAWIH` — Infak Tarawih Ramadhan
   - `INFAK-JUMAT` — Infak Jumat
   - `ZAKAT-FITRAH` — Zakat Fitrah
-- **Laporan & Donasi:** Pembuatan serta publikasi laporan keuangan agregat dan alur verifikasi-persetujuan QRIS serta rekening infak sebelum tampil di TV.
+- **Rekap Saldo & Laporan Publik TV:** Pengelolaan rekap saldo bulanan perpetual (`FinanceAnnualSummary`) dan laporan periode (`FinanceReport`), dengan isolasi pos dana privat (`show_on_tv = false`) agar tidak ikut tampil di layar TV publik.
 
-### 4. Manajemen Konten, Pustaka Media & Program Musiman
-- **Jadwal Jumat:** Pengelolaan roster petugas khutbah/imam Jumat (pekan ini dan pekan berikutnya).
-- **Agenda, Kajian, Pengumuman & Edukasi Islam:** Mendukung masa tayang terjadwal (*publish* dan *expire* otomatis via job), duplikasi agenda, dan alur review konten edukasi.
-- **Pustaka Media Privat:** Unggahan gambar (`jpeg`, `png`, `webp`), logo (`png`, `webp`, `svg`), dan video (`mp4`) disimpan di disk privat dan disajikan ke TV melalui URL bertanda tangan (`/tv/media/{media}/{variant?}`).
-- **Program Musiman:** Pengelolaan musim & kegiatan **Ramadan** (beserta ringkasan infak & zakat fitrah), hitung mundur & status hewan **Qurban**, serta jadwal **PHBI**.
+### 4. Manajemen Konten, Pustaka Media, Booking Serambi & Program Musiman
+- **Jadwal Jumat & Kultum:** Pengelolaan roster petugas khutbah/imam Jumat serta jadwal penceramah Kultum Malam Ahad dan Kultum Jumat Pagi.
+- **Booking Serambi Masjid:** Formulir publik tanpa login (`/booking-serambi`) dengan moderasi persetujuan Takmir secara baku (`serambi_auto_approve_public = false`) sebelum tampil di TV, anti-bentrok jadwal/area, dan tampilan kontak narahubung WhatsApp.
+- **Pustaka Media Privat:** Unggahan poster/gambar (`jpeg`, `png`, `webp`), logo (`png`, `webp`), kwitansi privat (`receipt`), dan video (`mp4`) disimpan di disk privat dan disajikan ke TV melalui URL bertanda tangan (`/display/media/{media}/{variant?}` atau `/tv/media/{media}/{variant?}`).
+- **Program Musiman:** Pengelolaan musim **Ramadhan** (sinkronisasi KHGT, jadwal Tarawih, Kuliah Subuh, dan Buka Bersama Jumat) serta hitung mundur **PHBI**.
 
 ### 5. Keamanan & RBAC (Role-Based Access Control)
 - **Tanpa Registrasi Mandiri:** Rute `/login` diakses secara manual; tidak ada halaman pendaftaran publik. Akun dikelola oleh Super Admin atau command CLI.
@@ -89,13 +89,13 @@ flowchart LR
 ```text
 ├── app/
 │   ├── Console/Commands/       # Command CLI (masjid:admin:create)
-│   ├── Enums/                  # Enum status konten, keuangan, mode sholat, qurban, ramadan
-│   ├── Events/                 # Event snapshot published, emergency override, prayer state
+│   ├── Enums/                  # Enum status perangkat, keuangan, kultum, mode sholat, serambi
+│   ├── Events/                 # Event snapshot published dan emergency override
 │   ├── Http/
-│   │   ├── Controllers/        # Controller Admin, Auth, dan TV
+│   │   ├── Controllers/        # Controller Admin, Auth, Publik, dan TV
 │   │   ├── Middleware/         # RBAC, active user, mosque member, tv.device, locale, security headers
 │   │   └── Requests/Tv/        # Validasi payload pairing, heartbeat, acknowledgement
-│   ├── Jobs/                   # SyncPrayerSchedules, PublishScheduledContent, ExpirePublishedContent, PurgeExpiredPairingCodes
+│   ├── Jobs/                   # SyncPrayerSchedules, SyncMosqueWeather, ExpirePublishedContent, PurgeExpiredPairingCodes
 │   ├── Models/                 # Model Eloquent (Mosque, PrayerSchedule, DisplaySnapshot, FinanceEntry, dll.)
 │   ├── Policies/               # Otorisasi model
 │   ├── Providers/              # AppServiceProvider & rate limiter
@@ -224,8 +224,8 @@ Aplikasi mendefinisikan 4 job terjadwal di `routes/console.php`:
 | Job | Jadwal | Fungsi |
 |---|---|---|
 | `SyncPrayerSchedules` | Harian pukul `02:00` (zona waktu masjid) | Sinkronisasi jadwal sholat & kalender Hijriah dari KHGT |
-| `PublishScheduledContent` | Setiap menit | Menerbitkan konten terjadwal dan memperbarui snapshot display |
-| `ExpirePublishedContent` | Setiap menit | Menarik konten yang masa berlakunya sudah berakhir |
+| `SyncMosqueWeather` | Setiap 5 menit | Sinkronisasi prakiraan cuaca BMKG / Open-Meteo |
+| `ExpirePublishedContent` | Setiap menit | Menarik emergency override kadaluarsa & menyegarkan snapshot saat jadwal tayang/selesai berubah |
 | `PurgeExpiredPairingCodes` | Setiap jam | Membersihkan kode *pairing* TV yang sudah kedaluwarsa |
 
 Pada server produksi, pastikan cron menjalankan Laravel Scheduler setiap menit serta worker queue aktif bila `QUEUE_CONNECTION=database`:

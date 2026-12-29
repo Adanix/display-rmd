@@ -21,7 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request): array {
-            $email = strtolower((string) $request->input('email', ''));
+            $email = strtolower(trim((string) $request->input('email', '')));
 
             return [
                 Limit::perMinute(5)->by($email.'|'.$request->ip()),
@@ -50,6 +50,16 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-booking', function (Request $request): Limit {
             return Limit::perMinutes(10, 8)->by('serambi-booking|'.$request->ip());
+        });
+
+        RateLimiter::for('khgt-sync', function (Request $request): Limit {
+            $mosqueId = $request->attributes->get('currentMosque')?->id ?? $request->ip();
+
+            return Limit::perMinute(6)->by('khgt|'.$mosqueId);
+        });
+
+        RateLimiter::for('display-media', function (Request $request): Limit {
+            return Limit::perMinute(240)->by('media|'.$request->ip());
         });
 
         Gate::define('permission', function (User $user, string $permission, ?Mosque $mosque = null): bool {

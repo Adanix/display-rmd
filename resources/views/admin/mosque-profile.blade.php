@@ -17,7 +17,13 @@
                 <x-ui.input name="name" label="Nama Resmi Masjid" :value="$mosque->name" required />
                 <x-ui.input name="short_address" label="Alamat Singkat (Tampil di Header TV)" :value="$mosque->short_address" required />
                 <x-ui.input name="contact_phone" label="Nomor Kontak Sekretariat (Opsional)" :value="$mosque->contact_phone" />
-                <x-ui.select name="logo_media_id" label="Logo Masjid Disetujui" placeholder="-- Tanpa logo (tampilkan teks saja) --" :value="$mosque->logo_media_id" :options="$logos->pluck('title', 'id')->all()" />
+                <div class="flex items-center gap-3.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] px-3.5 py-2.5">
+                    <x-mosque-logo class="w-11 h-11 shrink-0 text-[var(--color-brand-primary)]" />
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-[var(--color-ink-primary)]">Logo Masjid (SVG Aktif)</p>
+                        <p class="text-xs text-[var(--color-ink-muted)] truncate">public/assets/svg/logo-masjid.svg — warna otomatis mengikuti tema TV.</p>
+                    </div>
+                </div>
                 <x-ui.input name="timezone" label="Zona Waktu IANA" :value="$mosque->timezone" required />
                 <x-ui.select name="display_language" label="Bahasa Layar TV" :value="$mosque->display_language" :options="['id' => 'Bahasa Indonesia', 'en' => 'English']" required />
                 <x-ui.select name="default_language" label="Bahasa Baku Dasbor" :value="$mosque->default_language" :options="['id' => 'Bahasa Indonesia', 'en' => 'English']" required />

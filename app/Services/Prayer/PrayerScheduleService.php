@@ -97,7 +97,7 @@ class PrayerScheduleService
 
             $localDate = $row['tanggal'] ?? $row['date'] ?? null;
 
-            if (! is_string($localDate) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $localDate) !== 1 || isset($seenDates[$localDate])) {
+            if (! is_string($localDate) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $localDate, $dm) !== 1 || ! checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1]) || isset($seenDates[$localDate])) {
                 $skipped++;
 
                 continue;
@@ -113,7 +113,9 @@ class PrayerScheduleService
                 continue;
             }
 
-            DB::transaction(function () use ($mosque, $localDate, $timezone, $normalized, $row, $actor): void {
+            $wasWritten = DB::transaction(function () use ($mosque, $localDate, $timezone, $normalized, $row, $actor): bool {
+                Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
+
                 $existingManual = PrayerSchedule::query()
                     ->forMosque($mosque->id)
                     ->whereDate('local_date', $localDate)
@@ -122,7 +124,7 @@ class PrayerScheduleService
                     ->exists();
 
                 if ($existingManual) {
-                    return;
+                    return false;
                 }
 
                 $maxVersion = (int) PrayerSchedule::query()
@@ -136,13 +138,15 @@ class PrayerScheduleService
                     ->where('is_current', true)
                     ->update(['is_current' => false]);
 
+                $sourceHost = (string) (parse_url((string) config('masjid.khgt.base_url', 'https://api-khgt.muhammadiyah.or.id'), PHP_URL_HOST) ?: 'api-khgt.muhammadiyah.or.id');
+
                 PrayerSchedule::query()->create([
                     'mosque_id' => $mosque->id,
                     'local_date' => $localDate,
                     'timezone' => $timezone,
                     'source' => 'khgt',
                     'source_version' => $maxVersion + 1,
-                    'source_reference' => 'api-khgt.muhammadiyah.or.id',
+                    'source_reference' => $sourceHost,
                     'imsak_time' => $normalized['times']['imsak'],
                     'subuh_time' => $normalized['times']['subuh'],
                     'syuruq_time' => $normalized['times']['syuruq'],
@@ -166,9 +170,15 @@ class PrayerScheduleService
                     'is_manual_override' => false,
                     'is_current' => true,
                 ]);
+
+                return true;
             });
 
-            $synced++;
+            if ($wasWritten) {
+                $synced++;
+            } else {
+                $skipped++;
+            }
         }
 
         if ($synced === 0) {
@@ -193,6 +203,8 @@ class PrayerScheduleService
             ->first();
 
         $schedule = DB::transaction(function () use ($mosque, $localDate, $timezone, $validatedTimes, $reason, $actor): PrayerSchedule {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
+
             $maxVersion = (int) PrayerSchedule::query()
                 ->forMosque($mosque->id)
                 ->whereDate('local_date', $localDate)
@@ -274,27 +286,31 @@ class PrayerScheduleService
         ];
 
         foreach (['subuh', 'syuruq', 'dzuhur', 'ashar', 'maghrib', 'isya'] as $requiredKey) {
-            if (! is_string($rawMap[$requiredKey]) || preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $rawMap[$requiredKey]) !== 1) {
+            if (! is_string($rawMap[$requiredKey]) || preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $rawMap[$requiredKey]) !== 1) {
                 throw new InvalidArgumentException("Missing or invalid required prayer time: {$requiredKey}");
             }
         }
 
         $derived = [];
 
-        if (! is_string($rawMap['imsak']) || preg_match('/^\d{2}:\d{2}/', $rawMap['imsak']) !== 1) {
+        if (! is_string($rawMap['imsak']) || preg_match('/^([01]\d|2[0-3]):[0-5]\d/', $rawMap['imsak']) !== 1) {
             if (! $rule->derive_imsak_fallback) {
                 throw new InvalidArgumentException('Imsak time missing and fallback derivation disabled.');
             }
-            $subuhLocal = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$localDate} ".substr((string) $rawMap['subuh'], 0, 5), $timezone);
-            $rawMap['imsak'] = $subuhLocal->subMinutes($rule->imsak_offset_minutes)->format('H:i');
+            $subuhLocal = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} ".substr((string) $rawMap['subuh'], 0, 5), $timezone);
+            $imsakDt = $subuhLocal->subMinutes($rule->imsak_offset_minutes);
+            if ($imsakDt->format('Y-m-d') !== $localDate) {
+                $imsakDt = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} 00:00", $timezone);
+            }
+            $rawMap['imsak'] = $imsakDt->format('H:i');
             $derived['imsak'] = ['is_derived' => true, 'derivation_rule' => "subuh - {$rule->imsak_offset_minutes}m"];
         }
 
-        if (! is_string($rawMap['dhuha']) || preg_match('/^\d{2}:\d{2}/', $rawMap['dhuha']) !== 1) {
+        if (! is_string($rawMap['dhuha']) || preg_match('/^([01]\d|2[0-3]):[0-5]\d/', $rawMap['dhuha']) !== 1) {
             if (! $rule->derive_dhuha_fallback) {
                 throw new InvalidArgumentException('Dhuha time missing and fallback derivation disabled.');
             }
-            $syuruqLocal = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$localDate} ".substr((string) $rawMap['syuruq'], 0, 5), $timezone);
+            $syuruqLocal = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} ".substr((string) $rawMap['syuruq'], 0, 5), $timezone);
             $rawMap['dhuha'] = $syuruqLocal->addMinutes($rule->dhuha_offset_minutes)->format('H:i');
             $derived['dhuha'] = ['is_derived' => true, 'derivation_rule' => "syuruq + {$rule->dhuha_offset_minutes}m"];
         }
@@ -304,11 +320,18 @@ class PrayerScheduleService
 
         foreach ($rawMap as $key => $timeStr) {
             $hm = substr((string) $timeStr, 0, 5);
-            $dt = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$localDate} {$hm}", $timezone);
+            $dt = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} {$hm}", $timezone);
             $offset = (int) ($corrections[$key] ?? 0);
 
             if ($offset !== 0) {
-                $dt = $dt->addMinutes($offset);
+                $candidate = $dt->addMinutes($offset);
+                if ($candidate->format('Y-m-d') === $localDate) {
+                    $dt = $candidate;
+                } elseif ($offset > 0) {
+                    $dt = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} 23:59", $timezone);
+                } else {
+                    $dt = CarbonImmutable::createFromFormat('!Y-m-d H:i', "{$localDate} 00:00", $timezone);
+                }
             }
 
             $adjusted[$key] = $dt->format('H:i');

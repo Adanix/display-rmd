@@ -8,10 +8,13 @@ use App\Services\Audit\AuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    private const DUMMY_PASSWORD_HASH = '$2y$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+
     public function __construct(private readonly AuditLogService $audit) {}
 
     public function showLoginForm(): View
@@ -29,7 +32,14 @@ class LoginController extends Controller
         $email = strtolower(trim($credentials['email']));
         $user = User::query()->where('email', $email)->first();
 
-        if ($user === null || ! $user->is_active || ! Auth::attempt(['email' => $email, 'password' => $credentials['password']], $request->boolean('remember'))) {
+        if ($user === null || ! $user->is_active) {
+            Hash::check($credentials['password'], self::DUMMY_PASSWORD_HASH);
+            $authenticated = false;
+        } else {
+            $authenticated = Auth::attempt(['email' => $email, 'password' => $credentials['password']], $request->boolean('remember'));
+        }
+
+        if (! $authenticated) {
             $this->audit->record(
                 action: 'auth.login_failed',
                 mosqueId: $user?->activeMosque()?->id,

@@ -15,6 +15,7 @@
             : 'Normal';
 
         $themeNames = [
+            'sky' => 'Biru Langit',
             'navy' => 'Papan Stasiun',
             'paper' => 'Kertas Pengumuman',
             'nusantara' => 'Keramik Nusantara',
@@ -25,7 +26,8 @@
             'day' => 'Selalu Siang',
             'night' => 'Selalu Malam (Cerah)',
         ];
-        $activeThemeKey = $quickStats['active_theme'] ?? 'navy';
+        $activeThemeKey = $quickStats['active_theme'] ?? 'sky';
+        $tzAbbr = \App\Support\MosqueTimezone::abbreviation($currentMosque->prayerRule?->timezone ?: ($currentMosque->timezone ?: 'Asia/Jakarta'));
         $activeTimeModeKey = $quickStats['active_time_mode'] ?? 'auto';
         $hasDataSections = $sections['worship'] || $sections['content'] || $sections['programs'] || $sections['finance'] || $sections['system'];
     @endphp
@@ -42,7 +44,7 @@
                     @endforeach
                 </div>
             @endif
-            <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener">
+            <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener noreferrer">
                 Buka Layar Utama (/)
             </x-ui.button>
             @if ($can('display.view'))
@@ -127,7 +129,7 @@
                                         {{ __('masjid.prayers.'.$livePayload['prayer_state']['next_prayer']) }}
                                     </p>
                                     <p class="text-sm font-bold text-[var(--color-ink-secondary)] tabular-nums">
-                                        {{ \Carbon\CarbonImmutable::parse($livePayload['prayer_state']['next_prayer_at'])->setTimezone($currentMosque->timezone)->format('H:i') }} WIB
+                                        {{ \Carbon\CarbonImmutable::parse($livePayload['prayer_state']['next_prayer_at'])->setTimezone($currentMosque->timezone)->format('H:i') }} {{ $tzAbbr }}
                                     </p>
                                 @else
                                     <p class="text-base font-bold text-[var(--color-ink-muted)]">{{ __('masjid.messages.not_available') }}</p>
@@ -361,7 +363,7 @@
                                                 <x-ui.icon name="image" class="w-5 h-5" />
                                             </span>
                                             <div>
-                                                <h4 class="text-base font-bold leading-tight">Poster 16:9 &amp; Media</h4>
+                                                <h4 class="text-base font-bold leading-tight">Poster 3:4 &amp; Media</h4>
                                                 <p class="text-xs text-[var(--color-ink-muted)]">Galeri gambar &amp; logo masjid</p>
                                             </div>
                                         </div>
@@ -418,7 +420,7 @@
 
                                 <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--color-border-subtle)]">
                                     <x-ui.button size="sm" variant="secondary" :href="route('admin.serambi-bookings.index')">Kelola Booking</x-ui.button>
-                                    <x-ui.button size="sm" variant="subtle" :href="route('serambi-booking.create')" target="_blank" rel="noopener">Form Publik</x-ui.button>
+                                    <x-ui.button size="sm" variant="subtle" :href="route('serambi-booking.create')" target="_blank" rel="noopener noreferrer">Form Publik</x-ui.button>
                                 </div>
                             </article>
                         @endif

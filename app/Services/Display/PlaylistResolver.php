@@ -137,26 +137,33 @@ class PlaylistResolver
     public function discoverSlides(Mosque $mosque, array $displaySettings, CarbonInterface $nowUtc): array
     {
         $now = CarbonImmutable::instance($nowUtc)->utc();
-        $tz = $mosque->timezone ?: 'Asia/Jakarta';
+        $mosque->loadMissing('prayerRule');
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $localToday = $now->setTimezone($tz)->startOfDay();
         $defaultDuration = (int) ($displaySettings['default_slide_duration_seconds'] ?? 25);
 
         $slides = [];
         $seenKeys = [];
 
-        // 0. Explicit custom-ordered playlist entries
-        $entries = PlaylistEntry::query()
+        // 0. Explicit custom-ordered playlist entries (suppress entries outside active_from/active_until)
+        $allEntries = PlaylistEntry::query()
             ->forMosque($mosque->id)
-            ->where(function ($q) use ($now): void {
-                $q->whereNull('active_from')->orWhere('active_from', '<=', $now);
-            })
-            ->where(function ($q) use ($now): void {
-                $q->whereNull('active_until')->orWhere('active_until', '>', $now);
-            })
             ->orderBy('position')
             ->get();
 
-        foreach ($entries as $entry) {
+        foreach ($allEntries as $entry) {
+            $canonicalKey = $this->catalogService->canonicalKeyForEntry($entry);
+            $outsideWindow = ($entry->active_from !== null && $entry->active_from->gt($now))
+                || ($entry->active_until !== null && $entry->active_until->lte($now));
+
+            if ($outsideWindow) {
+                if ($canonicalKey !== null) {
+                    $seenKeys[$canonicalKey] = true;
+                }
+
+                continue;
+            }
+
             $slide = $this->resolvePlaylistEntry($mosque, $entry, $now, $localToday, $tz);
             if ($slide !== null && ! isset($seenKeys[$slide['slide_key']])) {
                 $slides[] = $slide;
@@ -205,13 +212,17 @@ class PlaylistResolver
         // 2b. Slide #2b — Laporan Keuangan Masjid (Tabel Pemasukan & Pengeluaran 5 transaksi terbaru)
         $latestReport = FinanceReport::query()
             ->forMosque($mosque->id)
+            ->with('fundAccount')
             ->where('status', 'published')
             ->whereNotNull('approved_at')
             ->orderByDesc('published_at')
             ->first();
 
         if ($latestReport !== null && ! isset($seenKeys['finance_report:'.$latestReport->id])) {
-            $slides[] = $this->buildFinanceReportSlide($mosque, $latestReport, $defaultDuration, $tz);
+            $financeSlide = $this->buildFinanceReportSlide($mosque, $latestReport, $defaultDuration, $tz, $now);
+            if ($financeSlide !== null) {
+                $slides[] = $financeSlide;
+            }
             $seenKeys['finance_report:'.$latestReport->id] = true;
         }
 
@@ -371,12 +382,13 @@ class PlaylistResolver
         if ($entry->slide_type === 'finance_report') {
             $report = FinanceReport::query()
                 ->forMosque($mosque->id)
+                ->with('fundAccount')
                 ->where('id', $entry->reference_id)
                 ->where('status', 'published')
                 ->whereNotNull('approved_at')
                 ->first();
 
-            return $report !== null ? $this->buildFinanceReportSlide($mosque, $report, $duration, $tz) : null;
+            return $report !== null ? $this->buildFinanceReportSlide($mosque, $report, $duration, $tz, $now) : null;
         }
 
         if ($entry->slide_type === 'finance_balance') {
@@ -461,8 +473,8 @@ class PlaylistResolver
                 'muadzin_name' => $friday->muadzin_name,
                 'notes' => $friday->notes,
                 'upcoming' => $upcoming,
-                'poster_media_id' => $friday->poster?->isApproved() ? $friday->poster->id : null,
-                'poster_url' => $friday->poster?->isApproved()
+                'poster_media_id' => ($friday->poster?->isApproved() && $friday->poster->kind !== 'receipt') ? $friday->poster->id : null,
+                'poster_url' => ($friday->poster?->isApproved() && $friday->poster->kind !== 'receipt')
                     ? $this->mediaService->signedTvUrl($friday->poster, 'tv')
                     : null,
             ],
@@ -470,10 +482,19 @@ class PlaylistResolver
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, mixed>|null
      */
-    private function buildFinanceReportSlide(Mosque $mosque, FinanceReport $report, int $duration, string $tz): array
-    {
+    private function buildFinanceReportSlide(
+        Mosque $mosque,
+        FinanceReport $report,
+        int $duration,
+        string $tz,
+        CarbonImmutable $nowUtc,
+    ): ?array {
+        if ($report->fund_account_id !== null && $report->fundAccount?->show_on_tv === false) {
+            return null;
+        }
+
         $publicAccounts = collect($report->snapshot['accounts'] ?? [])
             ->filter(fn (array $acc): bool => (bool) ($acc['show_on_tv'] ?? false))
             ->values()
@@ -482,7 +503,11 @@ class PlaylistResolver
         $baseQuery = FinanceEntry::query()
             ->forMosque($mosque->id)
             ->where('status', FinanceEntryStatus::Posted->value)
-            ->when($report->fund_account_id !== null, fn ($q) => $q->where('fund_account_id', $report->fund_account_id));
+            ->when(
+                $report->fund_account_id !== null,
+                fn ($q) => $q->where('fund_account_id', $report->fund_account_id),
+                fn ($q) => $q->whereHas('fundAccount', fn ($acc) => $acc->where('show_on_tv', true))
+            );
 
         $latestIncomeRows = (clone $baseQuery)
             ->where('entry_type', FinanceEntryType::Income->value)
@@ -498,51 +523,43 @@ class PlaylistResolver
             ->limit(5)
             ->get(['occurred_at', 'description', 'amount']);
 
-        // Compute live period totals (strictly from posted entries; never exposes private counterparty_label)
+        // Compute provisional live period totals via SQL SUM (strictly posted & show_on_tv=true accounts; never exposes private donor names)
         $rangeStartUtc = CarbonImmutable::parse($report->period_start->format('Y-m-d'), $tz)->startOfDay()->utc();
-        $todayLocal = CarbonImmutable::now($tz)->endOfDay();
+        $todayLocal = $nowUtc->setTimezone($tz)->endOfDay();
         $reportEndLocal = CarbonImmutable::parse($report->period_end->format('Y-m-d'), $tz)->endOfDay();
         $rangeEndUtc = ($todayLocal->gt($reportEndLocal) ? $todayLocal : $reportEndLocal)->utc();
 
-        $openingTotal = '0.00';
-        $priorRows = (clone $baseQuery)
+        $priorTotals = (clone $baseQuery)
             ->where('occurred_at', '<', $rangeStartUtc)
             ->whereIn('entry_type', [
                 FinanceEntryType::OpeningBalance->value,
                 FinanceEntryType::Income->value,
                 FinanceEntryType::Expense->value,
             ])
-            ->get(['entry_type', 'amount']);
+            ->selectRaw('entry_type, COALESCE(SUM(amount), 0) as total_amount')
+            ->groupBy('entry_type')
+            ->pluck('total_amount', 'entry_type');
 
-        foreach ($priorRows as $row) {
-            if ($row->entry_type === FinanceEntryType::Expense) {
-                $openingTotal = bcsub($openingTotal, (string) $row->amount, 2);
-            } else {
-                $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
-            }
-        }
+        $openingTotal = bcsub(
+            bcadd((string) ($priorTotals[FinanceEntryType::OpeningBalance->value] ?? '0.00'), (string) ($priorTotals[FinanceEntryType::Income->value] ?? '0.00'), 2),
+            (string) ($priorTotals[FinanceEntryType::Expense->value] ?? '0.00'),
+            2
+        );
 
-        $incomeTotal = '0.00';
-        $expenseTotal = '0.00';
-        $periodRows = (clone $baseQuery)
+        $periodTotals = (clone $baseQuery)
             ->whereBetween('occurred_at', [$rangeStartUtc, $rangeEndUtc])
             ->whereIn('entry_type', [
                 FinanceEntryType::OpeningBalance->value,
                 FinanceEntryType::Income->value,
                 FinanceEntryType::Expense->value,
             ])
-            ->get(['entry_type', 'amount']);
+            ->selectRaw('entry_type, COALESCE(SUM(amount), 0) as total_amount')
+            ->groupBy('entry_type')
+            ->pluck('total_amount', 'entry_type');
 
-        foreach ($periodRows as $row) {
-            if ($row->entry_type === FinanceEntryType::OpeningBalance) {
-                $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
-            } elseif ($row->entry_type === FinanceEntryType::Income) {
-                $incomeTotal = bcadd($incomeTotal, (string) $row->amount, 2);
-            } elseif ($row->entry_type === FinanceEntryType::Expense) {
-                $expenseTotal = bcadd($expenseTotal, (string) $row->amount, 2);
-            }
-        }
-
+        $openingTotal = bcadd($openingTotal, (string) ($periodTotals[FinanceEntryType::OpeningBalance->value] ?? '0.00'), 2);
+        $incomeTotal = bcadd((string) ($periodTotals[FinanceEntryType::Income->value] ?? '0.00'), '0.00', 2);
+        $expenseTotal = bcadd((string) ($periodTotals[FinanceEntryType::Expense->value] ?? '0.00'), '0.00', 2);
         $closingTotal = bcsub(bcadd($openingTotal, $incomeTotal, 2), $expenseTotal, 2);
 
         $mapEntry = static fn (FinanceEntry $e): array => [
@@ -582,9 +599,18 @@ class PlaylistResolver
      */
     private function buildFinanceBalanceSlide(Mosque $mosque, int $duration, CarbonImmutable $localToday): ?array
     {
+        $currentYear = (int) $localToday->format('Y');
+        $currentMonth = (int) $localToday->format('n');
+
         $summaries = FinanceAnnualSummary::query()
             ->forMosque($mosque->id)
             ->where('show_on_tv', true)
+            ->where(function ($q) use ($currentYear, $currentMonth): void {
+                $q->where('year', '<', $currentYear)
+                    ->orWhere(function ($sub) use ($currentYear, $currentMonth): void {
+                        $sub->where('year', $currentYear)->where('month', '<=', $currentMonth);
+                    });
+            })
             ->orderByDesc('year')
             ->orderByDesc('month')
             ->get();
@@ -592,9 +618,6 @@ class PlaylistResolver
         if ($summaries->isEmpty()) {
             return null;
         }
-
-        $currentYear = (int) $localToday->format('Y');
-        $currentMonth = (int) $localToday->format('n');
 
         /** @var FinanceAnnualSummary|null $primary */
         $primary = $summaries->first(fn (FinanceAnnualSummary $s): bool => $s->year === $currentYear && $s->month === $currentMonth)
@@ -729,9 +752,11 @@ class PlaylistResolver
         }
 
         $dates = $rows->map(fn ($r): string => $r->date->format('Y-m-d'))->unique()->values()->all();
+        sort($dates);
         $prayerByDate = PrayerSchedule::query()
             ->forMosque($mosque->id)
-            ->whereIn('local_date', $dates)
+            ->whereDate('local_date', '>=', $dates[0])
+            ->whereDate('local_date', '<=', $dates[count($dates) - 1])
             ->currentVerified()
             ->get()
             ->keyBy(fn (PrayerSchedule $ps): string => $ps->local_date->format('Y-m-d'));
@@ -881,6 +906,11 @@ class PlaylistResolver
             ? (string) $season->buka_bersama_switch_time
             : '18:30';
 
+        $fridayOrdinalByDate = [];
+        foreach ($season->ramadanFridaysList() as $fridaySlot) {
+            $fridayOrdinalByDate[$fridaySlot['gregorian_date']] = $fridaySlot['friday_index'];
+        }
+
         $entries = [];
         foreach ($rows as $idx => $row) {
             $dateStr = $row->date->format('Y-m-d');
@@ -891,7 +921,7 @@ class PlaylistResolver
             }
 
             $entries[] = [
-                'friday_index' => $idx + 1,
+                'friday_index' => $fridayOrdinalByDate[$dateStr] ?? ($idx + 1),
                 'ramadan_day' => $row->ramadan_day,
                 'date' => $dateStr,
                 'title' => $row->title,

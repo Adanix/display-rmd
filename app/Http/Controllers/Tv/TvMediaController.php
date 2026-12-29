@@ -20,7 +20,7 @@ class TvMediaController extends Controller
             }
         } elseif (! $request->hasValidSignature()) {
             $user = $request->user();
-            if ($user === null || $user->activeMosque()?->id !== $media->mosque_id) {
+            if ($user === null || ! $user->is_active || ! $user->mosques()->where('mosques.id', $media->mosque_id)->exists()) {
                 abort(403);
             }
         }
@@ -60,10 +60,17 @@ class TvMediaController extends Controller
             default => $media->mime_type,
         };
 
-        return $disk->response($key, basename($key), [
+        $headers = [
             'Content-Type' => $mime,
             'Cache-Control' => 'private, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ];
+
+        if ($mime === 'image/svg+xml') {
+            $headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
+            $headers['Content-Disposition'] = 'attachment; filename="'.basename($key).'"';
+        }
+
+        return $disk->response($key, basename($key), $headers);
     }
 }

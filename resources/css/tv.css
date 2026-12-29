@@ -21,8 +21,6 @@
     --cash-gradient: linear-gradient(135deg, #BFE4FC 0%, #E8F6FF 100%);
     --poster-backdrop-gradient: linear-gradient(180deg, #8CCBF5 0%, #C4E6FC 55%, #F4FBFF 100%);
     --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E4F4FF 100%);
-    --logo-arch-gradient: linear-gradient(180deg, #2374BD 0%, #6EC1F5 100%);
-    --adab-bg: rgba(255, 255, 255, 0.72);
     --card-shadow: 0 12px 32px rgba(31, 109, 176, 0.16);
 
     --color-ink-primary: #0F3557;
@@ -30,6 +28,7 @@
     --color-ink-muted: #567999;
 
     --color-brand-primary: #1F6DB0;
+    --color-brand-hover: #175890;
     --color-brand-accent: #1B64A3;
     --color-countdown-label: #15528A;
     --color-brand-on-primary: #FFFFFF;
@@ -67,14 +66,13 @@
         --cash-gradient: linear-gradient(135deg, #A3D4F8 0%, #D9EEFF 100%);
         --poster-backdrop-gradient: linear-gradient(180deg, #6BB3E8 0%, #ACD9F8 55%, #EBF6FF 100%);
         --ticker-gradient: linear-gradient(90deg, #F0F8FF 0%, #D4ECFE 100%);
-        --logo-arch-gradient: linear-gradient(180deg, #16548C 0%, #4E9FE0 100%);
-        --adab-bg: rgba(240, 248, 255, 0.8);
         --card-shadow: 0 12px 32px rgba(15, 53, 87, 0.24);
 
         --color-ink-primary: #0D2C49;
         --color-ink-secondary: #2E5170;
         --color-ink-muted: #466A8A;
         --color-brand-primary: #16548C;
+        --color-brand-hover: #11426F;
         --color-brand-accent: #15528A;
         --color-countdown-label: #0F3E6A;
         --color-divider: #C7E1F6;
@@ -96,14 +94,13 @@
         --cash-gradient: linear-gradient(135deg, #B9D6F8 0%, #E6F0FD 100%);
         --poster-backdrop-gradient: linear-gradient(180deg, #86B3E8 0%, #C2DCF9 55%, #F2F7FE 100%);
         --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #DFEDFC 100%);
-        --logo-arch-gradient: linear-gradient(180deg, #153E75 0%, #4E86CB 100%);
-        --adab-bg: rgba(255, 255, 255, 0.74);
         --card-shadow: 0 12px 32px rgba(21, 62, 117, 0.17);
 
         --color-ink-primary: #0F2340;
         --color-ink-secondary: #345278;
         --color-ink-muted: #506F96;
         --color-brand-primary: #153E75;
+        --color-brand-hover: #103261;
         --color-brand-accent: #184A8B;
         --color-countdown-label: #103261;
         --color-divider: #D4E4F7;
@@ -123,11 +120,12 @@
         --countdown-gradient: linear-gradient(135deg, #6A98D1 0%, #B3D0F4 100%);
         --cash-gradient: linear-gradient(135deg, #9EC2EE 0%, #D6E7FB 100%);
         --ticker-gradient: linear-gradient(90deg, #EDF4FD 0%, #CEE1F8 100%);
-        --adab-bg: rgba(238, 245, 254, 0.8);
         --card-shadow: 0 12px 32px rgba(15, 35, 64, 0.25);
 
         --color-ink-primary: #0C1E38;
         --color-ink-secondary: #2B476B;
+        --color-brand-primary: #102F5C;
+        --color-brand-hover: #0B2347;
         --color-divider: #C0D7F2;
         --color-divider-soft: #B8D1EE;
         --dot-active: #184A8B;
@@ -147,14 +145,13 @@
         --cash-gradient: linear-gradient(135deg, #B9E8E0 0%, #E7F7F4 100%);
         --poster-backdrop-gradient: linear-gradient(180deg, #8AD4C9 0%, #C2EAE3 55%, #F2FBF9 100%);
         --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E0F5F1 100%);
-        --logo-arch-gradient: linear-gradient(180deg, #0D6B6D 0%, #52B8B8 100%);
-        --adab-bg: rgba(255, 255, 255, 0.74);
         --card-shadow: 0 12px 32px rgba(13, 107, 109, 0.15);
 
         --color-ink-primary: #10383A;
         --color-ink-secondary: #376264;
         --color-ink-muted: #527B7D;
         --color-brand-primary: #0D6B6D;
+        --color-brand-hover: #0A5557;
         --color-brand-accent: #0F6668;
         --color-countdown-label: #0B4F51;
         --color-divider: #D2ECE7;
@@ -174,11 +171,12 @@
         --countdown-gradient: linear-gradient(135deg, #68B8AE 0%, #B4E3DC 100%);
         --cash-gradient: linear-gradient(135deg, #9CD8CF 0%, #D5F0EC 100%);
         --ticker-gradient: linear-gradient(90deg, #EDF9F7 0%, #CCEBE6 100%);
-        --adab-bg: rgba(238, 250, 248, 0.8);
         --card-shadow: 0 12px 32px rgba(10, 56, 58, 0.24);
 
         --color-ink-primary: #0C2F31;
         --color-ink-secondary: #2B5658;
+        --color-brand-primary: #0A5355;
+        --color-brand-hover: #084143;
         --color-divider: #BCE0DA;
         --color-divider-soft: #B5DCD5;
         --dot-active: #0E6D6F;
@@ -198,14 +196,13 @@
         --cash-gradient: linear-gradient(135deg, #BCE6CE 0%, #E7F6ED 100%);
         --poster-backdrop-gradient: linear-gradient(180deg, #8ED0AB 0%, #C4E9D4 55%, #F2FBF6 100%);
         --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #E1F5E9 100%);
-        --logo-arch-gradient: linear-gradient(180deg, #1E6B4D 0%, #58B892 100%);
-        --adab-bg: rgba(255, 255, 255, 0.74);
         --card-shadow: 0 12px 32px rgba(30, 107, 77, 0.15);
 
         --color-ink-primary: #133529;
         --color-ink-secondary: #396152;
         --color-ink-muted: #547A6C;
         --color-brand-primary: #1E6B4D;
+        --color-brand-hover: #16543C;
         --color-brand-accent: #1D6448;
         --color-countdown-label: #154E38;
         --color-divider: #D4ECDF;
@@ -225,11 +222,12 @@
         --countdown-gradient: linear-gradient(135deg, #6BB48E 0%, #B5E2CA 100%);
         --cash-gradient: linear-gradient(135deg, #9DD7B8 0%, #D5F0E1 100%);
         --ticker-gradient: linear-gradient(90deg, #EEF9F3 0%, #CDEBD9 100%);
-        --adab-bg: rgba(238, 250, 243, 0.8);
         --card-shadow: 0 12px 32px rgba(19, 53, 41, 0.24);
 
         --color-ink-primary: #0F2D22;
         --color-ink-secondary: #2C5646;
+        --color-brand-primary: #16543C;
+        --color-brand-hover: #10412E;
         --color-divider: #BDE0CD;
         --color-divider-soft: #B5DBC6;
         --dot-active: #1D6D4F;
@@ -249,14 +247,13 @@
         --cash-gradient: linear-gradient(135deg, #F0D6B6 0%, #FBF0E2 100%);
         --poster-backdrop-gradient: linear-gradient(180deg, #E6C196 0%, #F3DEC4 55%, #FDF9F3 100%);
         --ticker-gradient: linear-gradient(90deg, #FFFFFF 0%, #F8EBD9 100%);
-        --logo-arch-gradient: linear-gradient(180deg, #8A5328 0%, #D1945E 100%);
-        --adab-bg: rgba(255, 255, 255, 0.76);
         --card-shadow: 0 12px 32px rgba(138, 83, 40, 0.15);
 
         --color-ink-primary: #3B2314;
         --color-ink-secondary: #684A35;
         --color-ink-muted: #82644F;
         --color-brand-primary: #8A5328;
+        --color-brand-hover: #6E3F1C;
         --color-brand-accent: #7F4B23;
         --color-countdown-label: #6B3C19;
         --color-divider: #EFE0CC;
@@ -276,11 +273,12 @@
         --countdown-gradient: linear-gradient(135deg, #D2A677 0%, #EED5B6 100%);
         --cash-gradient: linear-gradient(135deg, #E2BE96 0%, #F5E4CE 100%);
         --ticker-gradient: linear-gradient(90deg, #FBF4EA 0%, #EEDAC1 100%);
-        --adab-bg: rgba(252, 245, 236, 0.82);
         --card-shadow: 0 12px 32px rgba(59, 35, 20, 0.24);
 
         --color-ink-primary: #321D10;
         --color-ink-secondary: #5D402C;
+        --color-brand-primary: #6E3F1C;
+        --color-brand-hover: #573114;
         --color-divider: #E1CCB2;
         --color-divider-soft: #DAC3A7;
         --dot-active: #824E25;
@@ -308,8 +306,13 @@
         background-color: var(--color-canvas);
         color: var(--color-ink-primary);
         font-family: var(--font-sans);
-        overflow: hidden;
+        overflow-x: hidden;
+        overflow-y: auto;
         -webkit-font-smoothing: antialiased;
+    }
+
+    body.tv-player-body {
+        overflow: hidden;
     }
 }
 
@@ -439,11 +442,13 @@
     0% {
         opacity: 0;
         transform: scale(0.94);
+        -webkit-clip-path: inset(8% 10% 10% 10% round 280px 280px 24px 24px);
         clip-path: inset(8% 10% 10% 10% round 280px 280px 24px 24px);
     }
     100% {
         opacity: 1;
         transform: scale(1);
+        -webkit-clip-path: inset(0% 0% 0% 0% round 18px);
         clip-path: inset(0% 0% 0% 0% round 18px);
     }
 }
@@ -623,79 +628,6 @@
     }
 }
 
-@keyframes tv-arch-pan-sweep {
-    0% {
-        transform: translate3d(0%, 0, 0) scale(1.015);
-    }
-    100% {
-        transform: translate3d(var(--arch-pan-max, 0%), 0, 0) scale(1.015);
-    }
-}
-
-@keyframes tv-arch-pan-pingpong {
-    0%, 5% {
-        transform: translate3d(0%, 0, 0) scale(1.015);
-    }
-    45%, 55% {
-        transform: translate3d(var(--arch-pan-max, 0%), 0, 0) scale(1.015);
-    }
-    95%, 100% {
-        transform: translate3d(0%, 0, 0) scale(1.015);
-    }
-}
-
-@keyframes tv-arch-pan-kenburns {
-    0% {
-        transform: translate3d(0, 0, 0) scale(1);
-    }
-    50% {
-        transform: translate3d(0, 0, 0) scale(1.055);
-    }
-    100% {
-        transform: translate3d(0, 0, 0) scale(1);
-    }
-}
-
-@keyframes tv-arch-slide-in-right {
-    0% {
-        opacity: 0;
-        transform: translate3d(16%, 0, 0) scale(1.028);
-    }
-    22% {
-        opacity: 0.28;
-    }
-    65% {
-        opacity: 0.88;
-    }
-    100% {
-        opacity: 1;
-        transform: translate3d(0%, 0, 0) scale(1);
-    }
-}
-
-@keyframes tv-arch-slide-out-left {
-    0% {
-        opacity: 1;
-        transform: translate3d(0%, 0, 0) scale(1);
-    }
-    58% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: translate3d(-12%, 0, 0) scale(0.988);
-    }
-}
-
-@keyframes tv-arch-dot-fill {
-    0% {
-        transform: scaleX(0);
-    }
-    100% {
-        transform: scaleX(1);
-    }
-}
-
 @layer components {
 .tv-kiosk-cursor-hidden {
     cursor: none;
@@ -727,13 +659,13 @@
     grid-template-rows: minmax(0, 1fr) auto;
 }
 
-/* 1. Main 4-Column Stage Area (sleek padding so cards breathe & footer hugs bottom) */
+/* 1. Main 3-Column Stage Area (Identity | Informasi Masjid | Jadwal Shalat) */
 .tv-stage-area {
     padding: calc(24 * var(--tv-px)) calc(26 * var(--tv-px)) calc(20 * var(--tv-px));
 }
 
 .tv-grid {
-    grid-template-columns: minmax(0, 400fr) minmax(0, 500fr) minmax(0, 220fr) minmax(0, 680fr);
+    grid-template-columns: minmax(0, 590fr) minmax(0, 670fr) minmax(0, 540fr);
     grid-template-rows: minmax(0, 1fr);
     gap: calc(20 * var(--tv-px));
 }
@@ -746,50 +678,38 @@
     box-shadow: var(--card-shadow);
 }
 
-/* ======================== COLUMN 1: IDENTITY, CLOCK, SALDO KAS, QUOTE, WEATHER ======================== */
+/* ======================== COLUMN 1 (LEFT): IDENTITY, CLOCK, SALDO KAS, QUOTE ======================== */
 .tv-col-identity {
-    padding: calc(22 * var(--tv-px)) calc(20 * var(--tv-px));
+    padding: calc(22 * var(--tv-px)) calc(22 * var(--tv-px));
     gap: calc(10 * var(--tv-px));
 }
 
 .tv-brand-header {
-    gap: calc(14 * var(--tv-px));
+    gap: calc(16 * var(--tv-px));
 }
 
 .tv-logo-wrap {
-    width: calc(64 * var(--tv-px));
-    height: calc(80 * var(--tv-px));
-    border-radius: calc(32 * var(--tv-px)) calc(32 * var(--tv-px)) calc(8 * var(--tv-px)) calc(8 * var(--tv-px));
-    background-image: var(--logo-arch-gradient);
-    border: calc(6 * var(--tv-px)) double #FFFFFF;
-    box-sizing: border-box;
-    box-shadow: 0 4px 12px rgba(31, 109, 176, 0.16);
+    width: calc(128 * var(--tv-px));
+    height: calc(130 * var(--tv-px));
+    color: var(--color-brand-primary);
 }
 
-.tv-logo-wrap.tv-logo-has-img {
-    background-image: none;
-    background-color: #FFFFFF;
-    padding: calc(4 * var(--tv-px));
-    border-color: var(--color-divider);
-    border-style: solid;
-    border-width: calc(2 * var(--tv-px));
-}
-
-.tv-logo-img {
+.tv-logo-svg {
     display: block;
     width: 100%;
     height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    object-position: center;
+}
+
+.tv-logo-svg path {
+    fill: currentColor;
 }
 
 .tv-mosque-name {
     margin: 0;
-    font-size: calc(40 * var(--tv-px));
+    padding-bottom: calc(3 * var(--tv-px));
+    font-size: calc(50 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.06;
+    line-height: 1.18;
     letter-spacing: -0.02em;
     color: var(--color-ink-primary);
     display: -webkit-box;
@@ -799,24 +719,17 @@
 }
 
 .tv-mosque-name.tv-mosque-name-compact {
-    font-size: calc(35 * var(--tv-px));
-    line-height: 1.07;
+    font-size: calc(46 * var(--tv-px));
+    line-height: 1.18;
     letter-spacing: -0.025em;
     -webkit-line-clamp: 3;
 }
 
 .tv-mosque-name.tv-mosque-name-xs {
-    font-size: calc(30 * var(--tv-px));
-    line-height: 1.08;
+    font-size: calc(38 * var(--tv-px));
+    line-height: 1.2;
     letter-spacing: -0.02em;
     -webkit-line-clamp: 3;
-}
-
-.tv-mosque-contact {
-    margin: calc(4 * var(--tv-px)) 0 0;
-    font-size: calc(17 * var(--tv-px));
-    line-height: 1.2;
-    color: var(--color-ink-secondary);
 }
 
 .tv-clock-block {
@@ -824,21 +737,23 @@
 }
 
 .tv-date-stack {
-    gap: calc(7 * var(--tv-px));
-    margin-bottom: calc(6 * var(--tv-px));
+    gap: calc(8 * var(--tv-px));
+    margin-bottom: calc(8 * var(--tv-px));
 }
 
 .tv-date {
-    font-size: calc(24.5 * var(--tv-px));
+    font-size: calc(40 * var(--tv-px));
     font-weight: 700;
-    line-height: 1.18;
+    line-height: 1.24;
+    padding-bottom: calc(2 * var(--tv-px));
+    letter-spacing: -0.02em;
     max-width: 100%;
     color: var(--color-ink-primary);
 }
 
 .tv-hijri-pill {
-    gap: calc(7 * var(--tv-px));
-    padding: calc(5 * var(--tv-px)) calc(16 * var(--tv-px));
+    gap: calc(10 * var(--tv-px));
+    padding: calc(7 * var(--tv-px)) calc(26 * var(--tv-px));
     border-radius: 9999px;
     background-image: var(--cash-gradient);
     border: 1px solid var(--color-divider);
@@ -846,22 +761,23 @@
 }
 
 .tv-hijri-icon {
-    width: calc(18 * var(--tv-px));
-    height: calc(18 * var(--tv-px));
+    width: calc(30 * var(--tv-px));
+    height: calc(30 * var(--tv-px));
     color: var(--color-brand-primary);
 }
 
 .tv-hijri {
-    font-size: calc(22.5 * var(--tv-px));
+    font-size: calc(36 * var(--tv-px));
     font-weight: 700;
-    line-height: 1.18;
+    line-height: 1.24;
+    letter-spacing: -0.015em;
     color: var(--color-brand-accent);
 }
 
 .tv-clock {
-    font-size: calc(100 * var(--tv-px));
+    font-size: calc(112 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.1;
+    line-height: 1.08;
     letter-spacing: -0.025em;
     color: var(--color-ink-primary);
 }
@@ -872,7 +788,7 @@
 }
 
 .tv-clock-seconds {
-    font-size: calc(38 * var(--tv-px));
+    font-size: calc(42 * var(--tv-px));
     font-weight: 800;
     letter-spacing: -0.01em;
     vertical-align: baseline;
@@ -882,44 +798,38 @@
     background-image: var(--cash-gradient);
     color: var(--color-ink-primary);
     border-radius: calc(18 * var(--tv-px));
-    padding: calc(20 * var(--tv-px));
+    padding: calc(18 * var(--tv-px)) calc(22 * var(--tv-px));
 }
 
 .tv-cash-title {
-    font-size: calc(23 * var(--tv-px));
-    font-weight: 600;
+    font-size: calc(31 * var(--tv-px));
+    font-weight: 700;
     line-height: 1.2;
     color: var(--color-brand-accent);
 }
 
 .tv-cash-amount {
-    font-size: calc(40 * var(--tv-px));
+    font-size: calc(52 * var(--tv-px));
     font-weight: 800;
     line-height: 1.15;
-    margin: calc(4 * var(--tv-px)) 0;
+    margin: calc(6 * var(--tv-px)) 0 calc(14 * var(--tv-px));
     white-space: nowrap;
     color: var(--color-ink-primary);
 }
 
 .tv-cash-amount.tv-cash-amount-md {
-    font-size: calc(34 * var(--tv-px));
+    font-size: calc(42 * var(--tv-px));
 }
 
 .tv-cash-amount.tv-cash-amount-sm {
-    font-size: calc(28 * var(--tv-px));
-}
-
-.tv-cash-asof {
-    font-size: calc(18 * var(--tv-px));
-    font-weight: 500;
-    opacity: 0.8;
-    margin-bottom: calc(12 * var(--tv-px));
+    font-size: calc(34 * var(--tv-px));
 }
 
 .tv-cash-row {
-    font-size: calc(18 * var(--tv-px));
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 600;
     line-height: 1.3;
-    margin-top: calc(7 * var(--tv-px));
+    margin-top: calc(10 * var(--tv-px));
     gap: calc(8 * var(--tv-px));
 }
 
@@ -931,25 +841,27 @@
 }
 
 .tv-cash-row b {
-    font-weight: 700;
+    font-weight: 800;
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .tv-quote-block {
-    font-size: calc(19.5 * var(--tv-px));
-    font-weight: 500;
-    line-height: 1.44;
+    font-size: calc(32 * var(--tv-px));
+    font-weight: 600;
+    line-height: 1.35;
     color: var(--color-ink-primary);
-    padding: 0 calc(4 * var(--tv-px));
+    border-top: 1px solid var(--color-divider-soft);
+    padding: calc(12 * var(--tv-px)) calc(10 * var(--tv-px)) calc(26 * var(--tv-px));
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: calc(8 * var(--tv-px));
+    gap: calc(12 * var(--tv-px));
 }
 
 .tv-quote-stage {
-    min-height: calc(104 * var(--tv-px));
+    min-height: calc(144 * var(--tv-px));
+    padding-top: calc(4 * var(--tv-px));
     width: 100%;
     will-change: transform, opacity;
 }
@@ -963,89 +875,73 @@
 }
 
 .tv-quote-source {
-    margin-top: calc(4 * var(--tv-px));
-    font-weight: 700;
+    margin-top: calc(8 * var(--tv-px));
+    font-size: calc(27 * var(--tv-px));
+    font-weight: 800;
     color: var(--color-brand-accent);
 }
 
 .tv-quote-dots {
-    gap: calc(6 * var(--tv-px));
-    min-height: calc(6 * var(--tv-px));
+    gap: calc(8 * var(--tv-px));
+    min-height: calc(8 * var(--tv-px));
 }
 
 .tv-quote-dot {
     display: inline-block;
-    width: calc(6 * var(--tv-px));
-    height: calc(6 * var(--tv-px));
+    width: calc(8 * var(--tv-px));
+    height: calc(8 * var(--tv-px));
     border-radius: 9999px;
     background-color: var(--dot-inactive);
     transition: width 0.3s ease, background-color 0.3s ease;
 }
 
 .tv-quote-dot.is-active {
-    width: calc(20 * var(--tv-px));
+    width: calc(28 * var(--tv-px));
     background-color: var(--dot-active);
 }
 
-.tv-weather-bar {
-    border-top: 1px solid var(--color-divider-soft);
-    padding-top: calc(14 * var(--tv-px));
-    gap: calc(12 * var(--tv-px));
-}
-
-.tv-weather-temp {
-    font-size: calc(44 * var(--tv-px));
-    font-weight: 800;
-    line-height: 1.05;
-    white-space: nowrap;
-    color: var(--color-ink-primary);
-}
-
-.tv-weather-temp.tv-weather-temp-fallback {
-    font-size: calc(28 * var(--tv-px));
-    color: var(--color-brand-accent);
-}
-
-.tv-weather-meta {
-    min-width: 0;
-    font-size: calc(18.5 * var(--tv-px));
-    font-weight: 500;
-    line-height: 1.3;
-    color: var(--color-ink-primary);
-}
-
-/* ======================== COLUMN 2: 7-ROW PRAYER SCHEDULE, COUNTDOWN (TRIMMED), ADAB (BIGGER ICONS) ======================== */
+/* ======================== COLUMN 3 (RIGHT): 7-ROW PRAYER SCHEDULE & COUNTDOWN ======================== */
 .tv-col-prayer {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 654fr) minmax(0, 134fr) minmax(0, 156fr);
+    grid-template-rows: minmax(0, 822fr) minmax(0, 136fr);
     gap: calc(14 * var(--tv-px));
 }
 
 .tv-prayer-panel {
-    padding: calc(18 * var(--tv-px)) calc(16 * var(--tv-px)) calc(12 * var(--tv-px));
+    padding: calc(18 * var(--tv-px)) calc(14 * var(--tv-px)) calc(12 * var(--tv-px));
+}
+
+.tv-prayer-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: calc(10 * var(--tv-px));
+}
+
+.tv-prayer-header::after {
+    content: '';
+    display: block;
+    width: 58%;
+    height: calc(2.5 * var(--tv-px));
+    margin-top: calc(8 * var(--tv-px));
+    border-radius: 9999px;
+    background-image: linear-gradient(90deg, transparent 0%, var(--color-brand-primary) 22%, var(--color-brand-primary) 78%, transparent 100%);
+    opacity: 0.45;
 }
 
 .tv-prayer-heading {
     margin: 0;
-    font-size: calc(33 * var(--tv-px));
+    text-align: center;
+    font-size: calc(50 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.12;
-    padding: 0 calc(20 * var(--tv-px));
+    line-height: 1.08;
+    padding: 0 calc(14 * var(--tv-px));
     color: var(--color-ink-primary);
-}
-
-.tv-prayer-location {
-    margin: calc(2 * var(--tv-px)) 0 0;
-    font-size: calc(19 * var(--tv-px));
-    font-weight: 500;
-    line-height: 1.25;
-    padding: 0 calc(20 * var(--tv-px)) calc(8 * var(--tv-px));
-    color: var(--color-ink-secondary);
 }
 
 .tv-prayer-row {
     flex: 1 1 0%;
-    padding: 0 calc(20 * var(--tv-px));
+    padding: 0 calc(16 * var(--tv-px));
     border-bottom: 1px solid var(--color-divider);
     border-radius: 0;
     color: var(--color-ink-primary);
@@ -1061,24 +957,25 @@
 }
 
 .tv-prayer-row-name {
-    font-size: calc(28 * var(--tv-px));
-    font-weight: 700;
+    font-size: calc(50 * var(--tv-px));
+    font-weight: 800;
     line-height: 1.1;
+    letter-spacing: -0.015em;
 }
 
 .tv-prayer-row-sub {
-    font-size: calc(14.5 * var(--tv-px));
-    font-weight: 600;
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 700;
     line-height: 1.15;
     margin-top: calc(2 * var(--tv-px));
-    color: var(--color-ink-secondary);
+    color: var(--color-brand-accent);
 }
 
 .tv-prayer-row-time {
-    font-size: calc(40 * var(--tv-px));
+    font-size: calc(64 * var(--tv-px));
     font-weight: 800;
     line-height: 1;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
 }
 
 .tv-prayer-row-passed {
@@ -1087,12 +984,12 @@
 
 .tv-prayer-rows .tv-prayer-row-next,
 .tv-prayer-rows .tv-prayer-row-current {
-    flex: 1.55 1 0%;
+    flex: 1.3 1 0%;
     position: relative;
     overflow: hidden;
     opacity: 1;
     margin: calc(4 * var(--tv-px)) 0;
-    padding: calc(12 * var(--tv-px)) calc(22 * var(--tv-px));
+    padding: calc(10 * var(--tv-px)) calc(18 * var(--tv-px));
     background-image: var(--accent-gradient);
     color: var(--color-brand-on-primary);
     border-radius: calc(18 * var(--tv-px));
@@ -1102,22 +999,26 @@
 
 .tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-name,
 .tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-name {
-    font-size: calc(34 * var(--tv-px));
+    font-size: calc(56 * var(--tv-px));
     font-weight: 800;
     line-height: 1.08;
+    letter-spacing: -0.015em;
 }
 
 .tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-time,
 .tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-time {
-    font-size: calc(49 * var(--tv-px));
+    font-size: calc(74 * var(--tv-px));
     font-weight: 800;
+    letter-spacing: -0.02em;
 }
 
 .tv-prayer-rows .tv-prayer-row-next .tv-prayer-row-sub,
 .tv-prayer-rows .tv-prayer-row-current .tv-prayer-row-sub {
-    font-size: calc(17.5 * var(--tv-px));
+    font-size: calc(30 * var(--tv-px));
+    font-weight: 700;
+    line-height: 1.15;
     margin-top: calc(4 * var(--tv-px));
-    color: rgba(255, 255, 255, 0.92);
+    color: rgba(255, 255, 255, 0.94);
 }
 
 .tv-prayer-row-next::after {
@@ -1138,22 +1039,48 @@
     border-radius: calc(20 * var(--tv-px));
     color: var(--color-ink-primary);
     box-shadow: var(--card-shadow);
-    padding: calc(8 * var(--tv-px)) calc(14 * var(--tv-px));
+    padding: calc(10 * var(--tv-px)) calc(14 * var(--tv-px));
 }
 
 .tv-countdown-label {
-    font-size: calc(22 * var(--tv-px));
+    font-size: calc(24 * var(--tv-px));
     font-weight: 600;
     line-height: 1.15;
     color: var(--color-countdown-label);
 }
 
 .tv-countdown-digits {
-    font-size: calc(66 * var(--tv-px));
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    gap: calc(14 * var(--tv-px));
+    font-size: calc(60 * var(--tv-px));
     font-weight: 800;
     line-height: 1.08;
     letter-spacing: -0.02em;
     color: var(--color-ink-primary);
+}
+
+.tv-countdown-part {
+    display: inline-flex;
+    align-items: baseline;
+    gap: calc(6 * var(--tv-px));
+}
+
+.tv-countdown-num {
+    font-size: calc(60 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.05;
+}
+
+.tv-countdown-unit {
+    font-size: calc(38 * var(--tv-px));
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--color-countdown-label);
 }
 
 .tv-countdown-card.tv-countdown-urgent .tv-countdown-digits {
@@ -1161,178 +1088,11 @@
     color: var(--color-brand-primary);
 }
 
-.tv-adab-card {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: calc(10 * var(--tv-px)) calc(12 * var(--tv-px));
-    gap: calc(8 * var(--tv-px));
-    background-color: var(--adab-bg);
-    border: 1px solid #FFFFFF;
-    border-radius: calc(20 * var(--tv-px));
-    color: var(--color-ink-primary);
-    box-shadow: 0 8px 20px rgba(31, 109, 176, 0.1);
-}
-
-.tv-adab-item {
-    gap: calc(8 * var(--tv-px));
-    min-width: 0;
-}
-
-.tv-adab-icon {
-    width: calc(54 * var(--tv-px));
-    height: calc(54 * var(--tv-px));
-    border-radius: calc(16 * var(--tv-px));
-    background-image: var(--cash-gradient);
-    border: calc(1.5 * var(--tv-px)) solid rgba(255, 255, 255, 0.94);
+.tv-countdown-card.tv-countdown-urgent .tv-countdown-unit {
     color: var(--color-brand-primary);
-    box-shadow: 0 4px 12px rgba(31, 109, 176, 0.14);
 }
 
-.tv-adab-icon svg {
-    width: calc(32 * var(--tv-px));
-    height: calc(32 * var(--tv-px));
-    display: block;
-}
-
-.tv-adab-label {
-    font-size: calc(17 * var(--tv-px));
-    font-weight: 600;
-    line-height: 1.22;
-    text-align: center;
-    overflow-wrap: break-word;
-    color: var(--color-ink-primary);
-}
-
-/* ======================== COLUMN 3: ARCH MOSQUE PHOTO STRIP (PANORAMA & SLIDE CAROUSEL) ======================== */
-.tv-col-arch {
-    border: calc(6 * var(--tv-px)) solid #FFFFFF;
-    border-radius: calc(110 * var(--tv-px)) calc(110 * var(--tv-px)) calc(20 * var(--tv-px)) calc(20 * var(--tv-px));
-    background-image: var(--countdown-gradient);
-    box-shadow: var(--card-shadow);
-    isolation: isolate;
-}
-
-.tv-arch-track {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    border-radius: calc(104 * var(--tv-px)) calc(104 * var(--tv-px)) calc(14 * var(--tv-px)) calc(14 * var(--tv-px));
-    transform: translateZ(0);
-}
-
-.tv-arch-slide {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    overflow: hidden;
-    z-index: 1;
-    will-change: transform, opacity;
-}
-
-.tv-arch-slide.is-leaving {
-    z-index: 1;
-    animation: tv-arch-slide-out-left 2.4s cubic-bezier(0.37, 0, 0.63, 1) forwards;
-}
-
-.tv-arch-slide.is-entering {
-    z-index: 2;
-    animation: tv-arch-slide-in-right 2.4s cubic-bezier(0.37, 0, 0.63, 1) forwards;
-}
-
-.tv-arch-img {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: block;
-    height: 100%;
-    width: auto;
-    min-width: 100%;
-    max-width: none;
-    object-fit: cover;
-    object-position: center center;
-    transform-origin: center center;
-    transform: translate3d(0%, 0, 0) scale(1.015);
-    will-change: transform;
-}
-
-.tv-arch-img.tv-arch-anim-sweep {
-    animation: tv-arch-pan-sweep var(--arch-pan-duration, 20s) cubic-bezier(0.16, 0.02, 0.84, 0.98) var(--arch-pan-delay, 0s) forwards;
-}
-
-.tv-arch-img.tv-arch-anim-pingpong {
-    animation: tv-arch-pan-pingpong var(--arch-pan-duration, 32s) ease-in-out infinite;
-}
-
-.tv-arch-img.tv-arch-anim-kenburns {
-    width: 100%;
-    animation: tv-arch-pan-kenburns var(--arch-pan-duration, 18s) ease-in-out infinite;
-}
-
-.tv-arch-vignette {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: calc(110 * var(--tv-px));
-    z-index: 3;
-    background-image: linear-gradient(180deg, rgba(15, 53, 87, 0) 0%, rgba(15, 53, 87, 0.36) 100%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.tv-col-arch.tv-arch-has-multi .tv-arch-vignette {
-    opacity: 1;
-}
-
-.tv-arch-dots {
-    position: absolute;
-    right: 0;
-    bottom: calc(18 * var(--tv-px));
-    left: 0;
-    z-index: 4;
-    gap: calc(7 * var(--tv-px));
-    pointer-events: none;
-}
-
-.tv-arch-dot {
-    position: relative;
-    overflow: hidden;
-    display: inline-block;
-    width: calc(9 * var(--tv-px));
-    height: calc(9 * var(--tv-px));
-    border-radius: 9999px;
-    background-color: rgba(255, 255, 255, 0.45);
-    box-shadow: 0 2px 6px rgba(15, 53, 87, 0.28);
-    transition: width 0.65s cubic-bezier(0.37, 0, 0.63, 1), background-color 0.5s ease;
-}
-
-.tv-arch-dot.is-active {
-    width: calc(34 * var(--tv-px));
-    background-color: rgba(255, 255, 255, 0.38);
-}
-
-.tv-arch-dot.is-active::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: inherit;
-    background-color: #FFFFFF;
-    transform-origin: left center;
-    animation: tv-arch-dot-fill var(--arch-dot-duration, 18s) linear forwards;
-}
-
-.tv-col-arch.tv-arch-stage-paused .tv-arch-img,
-.tv-col-arch.tv-arch-stage-paused .tv-arch-slide,
-.tv-col-arch.tv-arch-stage-paused .tv-arch-dot.is-active::after {
-    animation-play-state: paused;
-}
-
-/* ======================== COLUMN 4: RIGHT PANEL (INFORMASI & POSTER 3:4) ======================== */
+/* ======================== COLUMN 2 (CENTER): MAIN PANEL (INFORMASI & POSTER 3:4) ======================== */
 .tv-col-info {
     padding: 0 calc(28 * var(--tv-px)) calc(28 * var(--tv-px));
 }
@@ -2123,6 +1883,8 @@
 }
 
 .tv-worship-card {
+    width: 92vw;
+    max-width: calc(1320 * var(--tv-px));
     width: min(calc(1320 * var(--tv-px)), 92vw);
     padding: calc(56 * var(--tv-px)) calc(64 * var(--tv-px));
     border-radius: calc(32 * var(--tv-px));
@@ -2232,10 +1994,18 @@
     }
 }
 
-/* Flexbox gap fallback for older Smart TV browsers (Chromium < 84) */
-@supports not (gap: 1px) {
+/* Flexbox gap fallback for older Smart TV browsers (Chromium < 87 / Safari < 14.1) */
+@supports not (inset: 0) {
     .tv-brand-header > * + * {
         margin-left: calc(16 * var(--tv-px));
+    }
+
+    .tv-countdown-digits > * + * {
+        margin-left: calc(14 * var(--tv-px));
+    }
+
+    .tv-countdown-part > * + * {
+        margin-left: calc(6 * var(--tv-px));
     }
 
     .tv-slide-dots > * + * {
@@ -2251,9 +2021,6 @@
     .tv-slide-content,
     .tv-slide-content *,
     .tv-quote-stage,
-    .tv-arch-slide,
-    .tv-arch-img,
-    .tv-arch-dot.is-active::after,
     .tv-prayer-row-next::after,
     .tv-slide-dot.is-active::after,
     .tv-overlay {
@@ -2261,13 +2028,7 @@
         transition-duration: 0.01ms !important;
     }
 
-    .tv-arch-img {
-        width: 100%;
-        transform: none !important;
-    }
-
-    .tv-slide-dot.is-active::after,
-    .tv-arch-dot.is-active::after {
+    .tv-slide-dot.is-active::after {
         transform: scaleX(1) !important;
     }
 
@@ -2329,6 +2090,8 @@
 }
 
 .tv-debug-panel {
+    width: 92vw;
+    max-width: 26rem;
     width: min(26rem, 92vw);
     flex-direction: column;
     gap: 0.7rem;

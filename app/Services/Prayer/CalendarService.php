@@ -16,24 +16,33 @@ class CalendarService
         'muharam' => 1,
         'muharram' => 1,
         'safar' => 2,
+        'shafar' => 2,
         'rabiul awal' => 3,
         'rabiul awwal' => 3,
+        'rabi al-awwal' => 3,
         'rabiul akhir' => 4,
+        'rabiul tsani' => 4,
+        'rabi al-thani' => 4,
         'jumadil awal' => 5,
+        'jumadil awwal' => 5,
         'jumadil ula' => 5,
         'jumadil akhir' => 6,
         'jumadil akhirah' => 6,
+        'jumadil tsani' => 6,
         'rajab' => 7,
         'syaban' => 8,
-        'sya\'ban' => 8,
+        'shaban' => 8,
         'ramadhan' => 9,
         'ramadan' => 9,
+        'ramadlan' => 9,
         'syawal' => 10,
         'syawwal' => 10,
+        'shawwal' => 10,
         'dzulqadah' => 11,
         'dzulqodah' => 11,
         'dzulkaidah' => 11,
         'zulkaidah' => 11,
+        'zulqadah' => 11,
         'dzulhijjah' => 12,
         'dzulhijah' => 12,
         'zulhijjah' => 12,
@@ -71,17 +80,18 @@ class CalendarService
             ? [$currentYear, $currentYear + 1]
             : [$currentYear];
 
-        $syncedCount = 0;
+        $todayExact = null;
         foreach ($yearsToSync as $year) {
             try {
-                $syncedCount += $this->syncAnnualFromKhgt($mosque, $year);
+                $this->syncAnnualFromKhgt($mosque, $year);
             } catch (Throwable) {
                 // Fall through to today endpoint below if annual fetch fails
             }
         }
 
-        if ($syncedCount > 0) {
-            return $this->findExactCalendarDay($mosque, $localNow->format('Y-m-d'));
+        $todayExact = $this->findExactCalendarDay($mosque, $localNow->format('Y-m-d'));
+        if ($todayExact !== null && ! $this->isDummyFixture($todayExact)) {
+            return $todayExact;
         }
 
         $payload = $this->khgtClient->fetchTodayCalendar($mosque);
@@ -124,7 +134,10 @@ class CalendarService
                 continue;
             }
 
-            $monthNumber = self::MONTH_NUMBER_MAP[strtolower($monthName)] ?? 1;
+            $monthNumber = $this->resolveMonthNumber($monthName);
+            if ($monthNumber === null) {
+                continue;
+            }
             $calendarMode = is_string($month['calendar_mode'] ?? null) ? $month['calendar_mode'] : 'khgt_default';
             $apiSource = is_string($month['source'] ?? null) ? $month['source'] : 'official_database';
 
@@ -138,7 +151,7 @@ class CalendarService
                 $gMonthZero = isset($cell['gregorian_month']) ? (int) $cell['gregorian_month'] : -1;
                 $gYear = isset($cell['gregorian_year']) ? (int) $cell['gregorian_year'] : 0;
 
-                if ($hDay < 1 || $hDay > 30 || $gDay < 1 || $gDay > 31 || $gMonthZero < 0 || $gMonthZero > 11 || $gYear < 1900) {
+                if ($hDay < 1 || $hDay > 30 || $gDay < 1 || $gDay > 31 || $gMonthZero < 0 || $gMonthZero > 11 || $gYear < 1900 || ! checkdate($gMonthZero + 1, $gDay, $gYear)) {
                     continue;
                 }
 
@@ -195,13 +208,14 @@ class CalendarService
 
         $hijriInfo = is_array($data['hijri_date'] ?? null) ? $data['hijri_date'] : [];
         $monthName = is_string($hijriInfo['month'] ?? null) ? $hijriInfo['month'] : null;
-        $monthNumber = $monthName !== null
-            ? (self::MONTH_NUMBER_MAP[strtolower(trim($monthName))] ?? 1)
-            : 1;
+        $monthNumber = $monthName !== null ? ($this->resolveMonthNumber($monthName) ?? 1) : 1;
+        $hijriYear = is_numeric($hijriInfo['year'] ?? null)
+            ? (int) $hijriInfo['year']
+            : (int) round(((int) substr($data['query_date'], 0, 4) - 621.5643) / 0.970224);
 
         $formatted = is_string($data['hijri_formatted'] ?? null)
             ? $data['hijri_formatted']
-            : trim(($hijriInfo['day'] ?? '').' '.($monthName ?? '').' '.($hijriInfo['year'] ?? '').' H');
+            : trim(($hijriInfo['day'] ?? '').' '.($monthName ?? '').' '.$hijriYear.' H');
 
         return CalendarDay::query()->updateOrCreate(
             [
@@ -213,7 +227,7 @@ class CalendarService
                 'hijri_date' => $formatted,
                 'hijri_day' => is_numeric($hijriInfo['day'] ?? null) ? (int) $hijriInfo['day'] : null,
                 'hijri_month_name' => $monthName,
-                'hijri_year' => is_numeric($hijriInfo['year'] ?? null) ? (int) $hijriInfo['year'] : 1448,
+                'hijri_year' => $hijriYear,
                 'hijri_month' => $monthNumber,
                 'source_payload' => $payload,
                 'verified_at' => now()->utc(),
@@ -332,7 +346,7 @@ class CalendarService
         }
 
         $dayDiff = (int) CarbonImmutable::parse($anchorDateStr)->diffInDays(CarbonImmutable::parse($targetDate), false);
-        if ($dayDiff <= 0 || $dayDiff > 30) {
+        if ($dayDiff <= 0 || $dayDiff > 366) {
             return (string) $anchorDay->hijri_date;
         }
 
@@ -364,7 +378,7 @@ class CalendarService
         $tomorrowDateStr = CarbonImmutable::parse($todayDate)->addDay()->format('Y-m-d');
         $dayDiff = (int) CarbonImmutable::parse($anchorDateStr)->diffInDays(CarbonImmutable::parse($tomorrowDateStr), false);
 
-        if ($dayDiff > 0 && $dayDiff <= 31) {
+        if ($dayDiff > 0 && $dayDiff <= 367) {
             return $this->advanceHijriDate($todayDay, $dayDiff);
         }
 
@@ -431,6 +445,15 @@ class CalendarService
         }
 
         return "{$day} {$monthName} {$year} H";
+    }
+
+    private function resolveMonthNumber(string $monthName): ?int
+    {
+        $normalized = strtolower(trim($monthName));
+        $normalized = str_replace(["'", '’', '`', '‘'], '', $normalized);
+        $normalized = (string) (preg_replace('/\s+/', ' ', $normalized) ?? $normalized);
+
+        return self::MONTH_NUMBER_MAP[$normalized] ?? null;
     }
 
     private function sanitizeHijriDisplay(?string $value): ?string

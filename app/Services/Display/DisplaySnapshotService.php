@@ -21,8 +21,8 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Media\MediaProcessingService;
 use App\Services\Prayer\CalendarService;
+use App\Services\Prayer\KhgtDailySyncService;
 use App\Services\Prayer\PrayerModeResolver;
-use App\Services\Weather\WeatherService;
 use App\Support\Clock;
 use App\Support\IdrFormatter;
 use App\Support\MosqueTimezone;
@@ -38,7 +38,7 @@ class DisplaySnapshotService
         private readonly CalendarService $calendarService,
         private readonly PrayerModeResolver $prayerModeResolver,
         private readonly MediaProcessingService $mediaService,
-        private readonly WeatherService $weatherService,
+        private readonly KhgtDailySyncService $khgtDailySync,
         private readonly AuditLogService $audit,
         private readonly Clock $clock,
     ) {}
@@ -46,12 +46,14 @@ class DisplaySnapshotService
     public function publish(Mosque $mosque, ?User $actor = null): DisplaySnapshot
     {
         $now = $this->clock->now();
-        $payload = $this->assemblePayload($mosque, $now);
 
-        $snapshot = DB::transaction(function () use ($mosque, $payload, $actor, $now): DisplaySnapshot {
+        $snapshot = DB::transaction(function () use ($mosque, $actor, $now): DisplaySnapshot {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
+
+            $payload = $this->assemblePayload($mosque, $now);
+
             $maxVersion = (int) DisplaySnapshot::query()
                 ->forMosque($mosque->id)
-                ->lockForUpdate()
                 ->max('version');
 
             DisplaySnapshot::query()
@@ -88,7 +90,10 @@ class DisplaySnapshotService
             ],
         );
 
-        event(new DisplaySnapshotPublished($mosque->id, $snapshot->id, $snapshot->version));
+        $broadcastDriver = (string) config('broadcasting.default', 'null');
+        if (! in_array($broadcastDriver, ['null', 'log', ''], true)) {
+            event(new DisplaySnapshotPublished($mosque->id, $snapshot->id, $snapshot->version, $now->toIso8601String()));
+        }
 
         $this->cacheSnapshotMeta($mosque, $snapshot);
 
@@ -107,6 +112,8 @@ class DisplaySnapshotService
     public function currentVersionMeta(Mosque $mosque, ?CarbonInterface $nowUtc = null): array
     {
         $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : $this->clock->now();
+        $mosque->loadMissing('prayerRule');
+        $this->khgtDailySync->triggerAfterResponseIfDue($mosque, $now);
         $cacheKey = $this->snapshotMetaCacheKey($mosque->id);
 
         /** @var array<string, mixed>|null $meta */
@@ -151,6 +158,7 @@ class DisplaySnapshotService
     {
         $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : $this->clock->now();
         $mosque->loadMissing(['prayerRule', 'displaySetting']);
+        $this->khgtDailySync->triggerAfterResponseIfDue($mosque, $now);
 
         $snapshot = DisplaySnapshot::query()
             ->forMosque($mosque->id)
@@ -178,8 +186,10 @@ class DisplaySnapshotService
         $payload['prayer_state'] = $dynamic['prayer_state'];
         $payload['emergency_override'] = $dynamic['emergency_override'];
 
-        // Ensure mosque arch image gallery and prayer location label always resolve against the live request host
+        // Ensure mosque logo SVG, arch image gallery, and prayer location label always resolve against the live request host
         $payload['mosque']['location_label'] = $this->resolveLocationLabel($mosque);
+        $payload['mosque']['logo_media_id'] = null;
+        $payload['mosque']['logo_url'] = asset('assets/svg/logo-masjid.svg');
         $archMediaId = $payload['mosque']['arch_image_media_id']
             ?? $payload['display_settings']['arch_image_media_id']
             ?? null;
@@ -194,13 +204,25 @@ class DisplaySnapshotService
             $payload['mosque']['arch_image_urls'] = [$resolvedArchUrl];
         }
 
-        // Dynamically re-sign approved non-receipt media URLs so they never expire after 120 minutes
-        $payload = $this->resignPayloadMediaUrls($mosque, $payload);
-
-        // Ensure left-column cash widget and live 5-minute cached weather are always fresh
+        // Ensure left-column cash widget is always fresh
         $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $payload['cash_widget'] = $this->buildCashWidgetPayload($mosque, $now, $tz);
-        $payload['weather'] = $this->weatherService->resolveForMosque($mosque, $payload['display_settings'], $now);
+        unset($payload['weather']);
+
+        // Keep running texts in sync with intraday starts_at / ends_at windows
+        $payload['running_text'] = RunningText::query()
+            ->forMosque($mosque->id)
+            ->activeAt($now)
+            ->orderBy('position')
+            ->orderByDesc('priority')
+            ->get()
+            ->map(fn (RunningText $rt): array => [
+                'id' => $rt->id,
+                'text' => $rt->text,
+                'priority' => $rt->priority,
+                'position' => $rt->position,
+            ])
+            ->all();
 
         // If the local calendar day has rolled over since the snapshot was generated,
         // refresh the playlist dynamically so date-gated slides activate on time
@@ -211,6 +233,9 @@ class DisplaySnapshotService
         if ($generatedLocalDate !== $todayLocalDate) {
             $payload['playlist'] = $this->playlistResolver->resolve($mosque, $payload['display_settings'], $now);
         }
+
+        // Dynamically re-sign approved non-receipt media URLs (aligned to hourly bucket)
+        $payload = $this->resignPayloadMediaUrls($mosque, $payload);
 
         // Ensure UI labels always match the active display_language
         $displayLang = (string) ($payload['display_settings']['display_language'] ?? $mosque->display_language ?? 'id');
@@ -302,10 +327,8 @@ class DisplaySnapshotService
                 'short_address' => $mosque->short_address,
                 'location_label' => $this->resolveLocationLabel($mosque),
                 'contact' => $mosque->show_contact_on_tv ? $mosque->contact_phone : null,
-                'logo_media_id' => $mosque->logo?->isApproved() ? $mosque->logo->id : null,
-                'logo_url' => $mosque->logo?->isApproved()
-                    ? $this->mediaService->signedTvUrl($mosque->logo, 'tv')
-                    : null,
+                'logo_media_id' => null,
+                'logo_url' => asset('assets/svg/logo-masjid.svg'),
                 'arch_image_media_id' => $archAsset?->id,
                 'arch_image_url' => $resolvedArchUrl,
                 'arch_image_urls' => $archAsset !== null ? [$resolvedArchUrl] : $defaultArchUrls,
@@ -316,7 +339,6 @@ class DisplaySnapshotService
             'prayer_schedule' => $dynamic['prayer_schedule'],
             'prayer_state' => $dynamic['prayer_state'],
             'cash_widget' => $this->buildCashWidgetPayload($mosque, $nowUtc, $tz),
-            'weather' => $this->weatherService->resolveForMosque($mosque, $displaySettings, $nowUtc),
             'playlist' => $playlist,
             'running_text' => $runningTexts,
             'emergency_override' => $dynamic['emergency_override'],
@@ -360,6 +382,12 @@ class DisplaySnapshotService
         $summaries = FinanceAnnualSummary::query()
             ->forMosque($mosque->id)
             ->where('show_on_tv', true)
+            ->where(function ($q) use ($currentYear, $currentMonth): void {
+                $q->where('year', '<', $currentYear)
+                    ->orWhere(function ($sub) use ($currentYear, $currentMonth): void {
+                        $sub->where('year', $currentYear)->where('month', '<=', $currentMonth);
+                    });
+            })
             ->orderByDesc('year')
             ->orderByDesc('month')
             ->limit(12)
@@ -388,61 +416,58 @@ class DisplaySnapshotService
 
         $report = FinanceReport::query()
             ->forMosque($mosque->id)
+            ->with('fundAccount')
             ->where('status', 'published')
             ->whereNotNull('approved_at')
             ->orderByDesc('published_at')
             ->first();
 
-        if ($report !== null) {
+        if ($report !== null && ($report->fund_account_id === null || $report->fundAccount?->show_on_tv === true)) {
             $baseQuery = FinanceEntry::query()
                 ->forMosque($mosque->id)
                 ->where('status', FinanceEntryStatus::Posted->value)
-                ->when($report->fund_account_id !== null, fn ($q) => $q->where('fund_account_id', $report->fund_account_id));
+                ->when(
+                    $report->fund_account_id !== null,
+                    fn ($q) => $q->where('fund_account_id', $report->fund_account_id),
+                    fn ($q) => $q->whereHas('fundAccount', fn ($acc) => $acc->where('show_on_tv', true))
+                );
 
             $rangeStartUtc = CarbonImmutable::parse($report->period_start->format('Y-m-d'), $tz)->startOfDay()->utc();
             $reportEndLocal = CarbonImmutable::parse($report->period_end->format('Y-m-d'), $tz)->endOfDay();
             $todayEndLocal = $localToday->endOfDay();
             $rangeEndUtc = ($todayEndLocal->gt($reportEndLocal) ? $todayEndLocal : $reportEndLocal)->utc();
 
-            $openingTotal = '0.00';
-            $priorRows = (clone $baseQuery)
+            $priorTotals = (clone $baseQuery)
                 ->where('occurred_at', '<', $rangeStartUtc)
                 ->whereIn('entry_type', [
                     FinanceEntryType::OpeningBalance->value,
                     FinanceEntryType::Income->value,
                     FinanceEntryType::Expense->value,
                 ])
-                ->get(['entry_type', 'amount']);
+                ->selectRaw('entry_type, COALESCE(SUM(amount), 0) as total_amount')
+                ->groupBy('entry_type')
+                ->pluck('total_amount', 'entry_type');
 
-            foreach ($priorRows as $row) {
-                if ($row->entry_type === FinanceEntryType::Expense) {
-                    $openingTotal = bcsub($openingTotal, (string) $row->amount, 2);
-                } else {
-                    $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
-                }
-            }
+            $openingTotal = bcsub(
+                bcadd((string) ($priorTotals[FinanceEntryType::OpeningBalance->value] ?? '0.00'), (string) ($priorTotals[FinanceEntryType::Income->value] ?? '0.00'), 2),
+                (string) ($priorTotals[FinanceEntryType::Expense->value] ?? '0.00'),
+                2
+            );
 
-            $incomeTotal = '0.00';
-            $expenseTotal = '0.00';
-            $periodRows = (clone $baseQuery)
+            $periodTotals = (clone $baseQuery)
                 ->whereBetween('occurred_at', [$rangeStartUtc, $rangeEndUtc])
                 ->whereIn('entry_type', [
                     FinanceEntryType::OpeningBalance->value,
                     FinanceEntryType::Income->value,
                     FinanceEntryType::Expense->value,
                 ])
-                ->get(['entry_type', 'amount']);
+                ->selectRaw('entry_type, COALESCE(SUM(amount), 0) as total_amount')
+                ->groupBy('entry_type')
+                ->pluck('total_amount', 'entry_type');
 
-            foreach ($periodRows as $row) {
-                if ($row->entry_type === FinanceEntryType::OpeningBalance) {
-                    $openingTotal = bcadd($openingTotal, (string) $row->amount, 2);
-                } elseif ($row->entry_type === FinanceEntryType::Income) {
-                    $incomeTotal = bcadd($incomeTotal, (string) $row->amount, 2);
-                } elseif ($row->entry_type === FinanceEntryType::Expense) {
-                    $expenseTotal = bcadd($expenseTotal, (string) $row->amount, 2);
-                }
-            }
-
+            $openingTotal = bcadd($openingTotal, (string) ($periodTotals[FinanceEntryType::OpeningBalance->value] ?? '0.00'), 2);
+            $incomeTotal = bcadd((string) ($periodTotals[FinanceEntryType::Income->value] ?? '0.00'), '0.00', 2);
+            $expenseTotal = bcadd((string) ($periodTotals[FinanceEntryType::Expense->value] ?? '0.00'), '0.00', 2);
             $closingTotal = bcsub(bcadd($openingTotal, $incomeTotal, 2), $expenseTotal, 2);
 
             return [
@@ -475,7 +500,7 @@ class DisplaySnapshotService
     private function resolveRealtimeContext(Mosque $mosque, CarbonImmutable $nowUtc): array
     {
         $rule = $mosque->prayerRule ?? new PrayerRule(PrayerRule::defaultAttributes());
-        $tz = $rule->timezone ?: $mosque->timezone;
+        $tz = $rule->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $localNow = $nowUtc->setTimezone($tz);
         $todayStr = $localNow->format('Y-m-d');
         $tomorrowStr = $localNow->addDay()->format('Y-m-d');
@@ -500,8 +525,12 @@ class DisplaySnapshotService
                 ->first()
             : null;
 
+        $jumuahWindow = $localNow->dayOfWeekIso === 5
+            ? $this->prayerModeResolver->resolveJumuahWindow($rule, $todaySchedule, $fridaySchedule)
+            : null;
+
         $suppressDzuhurToday = false;
-        if ($fridaySchedule !== null && $todaySchedule?->dzuhur_at_utc !== null) {
+        if ($jumuahWindow !== null && $todaySchedule?->dzuhur_at_utc !== null) {
             $suppressionStart = MosqueTimezone::localDateTimeToUtc(
                 $todayStr,
                 $rule->friday_suppression_start ?: '11:00',
@@ -554,7 +583,14 @@ class DisplaySnapshotService
                     'show_dim_clock' => $rule->show_dim_clock,
                     'enabled_audio' => $rule->enabled_audio,
                     'suppress_dzuhur_today' => $suppressDzuhurToday,
+                    'jumuah' => $jumuahWindow !== null ? [
+                        'khutbah_starts_at' => $jumuahWindow['khutbah_starts_at']->toIso8601String(),
+                        'prayer_starts_at' => $jumuahWindow['prayer_starts_at']->toIso8601String(),
+                        'dim_minutes' => $jumuahWindow['dim_minutes'],
+                    ] : null,
                 ],
+                'mosque_id' => $mosque->id,
+                'tomorrow_subuh_at_utc' => $tomorrowSchedule?->subuh_at_utc?->utc()->toIso8601String(),
             ]
             : [
                 'local_date' => $todayStr,
@@ -684,15 +720,22 @@ class DisplaySnapshotService
             }
         }
 
-        foreach ($payload['playlist'] ?? [] as $idx => $slide) {
+        $cleanPlaylist = [];
+        foreach ($payload['playlist'] ?? [] as $slide) {
             $data = $slide['data'] ?? [];
             if (is_string($data['media_id'] ?? null) && $data['media_id'] !== '') {
-                $payload['playlist'][$idx]['data']['media_url'] = $signUrl($data['media_id']);
+                $signedMediaUrl = $signUrl($data['media_id']);
+                if ($signedMediaUrl === null && ($slide['type'] ?? '') === 'gallery') {
+                    continue;
+                }
+                $slide['data']['media_url'] = $signedMediaUrl;
             }
             if (is_string($data['poster_media_id'] ?? null) && $data['poster_media_id'] !== '') {
-                $payload['playlist'][$idx]['data']['poster_url'] = $signUrl($data['poster_media_id']);
+                $slide['data']['poster_url'] = $signUrl($data['poster_media_id']);
             }
+            $cleanPlaylist[] = $slide;
         }
+        $payload['playlist'] = $cleanPlaylist;
 
         return $payload;
     }

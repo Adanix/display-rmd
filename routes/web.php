@@ -28,6 +28,7 @@ use App\Http\Controllers\Tv\PairingController;
 use App\Http\Controllers\Tv\PlayerController;
 use App\Http\Controllers\Tv\PublicDisplayController;
 use App\Http\Controllers\Tv\TvMediaController;
+use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -41,6 +42,7 @@ $statelessWebMiddleware = [
     StartSession::class,
     ShareErrorsFromSession::class,
     PreventRequestForgery::class,
+    SetLocaleMiddleware::class,
 ];
 
 // Public TV Display directly at root (no pairing code required, stateless so admin cookies are never overwritten)
@@ -58,6 +60,7 @@ Route::prefix('display')
             ->middleware('throttle:60,1')
             ->name('snapshot');
         Route::get('/media/{media}/{variant?}', [TvMediaController::class, 'showSigned'])
+            ->middleware('throttle:display-media')
             ->name('media.show');
     });
 
@@ -69,7 +72,9 @@ Route::prefix('booking-serambi')->name('serambi-booking.')->group(function (): v
     Route::post('/', [PublicSerambiBookingController::class, 'store'])
         ->middleware('throttle:public-booking')
         ->name('store');
-    Route::get('/konfirmasi/{bookingCode}', [PublicSerambiBookingController::class, 'confirmation'])->name('confirmation');
+    Route::get('/konfirmasi/{bookingCode}', [PublicSerambiBookingController::class, 'confirmation'])
+        ->middleware('throttle:30,1')
+        ->name('confirmation');
 });
 
 // Guest authentication routes (No self-registration per PRD 16.1)
@@ -157,16 +162,19 @@ Route::prefix('admin')
             ->middleware('permission:prayer.view')
             ->name('prayer.schedule.index');
         Route::post('/prayer/schedule/sync', [PrayerScheduleController::class, 'sync'])
-            ->middleware('permission:prayer.manage')
+            ->middleware(['permission:prayer.manage', 'throttle:khgt-sync'])
             ->name('prayer.schedule.sync');
         Route::post('/prayer/schedule/{date}/override', [PrayerScheduleController::class, 'override'])
+            ->where('date', '\d{4}-\d{2}-\d{2}')
             ->middleware('permission:prayer.override')
             ->name('prayer.schedule.override');
 
         Route::middleware('permission:prayer.manage')->group(function (): void {
             Route::get('/prayer/settings', [PrayerSettingsController::class, 'edit'])->name('prayer.settings.edit');
             Route::put('/prayer/settings', [PrayerSettingsController::class, 'update'])->name('prayer.settings.update');
-            Route::post('/prayer/settings/search-location', [PrayerSettingsController::class, 'searchLocation'])->name('prayer.settings.search-location');
+            Route::post('/prayer/settings/search-location', [PrayerSettingsController::class, 'searchLocation'])
+                ->middleware('throttle:khgt-sync')
+                ->name('prayer.settings.search-location');
         });
 
         // Friday Schedule (Imam & Khatib, Muadzin opsional, Tanggal)
@@ -241,7 +249,7 @@ Route::prefix('admin')
             });
 
             Route::get('/reports', [FinanceReportController::class, 'index'])
-                ->middleware('permission:finance.view_aggregate')
+                ->middleware('permission:finance.view_aggregate|finance.report')
                 ->name('reports.index');
             Route::middleware('permission:finance.report')->group(function (): void {
                 Route::post('/reports', [FinanceReportController::class, 'store'])->name('reports.store');
@@ -266,13 +274,17 @@ Route::prefix('admin')
 
         // Seasonal Programs: Ramadan (Tarawih, Kuliah Subuh, Buka Bersama Jumat)
         Route::get('/ramadan', [RamadanController::class, 'index'])
-            ->middleware('permission:program.view')
+            ->middleware('permission:program.view|program.manage')
             ->name('ramadan.index');
         Route::middleware('permission:program.manage')->group(function (): void {
             Route::post('/ramadan/seasons', [RamadanController::class, 'storeSeason'])->name('ramadan.seasons.store');
-            Route::post('/ramadan/seasons/sync-khgt', [RamadanController::class, 'syncSeasonFromKhgt'])->name('ramadan.seasons.sync-khgt');
+            Route::post('/ramadan/seasons/sync-khgt', [RamadanController::class, 'syncSeasonFromKhgt'])
+                ->middleware('throttle:khgt-sync')
+                ->name('ramadan.seasons.sync-khgt');
             Route::put('/ramadan/seasons/{season}', [RamadanController::class, 'updateSeason'])->name('ramadan.seasons.update');
-            Route::post('/ramadan/seasons/{season}/resync-khgt', [RamadanController::class, 'resyncSeasonFromKhgt'])->name('ramadan.seasons.resync-khgt');
+            Route::post('/ramadan/seasons/{season}/resync-khgt', [RamadanController::class, 'resyncSeasonFromKhgt'])
+                ->middleware('throttle:khgt-sync')
+                ->name('ramadan.seasons.resync-khgt');
             Route::put('/ramadan/seasons/{season}/tarawih', [RamadanController::class, 'saveTarawihBulk'])->name('ramadan.tarawih.save');
             Route::put('/ramadan/seasons/{season}/kuliah-subuh', [RamadanController::class, 'saveKuliahSubuhBulk'])->name('ramadan.kuliah-subuh.save');
             Route::put('/ramadan/seasons/{season}/buka-bersama', [RamadanController::class, 'saveBukaBersamaBulk'])->name('ramadan.buka-bersama.save');
@@ -280,10 +292,10 @@ Route::prefix('admin')
 
         // TV Devices
         Route::get('/devices', [DeviceController::class, 'index'])
-            ->middleware('permission:device.view')
+            ->middleware('permission:device.view|device.manage')
             ->name('devices.index');
         Route::post('/devices/pairing-codes', [DeviceController::class, 'createPairingCode'])
-            ->middleware('permission:device.manage')
+            ->middleware('permission:device.pair|device.manage')
             ->name('devices.pairing-codes.store');
         Route::put('/devices/{device}', [DeviceController::class, 'update'])
             ->middleware('permission:device.manage')
@@ -300,7 +312,7 @@ Route::prefix('admin')
         });
 
         Route::get('/mosque-profile', [MosqueProfileController::class, 'edit'])
-            ->middleware('permission:mosque.view')
+            ->middleware('permission:mosque.view|mosque.manage')
             ->name('mosque-profile.edit');
         Route::put('/mosque-profile', [MosqueProfileController::class, 'update'])
             ->middleware('permission:mosque.manage')

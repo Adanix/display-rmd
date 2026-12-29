@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class SystemHealthService
@@ -29,8 +30,9 @@ class SystemHealthService
 
         $cacheHealthy = true;
         try {
-            Cache::put('mdis_health_probe', 'ok', 10);
-            $cacheHealthy = Cache::get('mdis_health_probe') === 'ok';
+            $probeKey = 'mdis_health_probe:'.$mosque->id;
+            Cache::put($probeKey, 'ok', 10);
+            $cacheHealthy = Cache::get($probeKey) === 'ok';
         } catch (Throwable) {
             $cacheHealthy = false;
         }
@@ -38,68 +40,86 @@ class SystemHealthService
         $storageHealthy = true;
         try {
             $disk = (string) config('masjid.media.disk', 'local');
-            Storage::disk($disk)->exists('.health_check');
+            $storage = Storage::disk($disk);
+            $probePath = '.health_probe_'.Str::random(8);
+            $wrote = $storage->put($probePath, 'ok');
+            $readOk = $wrote && $storage->get($probePath) === 'ok';
+            $storage->delete($probePath);
+            $storageHealthy = $readOk;
         } catch (Throwable) {
             $storageHealthy = false;
         }
 
-        $failedJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
-        $pendingJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
-
-        $lastSuccessSync = IntegrationSyncLog::query()
-            ->forMosque($mosque->id)
-            ->where('provider', 'khgt')
-            ->where('status', 'success')
-            ->orderByDesc('completed_at')
-            ->first();
-
-        $lastFailedSync = IntegrationSyncLog::query()
-            ->forMosque($mosque->id)
-            ->where('provider', 'khgt')
-            ->where('status', 'failed')
-            ->orderByDesc('started_at')
-            ->first();
-
-        $tz = $mosque->prayerRule?->timezone ?: $mosque->timezone;
-        $todayLocal = now($tz)->format('Y-m-d');
-
-        $todayVerified = PrayerSchedule::query()
-            ->forMosque($mosque->id)
-            ->whereDate('local_date', $todayLocal)
-            ->currentVerified()
-            ->exists();
-
-        $coverageEnd = PrayerSchedule::query()
-            ->forMosque($mosque->id)
-            ->currentVerified()
-            ->whereDate('local_date', '>=', $todayLocal)
-            ->max('local_date');
-
-        $activeOverrides = PrayerSchedule::query()
-            ->forMosque($mosque->id)
-            ->where('is_current', true)
-            ->where('is_manual_override', true)
-            ->whereDate('local_date', '>=', $todayLocal)
-            ->count();
-
-        $devices = TvDevice::query()->forMosque($mosque->id)->get();
+        $failedJobs = 0;
+        $pendingJobs = 0;
+        $lastSuccessSync = null;
+        $lastFailedSync = null;
+        $todayVerified = false;
+        $coverageEnd = null;
+        $activeOverrides = 0;
         $deviceCounts = [
             'online' => 0,
             'degraded' => 0,
             'offline' => 0,
             'revoked' => 0,
-            'total' => $devices->count(),
+            'total' => 0,
         ];
 
-        foreach ($devices as $device) {
-            $computed = $device->computedStatus();
-            match ($computed) {
-                DeviceStatus::Online => $deviceCounts['online']++,
-                DeviceStatus::Degraded => $deviceCounts['degraded']++,
-                DeviceStatus::Offline, DeviceStatus::PairingPending => $deviceCounts['offline']++,
-                DeviceStatus::Revoked => $deviceCounts['revoked']++,
-            };
+        if ($dbHealthy) {
+            $failedJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
+            $pendingJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
+
+            $lastSuccessSync = IntegrationSyncLog::query()
+                ->forMosque($mosque->id)
+                ->where('provider', 'khgt')
+                ->where('status', 'success')
+                ->orderByDesc('completed_at')
+                ->first();
+
+            $lastFailedSync = IntegrationSyncLog::query()
+                ->forMosque($mosque->id)
+                ->where('provider', 'khgt')
+                ->where('status', 'failed')
+                ->orderByDesc('started_at')
+                ->first();
+
+            $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+            $todayLocal = now($tz)->format('Y-m-d');
+
+            $todayVerified = PrayerSchedule::query()
+                ->forMosque($mosque->id)
+                ->whereDate('local_date', $todayLocal)
+                ->currentVerified()
+                ->exists();
+
+            $coverageEnd = PrayerSchedule::query()
+                ->forMosque($mosque->id)
+                ->currentVerified()
+                ->whereDate('local_date', '>=', $todayLocal)
+                ->max('local_date');
+
+            $activeOverrides = PrayerSchedule::query()
+                ->forMosque($mosque->id)
+                ->where('is_current', true)
+                ->where('is_manual_override', true)
+                ->whereDate('local_date', '>=', $todayLocal)
+                ->count();
+
+            $devices = TvDevice::query()->forMosque($mosque->id)->get();
+            $deviceCounts['total'] = $devices->count();
+
+            foreach ($devices as $device) {
+                $computed = $device->computedStatus();
+                match ($computed) {
+                    DeviceStatus::Online => $deviceCounts['online']++,
+                    DeviceStatus::Degraded => $deviceCounts['degraded']++,
+                    DeviceStatus::Offline, DeviceStatus::PairingPending => $deviceCounts['offline']++,
+                    DeviceStatus::Revoked => $deviceCounts['revoked']++,
+                };
+            }
         }
+
+        $activeDeviceCount = $deviceCounts['total'] - $deviceCounts['revoked'];
 
         $issues = [];
         if (! $dbHealthy) {
@@ -109,23 +129,23 @@ class SystemHealthService
             $issues[] = 'Layanan cache tidak merespons.';
         }
         if (! $storageHealthy) {
-            $issues[] = 'Penyimpanan media tidak dapat diakses.';
+            $issues[] = 'Penyimpanan media tidak dapat ditulis/diakses.';
         }
-        if (! $todayVerified) {
+        if ($dbHealthy && ! $todayVerified) {
             $issues[] = __('masjid.messages.stale_schedule');
         }
         if ($failedJobs > 0) {
             $issues[] = "Terdapat {$failedJobs} antrean pekerjaan gagal.";
         }
-        if ($deviceCounts['total'] > 0 && $deviceCounts['online'] === 0 && $deviceCounts['degraded'] === 0) {
-            $issues[] = 'Semua perangkat TV sedang offline.';
+        if ($activeDeviceCount > 0 && $deviceCounts['online'] === 0 && $deviceCounts['degraded'] === 0) {
+            $issues[] = 'Semua perangkat TV aktif sedang offline.';
         }
 
         return [
             'overall' => $issues === [] ? 'healthy' : 'warning',
             'issues' => $issues,
             'app_version' => (string) config('masjid.app_version', '1.0.0'),
-            'php_version' => PHP_VERSION,
+            'php_version' => PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
             'laravel_version' => app()->version(),
             'services' => [
                 'database' => $dbHealthy,

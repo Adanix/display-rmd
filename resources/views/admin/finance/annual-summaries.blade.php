@@ -263,6 +263,26 @@
                     @if ($summary->notes)
                         <p class="text-xs text-[var(--color-ink-muted)]">{{ $summary->notes }}</p>
                     @endif
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                        <form method="POST" action="{{ route('admin.finance.annual-summaries.toggle', $summary) }}">
+                            @csrf
+                            <x-ui.button type="submit" size="sm" variant="secondary">
+                                {{ $summary->show_on_tv ? __('masjid.actions.hide') : __('masjid.actions.show') }}
+                            </x-ui.button>
+                        </form>
+                        <form
+                            method="POST"
+                            action="{{ route('admin.finance.annual-summaries.destroy', $summary) }}"
+                            data-confirm-title="Hapus Rekap Saldo?"
+                            data-confirm-message="Hapus rekap saldo untuk periode {{ $summary->periodLabel() }}?"
+                            data-confirm-button="Ya, Hapus"
+                            data-confirm-tone="danger"
+                        >
+                            @csrf
+                            @method('DELETE')
+                            <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.delete') }}</x-ui.button>
+                        </form>
+                    </div>
                 </div>
             @endforeach
         </x-slot:mobile>

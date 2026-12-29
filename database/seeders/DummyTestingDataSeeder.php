@@ -47,8 +47,8 @@ class DummyTestingDataSeeder extends Seeder
 
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new RuntimeException('DummyTestingDataSeeder dilarang dijalankan di environment production.');
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('DummyTestingDataSeeder hanya boleh dijalankan di environment local atau testing.');
         }
 
         $this->call(RbacSeeder::class);
@@ -97,9 +97,6 @@ class DummyTestingDataSeeder extends Seeder
         $displaySettings['hide_cursor_kiosk'] = true;
         $displaySettings['left_quotes'] = DisplaySetting::DEFAULT_QUOTES;
         $displaySettings['quote_rotation_seconds'] = 15;
-        $displaySettings['weather_enabled'] = true;
-        $displaySettings['weather_provider'] = 'auto';
-        $displaySettings['weather_bmkg_adm4'] = '34.02.08.2003';
         foreach (DisplaySetting::SLIDE_TYPES as $type) {
             $displaySettings['enabled_slide_types'][$type] = true;
         }
@@ -138,11 +135,19 @@ class DummyTestingDataSeeder extends Seeder
                 'show_on_tv' => true,
             ]);
 
-        // 5. Relevant Bespoke Media Assets (logo & mosque posters)
+        // 5. Relevant Bespoke Media Assets (mosque posters; mosque logo uses public/assets/svg/logo-masjid.svg)
         $assets = $this->seedMediaAssets($mosque, $superAdmin);
-        if ($assets['logo'] !== null) {
-            $mosque->update(['logo_media_id' => $assets['logo']->id]);
+        if ($mosque->logo_media_id !== null) {
+            $mosque->update(['logo_media_id' => null]);
         }
+        MediaAsset::query()
+            ->forMosque($mosque->id)
+            ->where('kind', 'logo')
+            ->whereIn('title', [
+                "Logo Masjid Ad-Da'wah Pepe Tegal",
+                'Logo Masjid Al-Ikhlas Karangkajen',
+            ])
+            ->delete();
 
         // 6. Prayer Schedules (30 days starting today) & Hijri Calendar
         $this->seedPrayerSchedulesAndCalendar($mosque, $todayLocal, $tz, $superAdmin);
@@ -225,14 +230,6 @@ class DummyTestingDataSeeder extends Seeder
         $assetDir = database_path('seeders/assets');
 
         $specs = [
-            'logo' => [
-                'file' => 'logo-masjid-ad-dawah.png',
-                'title' => "Logo Masjid Ad-Da'wah Pepe Tegal",
-                'legacy_titles' => ['Logo Masjid Al-Ikhlas Karangkajen'],
-                'kind' => 'logo',
-                'crop' => 'contain',
-                'gallery' => false,
-            ],
             'kajian_ahad_3x4' => [
                 'file' => 'poster-kajian-ahad-pagi-3x4.jpg',
                 'title' => 'Poster 3:4 — Kajian Ahad Pagi Rutin',

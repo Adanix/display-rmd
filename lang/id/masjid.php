@@ -46,7 +46,7 @@ return [
     'prayers' => [
         'imsak' => 'Imsak',
         'subuh' => 'Subuh',
-        'syuruq' => 'Syuruq',
+        'syuruq' => 'Terbit',
         'dhuha' => 'Dhuha',
         'dzuhur' => 'Dzuhur',
         'ashar' => 'Ashar',
@@ -344,7 +344,6 @@ return [
         'cash_balance_title' => 'Saldo kas masjid',
         'cash_as_of_prefix' => 'Per',
         'cash_income_period' => 'Pemasukan bulan ini',
-        'weather_humidity' => 'Kelembapan',
         'current_badge' => 'SEKARANG',
         'next_badge' => 'BERIKUTNYA',
         'towards' => 'Menuju',

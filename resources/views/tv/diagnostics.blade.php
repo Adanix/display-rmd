@@ -57,14 +57,18 @@
 
     <script>
         (async function () {
+            var appVersion = @js((string) config('masjid.app_version', '1.0.0'));
+            var lastSnapshotVersion = @js((string) ($device->last_snapshot_version ?? '-'));
+            var heartbeatUrl = @js(route('tv.api.heartbeat'));
+
             var resEl = document.getElementById('diagResolution');
             if (resEl) {
-                resEl.textContent = 'v{{ config('masjid.app_version', '1.0.0') }} · ' + window.innerWidth + 'x' + window.innerHeight + ' (' + window.screen.width + 'x' + window.screen.height + ')';
+                resEl.textContent = 'v' + appVersion + ' · ' + window.innerWidth + 'x' + window.innerHeight + ' (' + window.screen.width + 'x' + window.screen.height + ')';
             }
 
             var netEl = document.getElementById('diagNetwork');
             if (netEl) {
-                netEl.textContent = (navigator.onLine ? 'Terhubung' : 'Terputus') + ' · Versi: {{ $device->last_snapshot_version ?? '-' }}';
+                netEl.textContent = (navigator.onLine ? 'Terhubung' : 'Terputus') + ' · Versi: ' + lastSnapshotVersion;
             }
 
             if (navigator.storage && navigator.storage.estimate) {
@@ -102,14 +106,14 @@
                             osc.stop(t0 + 0.18);
                         });
 
-                        await fetch('{{ route('tv.api.heartbeat') }}', {
+                        await fetch(heartbeatUrl, {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                             body: JSON.stringify({
                                 audio_unlocked: true,
                                 resolution: window.screen.width + 'x' + window.screen.height,
-                                app_version: '{{ config('masjid.app_version', '1.0.0') }}'
+                                app_version: appVersion
                             })
                         });
                         if (res) res.textContent = 'Audio berhasil diuji dan diaktifkan pada perangkat ini.';

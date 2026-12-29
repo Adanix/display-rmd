@@ -5,15 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('masjid.app_name'))</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/svg/logo-masjid.svg') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-[var(--color-canvas)] text-[var(--color-ink-primary)] min-h-svh flex flex-col">
     <header class="w-full max-w-2xl mx-auto px-4 pt-6 flex items-center justify-between gap-4">
         <a href="{{ route('login') }}" class="flex items-center gap-3">
-            <span class="w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)] flex items-center justify-center shrink-0">
-                <x-ui.icon name="building" class="w-6 h-6" />
-            </span>
+            <x-mosque-logo class="w-11 h-11 shrink-0 text-[var(--color-brand-primary)]" />
             <span class="font-bold text-lg text-[var(--color-ink-primary)]">{{ __('masjid.short_brand') }}</span>
         </a>
 

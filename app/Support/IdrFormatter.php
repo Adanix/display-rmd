@@ -8,12 +8,12 @@ class IdrFormatter
 {
     public static function format(string|int|float $amount): string
     {
-        $normalized = self::normalizeDecimal((string) $amount);
+        $normalized = self::normalizeDecimal(self::scalarToString($amount));
         $isNegative = str_starts_with($normalized, '-');
         $unsigned = ltrim($normalized, '-');
 
         [$whole, $fraction] = explode('.', $unsigned);
-        $formattedWhole = number_format((float) $whole, 0, ',', '.');
+        $formattedWhole = self::formatWholeDigits($whole);
         $prefix = $isNegative ? '-Rp ' : 'Rp ';
 
         if ($fraction === '00') {
@@ -25,17 +25,19 @@ class IdrFormatter
 
     public static function formatDigits(string|int|float $amount): string
     {
-        $normalized = self::normalizeDecimal((string) $amount);
+        $normalized = self::normalizeDecimal(self::scalarToString($amount));
+        $isNegative = str_starts_with($normalized, '-');
         $unsigned = ltrim($normalized, '-');
 
         [$whole, $fraction] = explode('.', $unsigned);
-        $formattedWhole = number_format((float) $whole, 0, ',', '.');
+        $formattedWhole = self::formatWholeDigits($whole);
+        $prefix = $isNegative ? '-' : '';
 
         if ($fraction === '00') {
-            return $formattedWhole;
+            return $prefix.$formattedWhole;
         }
 
-        return $formattedWhole.','.$fraction;
+        return $prefix.$formattedWhole.','.$fraction;
     }
 
     public static function normalizeDecimal(string $input): string
@@ -70,5 +72,24 @@ class IdrFormatter
         }
 
         return bcadd($cleaned, '0', 2);
+    }
+
+    private static function scalarToString(string|int|float $amount): string
+    {
+        if (is_float($amount)) {
+            return sprintf('%.2F', $amount);
+        }
+
+        return (string) $amount;
+    }
+
+    private static function formatWholeDigits(string $digits): string
+    {
+        $trimmed = ltrim($digits, '0');
+        if ($trimmed === '') {
+            return '0';
+        }
+
+        return (string) (preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $trimmed) ?? $trimmed);
     }
 }

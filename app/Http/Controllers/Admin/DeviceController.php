@@ -11,6 +11,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\Tv\TvDeviceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class DeviceController extends Controller
@@ -50,7 +51,7 @@ class DeviceController extends Controller
         $mosque = $request->attributes->get('currentMosque');
         /** @var User $user */
         $user = $request->user();
-        abort_unless($user->hasPermission('device.manage', $mosque->id) || $user->hasPermission('device.pair', $mosque->id), 403);
+        Gate::authorize('pair', [TvDevice::class, $mosque->id]);
 
         $validated = $request->validate([
             'device_name' => ['nullable', 'string', 'max:120'],
@@ -70,7 +71,7 @@ class DeviceController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($device->mosque_id === $mosque->id, 404);
-        abort_unless($user->hasPermission('device.manage', $mosque->id), 403);
+        Gate::authorize('manage', $device);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -91,7 +92,7 @@ class DeviceController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($device->mosque_id === $mosque->id, 404);
-        abort_unless($user->hasPermission('device.manage', $mosque->id), 403);
+        Gate::authorize('manage', $device);
 
         $this->deviceService->revokeDevice($device, $user);
 

@@ -160,7 +160,7 @@ class KultumScheduleController extends Controller
             'slot' => ['required', Rule::in(array_column(KultumSlot::cases(), 'value'))],
             'schedule_date' => [
                 'required',
-                'date',
+                'date_format:Y-m-d',
                 function (string $attribute, mixed $value, \Closure $fail) use ($mosque, $slot, $ignoreId): void {
                     $exists = KultumSchedule::query()
                         ->forMosque($mosque->id)

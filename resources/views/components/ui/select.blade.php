@@ -8,15 +8,17 @@
     'error' => null,
     'placeholder' => null,
     'id' => null,
+    'wrapperClass' => '',
 ])
 
 @php
     $selectId = $id ?? 'field_'.str_replace(['[', ']', '.'], '_', $name);
-    $resolvedError = $error ?? $errors->first($name);
-    $selected = (string) old($name, $value ?? '');
+    $errorKey = trim(str_replace(['][', '[', ']'], ['.', '.', ''], $name), '.');
+    $resolvedError = $error ?? $errors->first($errorKey);
+    $selected = (string) old($errorKey, $value ?? '');
 @endphp
 
-<div class="flex flex-col gap-1.5 min-w-0">
+<div class="flex flex-col gap-1.5 min-w-0 {{ $wrapperClass }}">
     <label for="{{ $selectId }}" class="text-[15px] font-bold text-[var(--color-ink-primary)]">
         {{ $label }}
         @if ($required)

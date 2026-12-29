@@ -56,8 +56,8 @@ class FinanceEntry extends Model
 
             if ($originalStatus === FinanceEntryStatus::Posted->value) {
                 $dirtyKeys = array_keys($entry->getDirty());
-                $allowedReversalTransition = $dirtyKeys === ['status']
-                    || $dirtyKeys === ['status', 'updated_at'];
+                $disallowedKeys = array_diff($dirtyKeys, ['status', 'updated_at']);
+                $allowedReversalTransition = $disallowedKeys === [] && in_array('status', $dirtyKeys, true);
 
                 if (! $allowedReversalTransition || $entry->status !== FinanceEntryStatus::Reversed) {
                     throw new LogicException(__('masjid.messages.finance_locked'));
@@ -70,7 +70,7 @@ class FinanceEntry extends Model
         });
 
         static::deleting(function (self $entry): void {
-            if ($entry->status !== FinanceEntryStatus::Draft) {
+            if ($entry->getRawOriginal('status') !== FinanceEntryStatus::Draft->value) {
                 throw new LogicException(__('masjid.messages.finance_locked'));
             }
         });

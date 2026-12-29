@@ -28,6 +28,12 @@ class AuditLogService
         'account_number',
         'account_number_encrypted',
         'api_key',
+        'authorization',
+        'cookie',
+        'pin',
+        'otp',
+        'passphrase',
+        'private_key',
     ];
 
     /**
@@ -45,11 +51,11 @@ class AuditLogService
         ?array $after = null,
         ?Request $request = null,
     ): AuditLog {
-        $req = $request ?? (app()->bound('request') ? request() : null);
+        $req = $request ?? ((! app()->runningInConsole() && app()->bound('request')) ? request() : null);
 
         $resolvedTargetType = $target instanceof Model ? $target::class : $target;
         $resolvedTargetId = $target instanceof Model ? (string) $target->getKey() : $targetId;
-        $correlationId = $req?->attributes->get('correlation_id') ?? Str::uuid()->toString();
+        $correlationId = Str::limit((string) ($req?->attributes->get('correlation_id') ?? Str::uuid()->toString()), 64, '');
 
         return AuditLog::query()->create([
             'mosque_id' => $mosqueId,
@@ -58,7 +64,7 @@ class AuditLogService
             'action' => $action,
             'target_type' => $resolvedTargetType,
             'target_id' => $resolvedTargetId,
-            'correlation_id' => (string) $correlationId,
+            'correlation_id' => $correlationId,
             'before_json' => $before !== null ? $this->redact($before) : null,
             'after_json' => $after !== null ? $this->redact($after) : null,
             'ip_address' => $req?->ip(),
@@ -86,6 +92,20 @@ class AuditLogService
 
             if (is_array($value)) {
                 $clean[$key] = $this->redact($value);
+
+                continue;
+            }
+
+            if ($value instanceof \Stringable) {
+                $clean[$key] = (string) $value;
+
+                continue;
+            }
+
+            if (is_object($value)) {
+                $clean[$key] = method_exists($value, 'toArray')
+                    ? $this->redact((array) $value->toArray())
+                    : $value::class;
 
                 continue;
             }

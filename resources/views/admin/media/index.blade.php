@@ -5,7 +5,7 @@
 @section('content')
     <x-admin.page-header
         :title="__('masjid.nav.media')"
-        description="Slide #6 di Layar TV — unggah poster potret rasio 3:4 (disarankan 1200×1600 atau 900×1200 px), foto strip kubah, logo masjid, atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
+        description="Slide #6 di Layar TV — unggah poster potret rasio 3:4 (disarankan 1200×1600 atau 900×1200 px) atau video singkat. Setiap poster dapat dipasang atau disembunyikan kapan saja."
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="list" :href="route('admin.display.playlist.index')">Atur Urutan Slide</x-ui.button>
@@ -13,11 +13,23 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <x-admin.form-section title="Unggah Poster 3:4 / Media Baru" description="Gunakan gambar potret rasio 3:4 (mis. 1200×1600 px) dan centang 'Tampilkan pada Slide Poster 3:4 TV' agar langsung masuk daftar putar panel kanan TV.">
+    @php
+        $allKindOptions = [
+            'image' => 'Poster 3:4 / Foto (JPEG/PNG/WebP)',
+            'video' => 'Video Singkat (MP4)',
+            'logo' => 'Logo Masjid (PNG/WebP)',
+            'receipt' => 'Bukti Kwitansi Keuangan (Privat)',
+        ];
+        $allowedKindSet = $allowedKinds ?? array_keys($allKindOptions);
+        $kindOptions = array_intersect_key($allKindOptions, array_flip($allowedKindSet));
+        $canApproveMedia = auth()->user()->hasPermission('media.approve', $currentMosque->id);
+    @endphp
+
+    <x-admin.form-section title="Unggah Poster 3:4 / Media Baru" description="Gunakan gambar potret rasio 3:4 (mis. 1200×1600 px) dan centang 'Tampilkan pada Slide Poster 3:4 TV' agar langsung masuk daftar putar panel tengah TV.">
         <form method="POST" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @csrf
             <x-ui.input name="title" label="Judul Poster / Media" required />
-            <x-ui.select name="kind" label="Jenis Media" :options="['image' => 'Poster 3:4 / Foto (JPEG/PNG/WebP)', 'video' => 'Video Singkat (MP4)', 'logo' => 'Logo Masjid (PNG/WebP/SVG)', 'receipt' => 'Bukti Kwitansi Keuangan (Privat)']" required />
+            <x-ui.select name="kind" label="Jenis Media" :options="$kindOptions" required />
             <x-ui.select name="crop_mode" label="Mode Tampilan Rasio 3:4 di TV" :options="['contain' => 'Utuh 3:4 (tanpa memotong teks poster — disarankan)', 'cover' => 'Penuh 3:4 (mengisi penuh bingkai 3:4)', 'original' => 'Rasio Asli']" required />
 
             <div class="flex flex-col gap-1.5">
@@ -25,10 +37,12 @@
                 <input id="media_file" type="file" name="file" required class="min-h-12 px-3 py-2.5 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)]">
             </div>
 
-            <label class="md:col-span-2 flex items-center gap-3 min-h-11 cursor-pointer">
-                <input type="checkbox" name="show_in_gallery" value="1" checked class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                <span class="font-bold text-[15px]">Tampilkan pada Slide Poster 3:4 di Layar TV (khusus Poster/Foto &amp; Video)</span>
-            </label>
+            @if ($canApproveMedia && array_intersect(['image', 'video'], $allowedKindSet) !== [])
+                <label class="md:col-span-2 flex items-center gap-3 min-h-11 cursor-pointer">
+                    <input type="checkbox" name="show_in_gallery" value="1" checked class="w-5 h-5 accent-[var(--color-brand-primary)]">
+                    <span class="font-bold text-[15px]">Tampilkan pada Slide Poster 3:4 di Layar TV (khusus Poster/Foto &amp; Video)</span>
+                </label>
+            @endif
 
             <div class="md:col-span-2 flex justify-end">
                 <x-ui.button type="submit" icon="plus">Unggah &amp; Proses Media</x-ui.button>
@@ -81,7 +95,7 @@
                     @method('PUT')
                     <x-ui.input name="title" label="Judul Media" :value="$asset->title" required />
                     <x-ui.select name="crop_mode" label="Mode Rasio 3:4" :value="$asset->crop_mode" :options="['contain' => 'Utuh (tanpa terpotong)', 'cover' => 'Penuh (cover 3:4)', 'original' => 'Asli']" required />
-                    @if ($isPosterCapable)
+                    @if ($isPosterCapable && $canApproveMedia)
                         <label class="flex items-center gap-2.5 min-h-10 cursor-pointer">
                             <input type="checkbox" name="show_in_gallery" value="1" @checked($asset->show_in_gallery) class="w-4 h-4 accent-[var(--color-brand-primary)]">
                             <span class="text-sm font-bold">Pasang di Slide Poster 3:4 TV</span>
@@ -94,13 +108,13 @@
                 </form>
 
                 <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
-                    @if ($asset->status !== 'approved' && auth()->user()->hasPermission('media.approve', $currentMosque->id))
+                    @if ($asset->status !== 'approved' && $canApproveMedia)
                         <form method="POST" action="{{ route('admin.media.approve', $asset) }}">
                             @csrf
                             <x-ui.button type="submit" size="sm">Setujui</x-ui.button>
                         </form>
                     @endif
-                    @if ($isPosterCapable)
+                    @if ($isPosterCapable && $canApproveMedia)
                         <form method="POST" action="{{ route('admin.media.toggle-gallery', $asset) }}">
                             @csrf
                             <x-ui.button type="submit" size="sm" :variant="$asset->show_in_gallery ? 'secondary' : 'primary'">

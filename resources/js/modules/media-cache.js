@@ -3,9 +3,15 @@ const DB_VERSION = 1;
 const SNAPSHOT_STORE = 'snapshots';
 const AUDIO_STORE = 'played_audio';
 const MEDIA_CACHE_NAME = 'mdis-tv-media-v1';
+const MAX_CACHED_MEDIA_ITEMS = 40;
+
+let sharedDbPromise = null;
 
 function openDb() {
-    return new Promise((resolve, reject) => {
+    if (sharedDbPromise) {
+        return sharedDbPromise;
+    }
+    sharedDbPromise = new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') {
             reject(new Error('IndexedDB unavailable'));
             return;
@@ -20,9 +26,28 @@ function openDb() {
                 db.createObjectStore(AUDIO_STORE, { keyPath: 'eventKey' });
             }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => {
+                sharedDbPromise = null;
+            };
+            resolve(db);
+        };
+        req.onerror = () => {
+            sharedDbPromise = null;
+            reject(req.error);
+        };
     });
+    return sharedDbPromise;
+}
+
+function canonicalMediaKey(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        return `${parsed.origin}${parsed.pathname}`;
+    } catch {
+        return String(rawUrl || '').split('?')[0];
+    }
 }
 
 export async function saveSnapshot(snapshot) {
@@ -98,20 +123,36 @@ export async function markAudioKeyPlayed(eventKey) {
 }
 
 export async function precacheMediaUrls(urls) {
-    if (typeof caches === 'undefined' || !Array.isArray(urls) || urls.length === 0) {
+    if (typeof caches === 'undefined' || !Array.isArray(urls)) {
         return;
     }
+    const cleanUrls = urls.filter((u) => typeof u === 'string' && u.length > 0).slice(0, MAX_CACHED_MEDIA_ITEMS);
     try {
         const cache = await caches.open(MEDIA_CACHE_NAME);
-        for (const url of urls) {
-            if (!url) continue;
+        const activeCanonicalSet = new Set(cleanUrls.map(canonicalMediaKey));
+
+        // Evict stale or rotated-signature entries so Smart TV storage never grows unbounded
+        const existingKeys = await cache.keys();
+        const cachedCanonical = new Map();
+        for (const req of existingKeys) {
+            const cKey = canonicalMediaKey(req.url);
+            if (!activeCanonicalSet.has(cKey)) {
+                await cache.delete(req);
+            } else {
+                cachedCanonical.set(cKey, req);
+            }
+        }
+
+        for (const url of cleanUrls) {
+            const cKey = canonicalMediaKey(url);
+            if (cachedCanonical.has(cKey)) {
+                continue;
+            }
             try {
-                const existing = await cache.match(url);
-                if (!existing) {
-                    const res = await fetch(url, { credentials: 'omit' });
-                    if (res.ok) {
-                        await cache.put(url, res);
-                    }
+                const res = await fetch(url, { credentials: 'omit' });
+                if (res.ok) {
+                    await cache.put(cKey, res);
+                    cachedCanonical.set(cKey, true);
                 }
             } catch {
                 // Keep existing cached assets if one media item fails

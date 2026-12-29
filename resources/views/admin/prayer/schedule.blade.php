@@ -26,13 +26,15 @@
         </x-ui.alert>
     @endif
 
-    @if ($lastSync)
+    @if ($lastSync || ($rule !== null && $rule->source !== 'manual'))
         <div class="admin-card flex flex-wrap items-center justify-between gap-3 text-[15px]">
             <div class="space-y-1">
-                <div>
-                    <span class="font-bold">Sinkronisasi Terakhir ({{ strtoupper($lastSync->provider) }}):</span>
-                    {{ $lastSync->started_at->setTimezone($currentMosque->timezone)->format('d M Y H:i') }}
-                </div>
+                @if ($lastSync)
+                    <div>
+                        <span class="font-bold">Sinkronisasi Terakhir ({{ strtoupper($lastSync->provider) }}):</span>
+                        {{ $lastSync->started_at->setTimezone($currentMosque->timezone)->format('d M Y H:i') }}
+                    </div>
+                @endif
                 @if ($rule !== null && $rule->latitude !== null && $rule->longitude !== null)
                     <div class="text-sm text-[var(--color-ink-muted)]">
                         <span class="font-bold">Lokasi KHGT:</span>
@@ -40,8 +42,17 @@
                         {{ number_format((float) $rule->latitude, 5, '.', '') }}, {{ number_format((float) $rule->longitude, 5, '.', '') }}
                     </div>
                 @endif
+                @if ($rule !== null && $rule->source !== 'manual' && config('masjid.khgt.auto_sync_enabled', true))
+                    <div class="text-sm text-[var(--color-brand-primary)] font-semibold">
+                        Sinkronisasi harian otomatis API KHGT aktif (diperbarui otomatis 1× setiap hari setelah pukul 00:00).
+                    </div>
+                @endif
             </div>
-            <x-ui.badge :status="$lastSync->status === 'success' ? 'verified' : 'failed'" :label="$lastSync->status === 'success' ? 'Berhasil' : 'Gagal ('.$lastSync->error_code.')'" />
+            @if ($lastSync)
+                <x-ui.badge :status="$lastSync->status === 'success' ? 'verified' : 'failed'" :label="$lastSync->status === 'success' ? 'Berhasil' : 'Gagal ('.$lastSync->error_code.')'" />
+            @else
+                <x-ui.badge status="info" label="Menunggu Sinkron Harian" />
+            @endif
         </div>
     @endif
 
@@ -56,7 +67,7 @@
                 <th class="px-3 py-3">Tanggal</th>
                 <th class="px-3 py-3">Imsak</th>
                 <th class="px-3 py-3">Subuh</th>
-                <th class="px-3 py-3">Syuruq</th>
+                <th class="px-3 py-3">Terbit</th>
                 <th class="px-3 py-3">Dhuha</th>
                 <th class="px-3 py-3">Dzuhur</th>
                 <th class="px-3 py-3">Ashar</th>
@@ -93,7 +104,7 @@
                     <dl class="grid grid-cols-4 gap-2 text-sm tabular-nums">
                         <div><dt class="text-[var(--color-ink-muted)]">Imsak</dt><dd class="font-bold">{{ $row->imsak_time }}</dd></div>
                         <div><dt class="text-[var(--color-ink-muted)]">Subuh</dt><dd class="font-bold">{{ $row->subuh_time }}</dd></div>
-                        <div><dt class="text-[var(--color-ink-muted)]">Syuruq</dt><dd class="font-bold">{{ $row->syuruq_time }}</dd></div>
+                        <div><dt class="text-[var(--color-ink-muted)]">Terbit</dt><dd class="font-bold">{{ $row->syuruq_time }}</dd></div>
                         <div><dt class="text-[var(--color-ink-muted)]">Dhuha</dt><dd class="font-bold">{{ $row->dhuha_time }}</dd></div>
                         <div><dt class="text-[var(--color-ink-muted)]">Dzuhur</dt><dd class="font-bold">{{ $row->dzuhur_time }}</dd></div>
                         <div><dt class="text-[var(--color-ink-muted)]">Ashar</dt><dd class="font-bold">{{ $row->ashar_time }}</dd></div>
@@ -120,7 +131,7 @@
                         <label for="override_date_input" class="text-[15px] font-bold">Tanggal (Lokal)</label>
                         <input id="override_date_input" type="date" x-model="overrideDate" required class="min-h-12 px-3.5 border border-[var(--color-border-strong)] rounded-[var(--radius-md)] bg-[var(--color-surface)]">
                     </div>
-                    <x-ui.input name="reason" label="Alasan Koreksi Manual (min 10 karakter)" required class="sm:col-span-2" />
+                    <x-ui.input name="reason" label="Alasan Koreksi Manual (min 10 karakter)" required wrapper-class="sm:col-span-2" />
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">

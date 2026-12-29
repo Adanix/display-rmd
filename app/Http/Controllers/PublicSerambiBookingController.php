@@ -9,9 +9,11 @@ use App\Models\Mosque;
 use App\Models\SerambiBooking;
 use App\Services\Audit\AuditLogService;
 use App\Services\Display\DisplaySnapshotService;
+use App\Support\MosqueTimezone;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -29,7 +31,7 @@ class PublicSerambiBookingController extends Controller
 
         $settings = DisplaySetting::normalizeSettings($mosque->displaySetting?->settings ?? []);
         $publicEnabled = (bool) ($settings['serambi_public_booking_enabled'] ?? true);
-        $autoApprove = (bool) ($settings['serambi_auto_approve_public'] ?? true);
+        $autoApprove = (bool) ($settings['serambi_auto_approve_public'] ?? false);
         $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
 
         $upcomingBooked = SerambiBooking::query()
@@ -45,7 +47,9 @@ class PublicSerambiBookingController extends Controller
             'publicEnabled' => $publicEnabled,
             'autoApprove' => $autoApprove,
             'tz' => $tz,
+            'tzAbbr' => MosqueTimezone::abbreviation($tz),
             'todayLocal' => CarbonImmutable::now($tz)->format('Y-m-d'),
+            'maxBookingDate' => CarbonImmutable::now($tz)->addDays(180)->format('Y-m-d'),
             'categories' => SerambiBookingCategory::cases(),
             'areas' => SerambiBooking::DEFAULT_AREAS,
             'upcomingBooked' => $upcomingBooked,
@@ -68,7 +72,9 @@ class PublicSerambiBookingController extends Controller
         }
 
         $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
+        $tzAbbr = MosqueTimezone::abbreviation($tz);
         $todayLocal = CarbonImmutable::now($tz)->format('Y-m-d');
+        $maxBookingDate = CarbonImmutable::now($tz)->addDays(180)->format('Y-m-d');
 
         $validated = $request->validate([
             'event_name' => ['required', 'string', 'max:160'],
@@ -77,8 +83,8 @@ class PublicSerambiBookingController extends Controller
             'contact_name' => ['required', 'string', 'max:120'],
             'contact_phone' => ['required', 'string', 'min:8', 'max:32', 'regex:/^[0-9+\-\s()]+$/'],
             'area_name' => ['required', 'string', 'max:120'],
-            'booking_date' => ['required', 'date', 'after_or_equal:'.$todayLocal],
-            'display_from_date' => ['nullable', 'date', 'before_or_equal:booking_date'],
+            'booking_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$todayLocal, 'before_or_equal:'.$maxBookingDate],
+            'display_from_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$todayLocal, 'before_or_equal:booking_date'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'estimated_participants' => ['nullable', 'integer', 'between:1,2000'],
@@ -89,11 +95,12 @@ class PublicSerambiBookingController extends Controller
             'contact_phone.regex' => 'Nomor HP/WA hanya boleh berisi angka, spasi, tanda +, atau tanda -.',
             'confirm_reviewed.accepted' => 'Mohon centang pernyataan bahwa Anda telah membaca ulang dan memeriksa kebenaran data booking.',
             'confirm_definite.accepted' => 'Mohon centang pernyataan bahwa kegiatan sudah pasti (fix) menggunakan Serambi Masjid pada jadwal tersebut.',
+            'display_from_date.after_or_equal' => 'Tanggal mulai tampil di TV tidak boleh lebih awal dari hari ini.',
             'display_from_date.before_or_equal' => 'Tanggal mulai tampil di TV tidak boleh lebih lambat dari tanggal acara.',
         ]);
 
-        $startsAt = CarbonImmutable::parse($validated['booking_date'].' '.$validated['start_time'].':00', $tz)->utc();
-        $endsAt = CarbonImmutable::parse($validated['booking_date'].' '.$validated['end_time'].':00', $tz)->utc();
+        $startsAt = MosqueTimezone::localDateTimeToUtc($validated['booking_date'], $validated['start_time'], $tz);
+        $endsAt = MosqueTimezone::localDateTimeToUtc($validated['booking_date'], $validated['end_time'], $tz);
 
         if ($endsAt->lte(now()->utc())) {
             return back()->withInput()->withErrors([
@@ -101,22 +108,73 @@ class PublicSerambiBookingController extends Controller
             ]);
         }
 
-        $areaName = trim(strip_tags($validated['area_name']));
-        $conflict = SerambiBooking::findConflictingBooking(
-            $mosque->id,
-            $validated['booking_date'],
+        $areaName = SerambiBooking::normalizeAreaName($validated['area_name']);
+        $autoApprove = (bool) ($settings['serambi_auto_approve_public'] ?? false);
+        $displayFromDate = ! empty($validated['display_from_date'])
+            ? $validated['display_from_date']
+            : $validated['booking_date'];
+
+        /** @var array{conflict: ?SerambiBooking, booking: ?SerambiBooking} $outcome */
+        $outcome = DB::transaction(function () use (
+            $mosque,
+            $validated,
             $areaName,
             $startsAt,
             $endsAt,
-        );
+            $tz,
+            $autoApprove,
+            $displayFromDate,
+            $request
+        ): array {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
 
-        if ($conflict !== null) {
+            $conflict = SerambiBooking::findConflictingBooking(
+                $mosque->id,
+                $validated['booking_date'],
+                $areaName,
+                $startsAt,
+                $endsAt,
+            );
+
+            if ($conflict !== null) {
+                return ['conflict' => $conflict, 'booking' => null];
+            }
+
+            $booking = SerambiBooking::query()->create([
+                'mosque_id' => $mosque->id,
+                'booking_code' => SerambiBooking::generateBookingCode(CarbonImmutable::createFromFormat('!Y-m-d', $validated['booking_date'], $tz)),
+                'event_name' => trim(strip_tags($validated['event_name'])),
+                'category' => $validated['category'],
+                'organizer_name' => trim(strip_tags($validated['organizer_name'])),
+                'contact_name' => trim(strip_tags($validated['contact_name'])),
+                'contact_phone' => trim(strip_tags($validated['contact_phone'])),
+                'area_name' => $areaName,
+                'booking_date' => $validated['booking_date'],
+                'display_from_date' => $displayFromDate,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'estimated_participants' => $validated['estimated_participants'] ?? null,
+                'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim(strip_tags((string) $validated['notes'])) : null,
+                'status' => $autoApprove ? SerambiBookingStatus::Approved : SerambiBookingStatus::Pending,
+                'show_on_tv' => true,
+                'submitted_via' => 'public_form',
+                'submitted_ip' => $request->ip(),
+                'reviewed_at' => $autoApprove ? now()->utc() : null,
+            ]);
+
+            return ['conflict' => null, 'booking' => $booking];
+        });
+
+        if ($outcome['conflict'] !== null) {
+            $conflict = $outcome['conflict'];
+
             return back()->withInput()->withErrors([
                 'start_time' => sprintf(
-                    'Maaf, %s pada tanggal tersebut pukul %s – %s WIB sudah dibooking untuk "%s" (CP: %s %s). Silakan pilih jam atau area lain.',
+                    'Maaf, %s pada tanggal tersebut pukul %s – %s %s sudah dibooking untuk "%s" (CP: %s %s). Silakan pilih jam atau area lain.',
                     $conflict->area_name,
                     $conflict->starts_at->setTimezone($tz)->format('H:i'),
                     $conflict->ends_at->setTimezone($tz)->format('H:i'),
+                    $tzAbbr,
                     $conflict->event_name,
                     $conflict->contact_name,
                     $conflict->contact_phone,
@@ -124,32 +182,8 @@ class PublicSerambiBookingController extends Controller
             ]);
         }
 
-        $autoApprove = (bool) ($settings['serambi_auto_approve_public'] ?? true);
-        $displayFromDate = ! empty($validated['display_from_date'])
-            ? $validated['display_from_date']
-            : $validated['booking_date'];
-
-        $booking = SerambiBooking::query()->create([
-            'mosque_id' => $mosque->id,
-            'booking_code' => SerambiBooking::generateBookingCode(CarbonImmutable::parse($validated['booking_date'], $tz)),
-            'event_name' => trim(strip_tags($validated['event_name'])),
-            'category' => $validated['category'],
-            'organizer_name' => trim(strip_tags($validated['organizer_name'])),
-            'contact_name' => trim(strip_tags($validated['contact_name'])),
-            'contact_phone' => trim(strip_tags($validated['contact_phone'])),
-            'area_name' => $areaName,
-            'booking_date' => $validated['booking_date'],
-            'display_from_date' => $displayFromDate,
-            'starts_at' => $startsAt,
-            'ends_at' => $endsAt,
-            'estimated_participants' => $validated['estimated_participants'] ?? null,
-            'notes' => isset($validated['notes']) && trim((string) $validated['notes']) !== '' ? trim(strip_tags((string) $validated['notes'])) : null,
-            'status' => $autoApprove ? SerambiBookingStatus::Approved : SerambiBookingStatus::Pending,
-            'show_on_tv' => true,
-            'submitted_via' => 'public_form',
-            'submitted_ip' => $request->ip(),
-            'reviewed_at' => $autoApprove ? now()->utc() : null,
-        ]);
+        /** @var SerambiBooking $booking */
+        $booking = $outcome['booking'];
 
         $this->audit->record(
             action: 'serambi_booking.public_submitted',
@@ -188,6 +222,7 @@ class PublicSerambiBookingController extends Controller
             'mosque' => $mosque,
             'booking' => $booking,
             'tz' => $tz,
+            'tzAbbr' => MosqueTimezone::abbreviation($tz),
         ]);
     }
 

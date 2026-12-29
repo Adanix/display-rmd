@@ -11,7 +11,10 @@ class SecurityHeadersMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $correlationId = $request->header('X-Correlation-ID') ?: Str::uuid()->toString();
+        $rawCorrelation = (string) $request->header('X-Correlation-ID', '');
+        $correlationId = preg_match('/^[A-Za-z0-9\-_]{8,64}$/', $rawCorrelation) === 1
+            ? $rawCorrelation
+            : Str::uuid()->toString();
         $request->attributes->set('correlation_id', $correlationId);
 
         /** @var Response $response */
@@ -36,7 +39,9 @@ class SecurityHeadersMiddleware
             "form-action 'self'",
         ]);
 
-        $response->headers->set('Content-Security-Policy', $csp);
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', $csp);
+        }
 
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

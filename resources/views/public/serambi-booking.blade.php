@@ -1,3 +1,6 @@
+@php
+    $tzAbbr = \App\Support\MosqueTimezone::abbreviation($tz);
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -5,6 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Booking Serambi Masjid — {{ $mosque->name }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/svg/logo-masjid.svg') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -12,9 +16,7 @@
     <header class="bg-[var(--color-surface)] border-b border-[var(--color-border-subtle)] py-4 px-4">
         <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-                <span class="w-11 h-11 rounded-[var(--radius-md)] bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)] flex items-center justify-center shrink-0">
-                    <x-ui.icon name="building" class="w-6 h-6" />
-                </span>
+                <x-mosque-logo class="w-11 h-11 shrink-0 text-[var(--color-brand-primary)]" />
                 <div class="min-w-0">
                     <h1 class="font-bold text-lg leading-tight truncate">{{ $mosque->name }}</h1>
                     <p class="text-sm text-[var(--color-ink-muted)] truncate">{{ $mosque->short_address }}</p>
@@ -106,13 +108,20 @@
                             Untuk keperluan rapat, pertemuan warga, pengajian, atau musyawarah.
                             @if ($autoApprove)
                                 Booking yang dikirim akan <strong>otomatis dijadwalkan &amp; tampil di layar TV masjid</strong> sesuai tanggal tayang yang Anda tentukan.
+                            @else
+                                Pengajuan booking akan <strong>diperiksa dan disetujui terlebih dahulu oleh Takmir Masjid</strong> sebelum ditampilkan di layar TV masjid.
                             @endif
                         </p>
                     </div>
 
                     <div x-show="stepError !== ''" x-cloak class="p-3 rounded-[var(--radius-md)] bg-[var(--color-danger-bg)] text-[var(--color-danger-fg)] border border-[var(--color-danger-fg)]/30 text-sm font-bold" x-text="stepError"></div>
 
-                    <form method="POST" action="{{ route('serambi-booking.store') }}" class="space-y-5">
+                    <form
+                        method="POST"
+                        action="{{ route('serambi-booking.store') }}"
+                        @keydown.enter="if (step === 1 && $event.target.tagName !== 'TEXTAREA') { $event.preventDefault(); goToReview(); }"
+                        class="space-y-5"
+                    >
                         @csrf
                         {{-- Honeypot field (must remain empty) --}}
                         <div class="hidden" aria-hidden="true">
@@ -201,7 +210,11 @@
                         {{-- STEP 2: Mandatory Review & Re-Check Screen --}}
                         <div x-show="step === 2" x-cloak class="space-y-5">
                             <x-ui.alert tone="warning" title="Mohon Baca Ulang & Pastikan Seluruh Data Sudah Benar">
-                                Data yang Anda kirim akan langsung tercatat dan ditampilkan pada Layar TV Informasi Masjid. Pastikan tanggal, jam, area, dan nomor WhatsApp sudah benar dan kegiatan sudah pasti dilaksanakan.
+                                @if ($autoApprove)
+                                    Data yang Anda kirim akan langsung tercatat dan ditampilkan pada Layar TV Informasi Masjid. Pastikan tanggal, jam, area, dan nomor WhatsApp sudah benar dan kegiatan sudah pasti dilaksanakan.
+                                @else
+                                    Data yang Anda kirim akan masuk ke antrean persetujuan Takmir Masjid dan ditampilkan di Layar TV setelah disetujui. Pastikan tanggal, jam, area, dan nomor WhatsApp sudah benar dan kegiatan sudah pasti dilaksanakan.
+                                @endif
                             </x-ui.alert>
 
                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-[var(--radius-md)] bg-[var(--color-canvas)] border border-[var(--color-border-strong)] text-[15px]">
@@ -227,7 +240,7 @@
                                 </div>
                                 <div>
                                     <dt class="text-xs font-bold uppercase text-[var(--color-ink-muted)]">Tanggal &amp; Jam Pemakaian</dt>
-                                    <dd class="font-bold text-[var(--color-brand-primary)]" x-text="form.booking_date + ' · ' + form.start_time + ' – ' + form.end_time + ' WIB'"></dd>
+                                    <dd class="font-bold text-[var(--color-brand-primary)]" x-text="form.booking_date + ' · ' + form.start_time + ' – ' + form.end_time + ' ' + @js($tzAbbr)"></dd>
                                 </div>
                                 <div>
                                     <dt class="text-xs font-bold uppercase text-[var(--color-ink-muted)]">Mulai Tampil di TV</dt>
@@ -241,14 +254,14 @@
 
                             <div class="space-y-3">
                                 <label class="flex items-start gap-3 p-3.5 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] cursor-pointer">
-                                    <input type="checkbox" name="confirm_reviewed" value="1" x-model="confirmReviewed" required class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
+                                    <input type="checkbox" name="confirm_reviewed" value="1" x-model="confirmReviewed" :required="step === 2" class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
                                     <span class="text-sm font-bold">
                                         Saya telah membaca ulang dan memastikan seluruh data booking (nama kegiatan, tanggal, jam, area, dan nomor WhatsApp) sudah benar.
                                     </span>
                                 </label>
 
                                 <label class="flex items-start gap-3 p-3.5 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] cursor-pointer">
-                                    <input type="checkbox" name="confirm_definite" value="1" x-model="confirmDefinite" required class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
+                                    <input type="checkbox" name="confirm_definite" value="1" x-model="confirmDefinite" :required="step === 2" class="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand-primary)]">
                                     <span class="text-sm font-bold">
                                         Saya memastikan kegiatan ini sudah fix / pasti akan menggunakan Serambi Masjid pada jadwal tersebut.
                                     </span>
@@ -279,7 +292,7 @@
                                     {{ $item->booking_date->translatedFormat('l, d M Y') }}
                                 </p>
                                 <p class="font-bold tabular-nums">
-                                    {{ $item->starts_at->setTimezone($tz)->format('H:i') }} – {{ $item->ends_at->setTimezone($tz)->format('H:i') }} WIB · {{ $item->area_name }}
+                                    {{ $item->starts_at->setTimezone($tz)->format('H:i') }} – {{ $item->ends_at->setTimezone($tz)->format('H:i') }} {{ $tzAbbr }} · {{ $item->area_name }}
                                 </p>
                                 <p class="font-semibold">{{ $item->event_name }}</p>
                                 <p class="text-xs text-[var(--color-ink-secondary)]">{{ $item->organizer_name }} · WA: {{ $item->contact_phone }}</p>

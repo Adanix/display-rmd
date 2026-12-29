@@ -194,7 +194,7 @@
                                 <span class="text-sm font-bold">Gunakan otomatis waktu Isya + durasi Tarawih</span>
                             </label>
                             <x-ui.input name="tarawih_after_isya_minutes" label="Durasi Setelah Isya (Menit)" type="number" min="30" max="180" :value="$activeSeason->tarawih_after_isya_minutes ?? 90" />
-                            <x-ui.input name="tarawih_switch_time" label="Jam Ganti Cadangan / Tetap (WIB)" type="time" :value="$activeSeason->tarawih_switch_time ?? '21:00'" />
+                            <x-ui.input name="tarawih_switch_time" :label="'Jam Ganti Cadangan / Tetap ('.\App\Support\MosqueTimezone::abbreviation($currentMosque->prayerRule?->timezone ?: ($currentMosque->timezone ?: 'Asia/Jakarta')).')'" type="time" :value="$activeSeason->tarawih_switch_time ?? '21:00'" />
                         </div>
                     </div>
 

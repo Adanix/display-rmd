@@ -25,7 +25,12 @@ class AdminNavigation
      */
     public static function sidebarGroupsFor(?User $user, ?string $mosqueId): array
     {
-        $can = static fn (string $perm): bool => $user !== null && $user->hasPermission($perm, $mosqueId);
+        $permMap = ($user !== null && $mosqueId !== null)
+            ? $user->permissionMapForMosque($mosqueId)
+            : [];
+        $can = static function (string $perm) use ($permMap): bool {
+            return isset($permMap['*']) || isset($permMap[$perm]);
+        };
         $canContentArea = $can('media.manage') && ($can('content.view') || $can('content.draft') || $can('content.manage'));
 
         $rawGroups = [
@@ -67,7 +72,7 @@ class AdminNavigation
                 'default_open' => false,
                 'items' => [
                     ['route' => 'admin.serambi-bookings.index', 'active' => 'admin.serambi-bookings.*', 'label' => __('masjid.nav.serambi_bookings'), 'icon' => 'building', 'show' => $can('content.manage')],
-                    ['route' => 'admin.ramadan.index', 'active' => 'admin.ramadan.index', 'label' => __('masjid.nav.ramadan'), 'icon' => 'moon', 'show' => $can('program.view') || $can('program.manage')],
+                    ['route' => 'admin.ramadan.index', 'active' => 'admin.ramadan.*', 'label' => __('masjid.nav.ramadan'), 'icon' => 'moon', 'show' => $can('program.view') || $can('program.manage')],
                 ],
             ],
             [

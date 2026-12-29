@@ -8,6 +8,7 @@
         <meta name="mdis-published-version" content="{{ session('mdis_display_published_version') }}">
     @endif
     <title>@yield('title', __('masjid.nav.overview')) — {{ $currentMosque->name ?? __('masjid.short_brand') }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/svg/logo-masjid.svg') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -36,9 +37,7 @@
             class="hidden lg:flex lg:flex-col admin-sidebar-width shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border-subtle)] sticky top-0 h-dvh overflow-hidden"
         >
             <div class="p-4 border-b border-[var(--color-border-subtle)] flex items-center gap-3 shrink-0">
-                <span class="w-10 h-10 rounded-[var(--radius-md)] bg-[var(--color-brand-primary)] text-[var(--color-brand-on-primary)] flex items-center justify-center shrink-0">
-                    <x-ui.icon name="building" class="w-5 h-5" />
-                </span>
+                <x-mosque-logo class="w-10 h-10 shrink-0 text-[var(--color-brand-primary)]" />
                 <div class="min-w-0">
                     <p class="font-bold text-[15px] leading-tight text-[var(--color-ink-primary)] truncate">{{ $currentMosque->name ?? __('masjid.short_brand') }}</p>
                     <p class="text-xs text-[var(--color-ink-muted)] truncate">{{ __('masjid.short_brand') }}</p>
@@ -150,7 +149,10 @@
                 class="relative w-[min(86vw,20rem)] max-w-full bg-[var(--color-surface)] h-dvh overflow-hidden border-r border-[var(--color-border-strong)] flex flex-col"
             >
                 <div class="p-4 border-b border-[var(--color-border-subtle)] flex items-center justify-between gap-2 shrink-0">
-                    <span class="font-bold text-base truncate">{{ $currentMosque->name ?? __('masjid.short_brand') }}</span>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <x-mosque-logo class="w-8 h-8 shrink-0 text-[var(--color-brand-primary)]" />
+                        <span class="font-bold text-base truncate">{{ $currentMosque->name ?? __('masjid.short_brand') }}</span>
+                    </div>
                     <button type="button" @click="drawerOpen = false" class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-[var(--radius-md)] hover:bg-[var(--color-surface-subtle)] cursor-pointer" aria-label="Tutup menu">
                         <x-ui.icon name="x" class="w-6 h-6" />
                     </button>
@@ -260,7 +262,7 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
-                    <a href="{{ route('home') }}" target="_blank" rel="noopener" class="hidden sm:inline-flex min-h-10 px-3 items-center gap-1.5 text-sm font-bold rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)]">
+                    <a href="{{ route('home') }}" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex min-h-10 px-3 items-center gap-1.5 text-sm font-bold rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)]">
                         <x-ui.icon name="tv" class="w-4 h-4" />
                         <span>Lihat Layar TV</span>
                     </a>

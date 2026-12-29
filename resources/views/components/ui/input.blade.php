@@ -8,15 +8,17 @@
     'error' => null,
     'autocomplete' => null,
     'id' => null,
+    'wrapperClass' => '',
 ])
 
 @php
     $inputId = $id ?? 'field_'.str_replace(['[', ']', '.'], '_', $name);
-    $resolvedError = $error ?? $errors->first($name);
-    $resolvedValue = $type === 'password' ? '' : old($name, $value);
+    $errorKey = trim(str_replace(['][', '[', ']'], ['.', '.', ''], $name), '.');
+    $resolvedError = $error ?? $errors->first($errorKey);
+    $resolvedValue = $type === 'password' ? '' : old($errorKey, $value);
 @endphp
 
-<div class="flex flex-col gap-1.5 min-w-0">
+<div class="flex flex-col gap-1.5 min-w-0 {{ $wrapperClass }}">
     <label for="{{ $inputId }}" class="text-[15px] font-bold text-[var(--color-ink-primary)]">
         {{ $label }}
         @if ($required)

@@ -44,7 +44,7 @@ class TvPlayerAndEmergencyTest extends TestCase
 
         $this->assertNotSame('', $rawToken);
 
-        // Paired TV renders 4-column player & diagnostics cleanly without admin CSS/JS or session cookies
+        // Paired TV renders 3-column player & diagnostics cleanly without admin CSS/JS or session cookies
         $playerRes = $this->withUnencryptedCookie($cookieName, $rawToken)->get(route('tv.player'));
         $this->assertSame([], $playerRes->headers->getCookies(), 'Expected zero Set-Cookie headers on /tv/player');
         $playerRes->assertOk()
@@ -53,9 +53,15 @@ class TvPlayerAndEmergencyTest extends TestCase
             ->assertSee('tvClockSecond')
             ->assertSee('tvCashWidget')
             ->assertSee('tvCountdownCard')
-            ->assertSee('tvArchImg')
             ->assertSee('tvSlideDots')
-            ->assertSee('tv-logo-img', false)
+            ->assertSee('id="tvLogoSvg"', false)
+            ->assertSee('tv-logo-svg', false)
+            ->assertDontSee('id="tvPrayerLocation"', false)
+            ->assertDontSee('id="tvWeatherWidget"', false)
+            ->assertDontSee('tvArchStage')
+            ->assertDontSee('tvArchImg')
+            ->assertDontSee('tvMosqueContact')
+            ->assertDontSee('tvCashAsOf')
             ->assertDontSee('h-dvh', false)
             ->assertDontSee('13dvh', false)
             ->assertDontSee('22.5dvh', false)
@@ -65,7 +71,8 @@ class TvPlayerAndEmergencyTest extends TestCase
             ->assertSee(route('tv.api.version'), false)
             ->assertSee('Imsak')
             ->assertSee('Subuh')
-            ->assertSee('Syuruq')
+            ->assertDontSee('data-prayer-row="syuruq"', false)
+            ->assertDontSee('Syuruq')
             ->assertSee('Dhuha')
             ->assertSee('Dzuhur')
             ->assertSee('Ashar')
@@ -80,8 +87,12 @@ class TvPlayerAndEmergencyTest extends TestCase
             ->assertSee('tvClockSecond')
             ->assertSee('tvCashWidget')
             ->assertSee('tvCountdownCard')
-            ->assertSee('tvArchImg')
             ->assertSee('tvSlideDots')
+            ->assertSee('id="tvLogoSvg"', false)
+            ->assertDontSee('id="tvPrayerLocation"', false)
+            ->assertDontSee('id="tvWeatherWidget"', false)
+            ->assertDontSee('tvArchStage')
+            ->assertDontSee('tvArchImg')
             ->assertDontSee('tv-prayer-card-bg-icon', false);
 
         $pubVer = $this->getJson(route('display.version'))->assertOk()->json();

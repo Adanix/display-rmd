@@ -91,12 +91,19 @@ class SerambiBooking extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    public static function normalizeAreaName(string $areaName): string
+    {
+        $stripped = trim(strip_tags($areaName));
+
+        return (string) (preg_replace('/\s+/u', ' ', $stripped) ?? $stripped);
+    }
+
     public static function generateBookingCode(CarbonInterface $date): string
     {
         $prefix = 'SRB-'.$date->format('ymd').'-';
 
         do {
-            $code = $prefix.strtoupper(Str::random(4));
+            $code = $prefix.strtoupper(Str::random(6));
         } while (self::query()->where('booking_code', $code)->exists());
 
         return $code;
@@ -110,11 +117,12 @@ class SerambiBooking extends Model
         CarbonInterface $endsAtUtc,
         ?string $ignoreId = null,
     ): ?self {
+        $normalizedArea = mb_strtolower(self::normalizeAreaName($areaName));
+
         return self::query()
             ->forMosque($mosqueId)
             ->where('status', SerambiBookingStatus::Approved->value)
-            ->whereDate('booking_date', $bookingDate)
-            ->where('area_name', $areaName)
+            ->whereRaw('LOWER(TRIM(area_name)) = ?', [$normalizedArea])
             ->where('starts_at', '<', $endsAtUtc)
             ->where('ends_at', '>', $startsAtUtc)
             ->when($ignoreId !== null, fn (Builder $q): Builder => $q->where('id', '!=', $ignoreId))

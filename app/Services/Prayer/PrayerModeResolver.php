@@ -17,6 +17,44 @@ class PrayerModeResolver
     private const OBLIGATORY_PRAYERS = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
 
     /**
+     * Resolve the effective Friday Jumuah window (using explicit timestamps or falling back to Dzuhur).
+     *
+     * @return array{khutbah_starts_at: CarbonImmutable, prayer_starts_at: CarbonImmutable, dim_minutes: int}|null
+     */
+    public function resolveJumuahWindow(
+        PrayerRule $rule,
+        ?PrayerSchedule $todaySchedule,
+        ?FridaySchedule $fridaySchedule,
+    ): ?array {
+        if ($fridaySchedule === null || $fridaySchedule->status !== 'published') {
+            return null;
+        }
+
+        $jumuahDimMin = max(5, min(60, (int) ($rule->dim_minutes['jumuah'] ?? 15)));
+
+        if ($fridaySchedule->khutbah_starts_at !== null && $fridaySchedule->prayer_starts_at !== null) {
+            return [
+                'khutbah_starts_at' => CarbonImmutable::instance($fridaySchedule->khutbah_starts_at)->utc(),
+                'prayer_starts_at' => CarbonImmutable::instance($fridaySchedule->prayer_starts_at)->utc(),
+                'dim_minutes' => $jumuahDimMin,
+            ];
+        }
+
+        if ($todaySchedule !== null && $todaySchedule->verification_status === 'verified' && $todaySchedule->dzuhur_at_utc !== null) {
+            $khutbahStart = CarbonImmutable::instance($todaySchedule->dzuhur_at_utc)->utc();
+            $khutbahDuration = max(10, min(60, (int) config('masjid.prayer.default_jumuah_khutbah_minutes', 25)));
+
+            return [
+                'khutbah_starts_at' => $khutbahStart,
+                'prayer_starts_at' => $khutbahStart->addMinutes($khutbahDuration),
+                'dim_minutes' => $jumuahDimMin,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
      * @return array{
      *     state: string,
      *     state_started_at: ?string,
@@ -36,14 +74,15 @@ class PrayerModeResolver
         CarbonInterface $nowUtc,
     ): array {
         $now = CarbonImmutable::instance($nowUtc)->utc();
-        $timezone = MosqueTimezone::validate($rule->timezone ?: $mosque->timezone);
+        $timezone = MosqueTimezone::validate($rule->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta'));
         $localNow = $now->setTimezone($timezone);
         $localDate = $localNow->format('Y-m-d');
 
         $isFriday = $localNow->dayOfWeekIso === 5;
         $suppressDzuhur = false;
+        $jumuahWindow = $isFriday ? $this->resolveJumuahWindow($rule, $todaySchedule, $fridaySchedule) : null;
 
-        if ($isFriday && $fridaySchedule !== null && $fridaySchedule->status === 'published') {
+        if ($isFriday && $fridaySchedule !== null && $fridaySchedule->status === 'published' && $jumuahWindow !== null) {
             $suppressionStart = MosqueTimezone::localDateTimeToUtc(
                 $localDate,
                 $rule->friday_suppression_start ?: '11:00',
@@ -58,37 +97,36 @@ class PrayerModeResolver
             $suppressDzuhur = $now->betweenIncluded($suppressionStart, $suppressionEnd)
                 || ($todaySchedule?->dzuhur_at_utc !== null && $todaySchedule->dzuhur_at_utc->betweenIncluded($suppressionStart, $suppressionEnd));
 
-            if ($fridaySchedule->khutbah_starts_at !== null && $fridaySchedule->prayer_starts_at !== null) {
-                $khutbahStart = CarbonImmutable::instance($fridaySchedule->khutbah_starts_at)->utc();
-                $prayerStart = CarbonImmutable::instance($fridaySchedule->prayer_starts_at)->utc();
-                $jumuahDimMin = (int) ($rule->dim_minutes['jumuah'] ?? 15);
-                $jumuahDimEnd = $prayerStart->addMinutes($jumuahDimMin);
+            $khutbahStart = $jumuahWindow['khutbah_starts_at'];
+            $prayerStart = $jumuahWindow['prayer_starts_at'];
+            $jumuahDimEnd = $prayerStart->addMinutes($jumuahWindow['dim_minutes']);
 
+            if ($now->gte($khutbahStart) && $now->lt($prayerStart)) {
                 $nextAfterJumuah = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, true);
 
-                if ($now->gte($khutbahStart) && $now->lt($prayerStart)) {
-                    return [
-                        'state' => PrayerDisplayState::JumuahKhutbah->value,
-                        'state_started_at' => $khutbahStart->toIso8601String(),
-                        'state_ends_at' => $prayerStart->toIso8601String(),
-                        'active_prayer' => 'jumuah',
-                        'next_prayer' => $nextAfterJumuah['name'],
-                        'next_prayer_at' => $nextAfterJumuah['at']?->toIso8601String(),
-                        'state_event_key' => "{$mosque->id}:{$localDate}:jumuah:JUMUAH_KHUTBAH",
-                    ];
-                }
+                return [
+                    'state' => PrayerDisplayState::JumuahKhutbah->value,
+                    'state_started_at' => $khutbahStart->toIso8601String(),
+                    'state_ends_at' => $prayerStart->toIso8601String(),
+                    'active_prayer' => 'jumuah',
+                    'next_prayer' => $nextAfterJumuah['name'],
+                    'next_prayer_at' => $nextAfterJumuah['at']?->toIso8601String(),
+                    'state_event_key' => "{$mosque->id}:{$localDate}:jumuah:JUMUAH_KHUTBAH",
+                ];
+            }
 
-                if ($now->gte($prayerStart) && $now->lt($jumuahDimEnd)) {
-                    return [
-                        'state' => PrayerDisplayState::JumuahDim->value,
-                        'state_started_at' => $prayerStart->toIso8601String(),
-                        'state_ends_at' => $jumuahDimEnd->toIso8601String(),
-                        'active_prayer' => 'jumuah',
-                        'next_prayer' => $nextAfterJumuah['name'],
-                        'next_prayer_at' => $nextAfterJumuah['at']?->toIso8601String(),
-                        'state_event_key' => "{$mosque->id}:{$localDate}:jumuah:JUMUAH_DIM",
-                    ];
-                }
+            if ($now->gte($prayerStart) && $now->lt($jumuahDimEnd)) {
+                $nextAfterJumuah = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, true);
+
+                return [
+                    'state' => PrayerDisplayState::JumuahDim->value,
+                    'state_started_at' => $prayerStart->toIso8601String(),
+                    'state_ends_at' => $jumuahDimEnd->toIso8601String(),
+                    'active_prayer' => 'jumuah',
+                    'next_prayer' => $nextAfterJumuah['name'],
+                    'next_prayer_at' => $nextAfterJumuah['at']?->toIso8601String(),
+                    'state_event_key' => "{$mosque->id}:{$localDate}:jumuah:JUMUAH_DIM",
+                ];
             }
         }
 
@@ -118,8 +156,6 @@ class PrayerModeResolver
                 $iqamahEnd = $adhanEnd->addMinutes($iqamahMin);
                 $dimEnd = $iqamahEnd->addMinutes($dimMin);
 
-                $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur);
-
                 if ($preMin > 0 && $now->gte($preStart) && $now->lt($prayerAt)) {
                     return [
                         'state' => PrayerDisplayState::PreAdhan->value,
@@ -133,6 +169,8 @@ class PrayerModeResolver
                 }
 
                 if ($now->gte($prayerAt) && $now->lt($adhanEnd)) {
+                    $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur, $jumuahWindow);
+
                     return [
                         'state' => PrayerDisplayState::Adhan->value,
                         'state_started_at' => $prayerAt->toIso8601String(),
@@ -145,6 +183,8 @@ class PrayerModeResolver
                 }
 
                 if ($iqamahMin > 0 && $now->gte($adhanEnd) && $now->lt($iqamahEnd)) {
+                    $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur, $jumuahWindow);
+
                     return [
                         'state' => PrayerDisplayState::Iqamah->value,
                         'state_started_at' => $adhanEnd->toIso8601String(),
@@ -157,6 +197,8 @@ class PrayerModeResolver
                 }
 
                 if ($now->gte($iqamahEnd) && $now->lt($dimEnd)) {
+                    $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur, $jumuahWindow);
+
                     return [
                         'state' => PrayerDisplayState::SalahDim->value,
                         'state_started_at' => $iqamahEnd->toIso8601String(),
@@ -170,7 +212,7 @@ class PrayerModeResolver
             }
         }
 
-        $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur);
+        $nextPrayer = $this->findNextObligatoryPrayer($todaySchedule, $tomorrowSchedule, $now, $suppressDzuhur, $jumuahWindow);
 
         return [
             'state' => PrayerDisplayState::Normal->value,
@@ -184,6 +226,7 @@ class PrayerModeResolver
     }
 
     /**
+     * @param  array{khutbah_starts_at: CarbonImmutable, prayer_starts_at: CarbonImmutable, dim_minutes: int}|null  $jumuahWindow
      * @return array{name: ?string, at: ?CarbonImmutable}
      */
     public function findNextObligatoryPrayer(
@@ -191,7 +234,10 @@ class PrayerModeResolver
         ?PrayerSchedule $tomorrowSchedule,
         CarbonImmutable $nowUtc,
         bool $skipDzuhur = false,
+        ?array $jumuahWindow = null,
     ): array {
+        $candidates = [];
+
         if ($todaySchedule !== null && $todaySchedule->verification_status === 'verified') {
             foreach (self::OBLIGATORY_PRAYERS as $prayer) {
                 if ($prayer === 'dzuhur' && $skipDzuhur) {
@@ -204,17 +250,30 @@ class PrayerModeResolver
                 if ($instant !== null) {
                     $utc = CarbonImmutable::instance($instant)->utc();
                     if ($utc->gt($nowUtc)) {
-                        return ['name' => $prayer, 'at' => $utc];
+                        $candidates[] = ['name' => $prayer, 'at' => $utc];
                     }
                 }
             }
         }
 
+        if ($skipDzuhur && $jumuahWindow !== null && $jumuahWindow['khutbah_starts_at']->gt($nowUtc)) {
+            $candidates[] = ['name' => 'jumuah', 'at' => $jumuahWindow['khutbah_starts_at']];
+        }
+
+        if ($candidates !== []) {
+            usort($candidates, static fn (array $a, array $b): int => $a['at']->getTimestamp() <=> $b['at']->getTimestamp());
+
+            return $candidates[0];
+        }
+
         if ($tomorrowSchedule !== null && $tomorrowSchedule->verification_status === 'verified' && $tomorrowSchedule->subuh_at_utc !== null) {
-            return [
-                'name' => 'subuh',
-                'at' => CarbonImmutable::instance($tomorrowSchedule->subuh_at_utc)->utc(),
-            ];
+            $tomorrowSubuh = CarbonImmutable::instance($tomorrowSchedule->subuh_at_utc)->utc();
+            if ($tomorrowSubuh->gt($nowUtc)) {
+                return [
+                    'name' => 'subuh',
+                    'at' => $tomorrowSubuh,
+                ];
+            }
         }
 
         return ['name' => null, 'at' => null];

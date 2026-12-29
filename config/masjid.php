@@ -23,6 +23,8 @@ return [
         'max_range_days' => 366,
         'preload_days' => (int) env('KHGT_PRELOAD_DAYS', 90),
         'retain_history_days' => 30,
+        'auto_sync_enabled' => (bool) env('KHGT_AUTO_SYNC_ENABLED', true),
+        'auto_sync_retry_minutes' => (int) env('KHGT_AUTO_SYNC_RETRY_MINUTES', 15),
     ],
 
     'prayer' => [
@@ -49,6 +51,7 @@ return [
             'jumuah' => 15,
         ],
         'default_adhan_fallback_minutes' => 4,
+        'default_jumuah_khutbah_minutes' => 25,
         'default_imsak_offset_minutes' => 10,
         'default_dhuha_offset_minutes' => 20,
         'limits' => [
@@ -83,27 +86,16 @@ return [
     'media' => [
         'disk' => env('MASJID_MEDIA_DISK', 'local'),
         'max_image_bytes' => 10 * 1024 * 1024,
+        'max_image_dimension' => 4096,
+        'max_image_pixels' => 16_777_216,
         'max_video_bytes' => 100 * 1024 * 1024,
         'max_video_duration_seconds' => 60,
         'allowed_image_mimes' => ['image/jpeg', 'image/png', 'image/webp'],
-        'allowed_logo_mimes' => ['image/png', 'image/webp', 'image/svg+xml'],
+        'allowed_logo_mimes' => ['image/png', 'image/webp'],
         'allowed_video_mimes' => ['video/mp4'],
         'tv_width' => 1920,
         'tv_height' => 1080,
         'signed_url_ttl_minutes' => 120,
-    ],
-
-    'weather' => [
-        'enabled' => (bool) env('MASJID_WEATHER_ENABLED', true),
-        'provider' => (string) env('MASJID_WEATHER_PROVIDER', 'auto'),
-        'bmkg_base_url' => (string) env('BMKG_API_BASE_URL', 'https://api.bmkg.go.id/publik/prakiraan-cuaca'),
-        'open_meteo_base_url' => (string) env('OPEN_METEO_API_BASE_URL', 'https://api.open-meteo.com/v1/forecast'),
-        'default_bmkg_adm4' => env('BMKG_DEFAULT_ADM4', ''),
-        'cache_ttl_seconds' => (int) env('MASJID_WEATHER_CACHE_SECONDS', 300),
-        'stale_ttl_seconds' => (int) env('MASJID_WEATHER_STALE_SECONDS', 21600),
-        'failure_cooldown_seconds' => (int) env('MASJID_WEATHER_FAILURE_COOLDOWN_SECONDS', 60),
-        'connect_timeout' => (int) env('MASJID_WEATHER_CONNECT_TIMEOUT', 2),
-        'timeout' => (int) env('MASJID_WEATHER_TIMEOUT', 3),
     ],
 
     'security' => [

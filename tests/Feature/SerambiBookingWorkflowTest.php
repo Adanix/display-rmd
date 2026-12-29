@@ -35,7 +35,7 @@ class SerambiBookingWorkflowTest extends TestCase
         $this->admin->roles()->attach($role->id, ['mosque_id' => $this->mosque->id]);
     }
 
-    public function test_public_no_login_booking_requires_confirmations_auto_approves_shows_wa_and_respects_display_from_date(): void
+    public function test_public_no_login_booking_requires_confirmations_waits_for_takmir_approval_shows_wa_and_respects_display_from_date(): void
     {
         $nowLocal = CarbonImmutable::now('Asia/Jakarta')->setTime(10, 0);
         app(Clock::class)->freezeAt($nowLocal->utc());
@@ -62,7 +62,7 @@ class SerambiBookingWorkflowTest extends TestCase
             'end_time' => '21:00',
         ])->assertSessionHasErrors(['confirm_reviewed', 'confirm_definite']);
 
-        // Valid public submission with both confirmations -> auto-approved!
+        // Valid public submission with both confirmations -> defaults to Pending (requires Takmir approval!)
         $response = $this->post(route('serambi-booking.store'), [
             'event_name' => 'Rapat Pengurus RW 06',
             'category' => SerambiBookingCategory::Rapat->value,
@@ -82,22 +82,33 @@ class SerambiBookingWorkflowTest extends TestCase
 
         $booking = SerambiBooking::query()->firstOrFail();
         $response->assertRedirect(route('serambi-booking.confirmation', ['bookingCode' => $booking->booking_code]));
-        $this->assertSame(SerambiBookingStatus::Approved, $booking->status);
+        $this->assertSame(SerambiBookingStatus::Pending, $booking->status);
         $this->assertSame($displayFromDate, $booking->display_from_date->format('Y-m-d'));
 
-        // Confirmation page renders publicly without login
+        // Confirmation page renders publicly without login and informs pending approval
         $this->get(route('serambi-booking.confirmation', ['bookingCode' => $booking->booking_code]))
             ->assertOk()
             ->assertSee($booking->booking_code)
-            ->assertSee('Rapat Pengurus RW 06');
+            ->assertSee('Rapat Pengurus RW 06')
+            ->assertSee('Menunggu Konfirmasi Takmir');
 
-        // Today (< display_from_date): slide MUST NOT appear on TV yet!
+        // Pending booking MUST NOT appear on TV even on display_from_date!
         $snapshots = app(DisplaySnapshotService::class);
+        $onDisplayDay = CarbonImmutable::parse($displayFromDate.' 08:00:00', 'Asia/Jakarta')->utc();
+        $pendingDisplayDayPayload = $snapshots->currentLivePayload($this->mosque, $onDisplayDay);
+        $this->assertNotContains('serambi_booking', array_column($pendingDisplayDayPayload['playlist'], 'type'));
+
+        // Takmir approves booking
+        $this->actingAs($this->admin)
+            ->post(route('admin.serambi-bookings.approve', $booking))
+            ->assertRedirect();
+        $this->assertSame(SerambiBookingStatus::Approved, $booking->fresh()->status);
+
+        // Today (< display_from_date): slide STILL MUST NOT appear on TV yet!
         $todayPayload = $snapshots->currentLivePayload($this->mosque, $nowLocal->utc());
         $this->assertNotContains('serambi_booking', array_column($todayPayload['playlist'], 'type'));
 
-        // On display_from_date: slide AUTOMATICALLY appears on TV and shows contact WA number!
-        $onDisplayDay = CarbonImmutable::parse($displayFromDate.' 08:00:00', 'Asia/Jakarta')->utc();
+        // On display_from_date: approved slide AUTOMATICALLY appears on TV and keeps contact WA number visible!
         $displayDayPayload = $snapshots->currentLivePayload($this->mosque, $onDisplayDay);
         $serambiSlide = collect($displayDayPayload['playlist'])->firstWhere('type', 'serambi_booking');
         $this->assertNotNull($serambiSlide);
@@ -120,7 +131,15 @@ class SerambiBookingWorkflowTest extends TestCase
 
         $targetDate = $nowLocal->addDay()->format('Y-m-d');
 
-        // 1. First public booking succeeds
+        // Opt-in auto-approve to verify auto-approve flow still works when explicitly enabled by Takmir
+        $this->actingAs($this->admin)
+            ->put(route('admin.serambi-bookings.settings.update'), [
+                'serambi_public_booking_enabled' => '1',
+                'serambi_auto_approve_public' => '1',
+            ])
+            ->assertRedirect();
+
+        // 1. First public booking succeeds and auto-approves under opt-in setting
         $this->post(route('serambi-booking.store'), [
             'event_name' => 'Pertemuan RT 14',
             'category' => SerambiBookingCategory::Pertemuan->value,

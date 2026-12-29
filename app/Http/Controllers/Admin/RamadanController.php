@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 use Throwable;
 
 class RamadanController extends Controller
@@ -119,10 +120,16 @@ class RamadanController extends Controller
                 status: $validated['status'] ?? 'published',
                 actor: $user,
             );
-        } catch (Throwable $e) {
+        } catch (RuntimeException $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Gagal mengambil kalender Ramadhan dari API KHGT Muhammadiyah: '.$e->getMessage().' Anda tetap dapat menginput tanggal secara manual.');
+                ->with('error', $e->getMessage().' Anda tetap dapat menginput tanggal secara manual.');
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->with('error', 'Gagal mengambil kalender Ramadhan dari API KHGT Muhammadiyah. Anda tetap dapat menginput tanggal secara manual.');
         }
 
         $this->snapshotService->publish($mosque, $user);
@@ -147,8 +154,12 @@ class RamadanController extends Controller
                 status: null,
                 actor: $user,
             );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (Throwable $e) {
-            return back()->with('error', 'Gagal menyinkronkan ulang KHGT: '.$e->getMessage());
+            report($e);
+
+            return back()->with('error', 'Gagal menyinkronkan ulang kalender Ramadhan dari KHGT.');
         }
 
         $this->snapshotService->publish($mosque, $user);
@@ -177,7 +188,11 @@ class RamadanController extends Controller
 
         $start = CarbonImmutable::parse($validated['starts_on']);
         $end = CarbonImmutable::parse($validated['ends_on']);
-        $durationDays = max(1, min(30, ((int) $start->diffInDays($end, false)) + 1));
+        $rawDuration = ((int) $start->diffInDays($end, false)) + 1;
+        if ($rawDuration > 30) {
+            return back()->withInput()->withErrors(['ends_on' => 'Rentang musim Ramadhan maksimal 30 hari.']);
+        }
+        $durationDays = max(1, min(30, $rawDuration));
 
         $season = RamadanSeason::query()->create([
             'mosque_id' => $mosque->id,
@@ -211,7 +226,7 @@ class RamadanController extends Controller
         $validated = $request->validate([
             'starts_on' => ['required', 'date'],
             'ends_on' => ['required', 'date', 'after:starts_on'],
-            'eid_fitri_date' => ['nullable', 'date'],
+            'eid_fitri_date' => ['nullable', 'date', 'after_or_equal:ends_on'],
             'pre_ramadan_display_days' => ['nullable', 'integer', 'between:0,60'],
             'force_show_now' => ['nullable', 'boolean'],
             'tarawih_use_prayer_schedule' => ['nullable', 'boolean'],
@@ -224,9 +239,16 @@ class RamadanController extends Controller
 
         $start = CarbonImmutable::parse($validated['starts_on']);
         $end = CarbonImmutable::parse($validated['ends_on']);
-        $durationDays = max(1, min(30, ((int) $start->diffInDays($end, false)) + 1));
+        $rawDuration = ((int) $start->diffInDays($end, false)) + 1;
+        if ($rawDuration > 30) {
+            return back()->withInput()->withErrors(['ends_on' => 'Rentang musim Ramadhan maksimal 30 hari.']);
+        }
+        $durationDays = max(1, min(30, $rawDuration));
 
-        $season->update([
+        $datesChanged = $season->starts_on?->format('Y-m-d') !== $start->format('Y-m-d')
+            || $season->ends_on?->format('Y-m-d') !== $end->format('Y-m-d');
+
+        $updates = [
             'starts_on' => $validated['starts_on'],
             'ends_on' => $validated['ends_on'],
             'eid_fitri_date' => $validated['eid_fitri_date'] ?? $season->eid_fitri_date,
@@ -241,7 +263,14 @@ class RamadanController extends Controller
             'kuliah_subuh_switch_time' => $validated['kuliah_subuh_switch_time'] ?? $season->kuliah_subuh_switch_time ?? '06:15',
             'buka_bersama_switch_time' => $validated['buka_bersama_switch_time'] ?? $season->buka_bersama_switch_time ?? '18:30',
             'status' => $validated['status'],
-        ]);
+        ];
+
+        if ($datesChanged) {
+            $updates['calendar_source'] = 'manual';
+            $updates['khgt_metadata'] = null;
+        }
+
+        $season->update($updates);
 
         $this->audit->record('ramadan.season_updated', $mosque->id, $user, target: $season, after: $season->only([
             'starts_on', 'ends_on', 'duration_days', 'pre_ramadan_display_days', 'force_show_now', 'status',
@@ -265,7 +294,7 @@ class RamadanController extends Controller
             'tarawih_use_prayer_schedule' => ['nullable', 'boolean'],
             'tarawih_after_isya_minutes' => ['nullable', 'integer', 'between:30,180'],
             'tarawih_switch_time' => ['nullable', 'date_format:H:i'],
-            'rows' => ['required', 'array'],
+            'rows' => ['required', 'array', 'max:35'],
             'rows.*.speaker_name' => ['nullable', 'string', 'max:160'],
             'rows.*.topic' => ['nullable', 'string', 'max:200'],
             'rows.*.notes' => ['nullable', 'string', 'max:500'],
@@ -276,6 +305,8 @@ class RamadanController extends Controller
         $savedCount = 0;
 
         DB::transaction(function () use ($mosque, $season, $validated, $request, $days, $tz, &$savedCount): void {
+            RamadanSeason::query()->whereKey($season->id)->lockForUpdate()->first();
+
             $season->update([
                 'tarawih_use_prayer_schedule' => $request->boolean('tarawih_use_prayer_schedule', true),
                 'tarawih_after_isya_minutes' => (int) ($validated['tarawih_after_isya_minutes'] ?? $season->tarawih_after_isya_minutes ?? 90),
@@ -361,7 +392,7 @@ class RamadanController extends Controller
 
         $validated = $request->validate([
             'kuliah_subuh_switch_time' => ['nullable', 'date_format:H:i'],
-            'rows' => ['required', 'array'],
+            'rows' => ['required', 'array', 'max:35'],
             'rows.*.speaker_name' => ['nullable', 'string', 'max:160'],
             'rows.*.mc_name' => ['nullable', 'string', 'max:160'],
             'rows.*.topic' => ['nullable', 'string', 'max:200'],
@@ -373,6 +404,8 @@ class RamadanController extends Controller
         $savedCount = 0;
 
         DB::transaction(function () use ($mosque, $season, $validated, $days, $tz, &$savedCount): void {
+            RamadanSeason::query()->whereKey($season->id)->lockForUpdate()->first();
+
             if (! empty($validated['kuliah_subuh_switch_time'])) {
                 $season->update(['kuliah_subuh_switch_time' => $validated['kuliah_subuh_switch_time']]);
             }
@@ -458,7 +491,7 @@ class RamadanController extends Controller
 
         $validated = $request->validate([
             'buka_bersama_switch_time' => ['nullable', 'date_format:H:i'],
-            'rows' => ['required', 'array'],
+            'rows' => ['nullable', 'array', 'max:10'],
             'rows.*.title' => ['nullable', 'string', 'max:160'],
             'rows.*.speaker_name' => ['nullable', 'string', 'max:160'],
             'rows.*.mc_name' => ['nullable', 'string', 'max:160'],
@@ -470,8 +503,11 @@ class RamadanController extends Controller
         $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $fridays = $season->ramadanFridaysList();
         $savedCount = 0;
+        $rowsInput = is_array($validated['rows'] ?? null) ? $validated['rows'] : [];
 
-        DB::transaction(function () use ($mosque, $season, $validated, $fridays, $tz, &$savedCount): void {
+        DB::transaction(function () use ($mosque, $season, $validated, $rowsInput, $fridays, $tz, &$savedCount): void {
+            RamadanSeason::query()->whereKey($season->id)->lockForUpdate()->first();
+
             if (! empty($validated['buka_bersama_switch_time'])) {
                 $season->update(['buka_bersama_switch_time' => $validated['buka_bersama_switch_time']]);
             }
@@ -487,7 +523,7 @@ class RamadanController extends Controller
             foreach ($fridays as $friday) {
                 $dateStr = $friday['gregorian_date'];
                 $validDates[] = $dateStr;
-                $rowInput = $validated['rows'][$dateStr] ?? [];
+                $rowInput = $rowsInput[$dateStr] ?? [];
                 $title = trim((string) ($rowInput['title'] ?? ''));
                 $speaker = trim((string) ($rowInput['speaker_name'] ?? ''));
                 $mc = trim((string) ($rowInput['mc_name'] ?? ''));

@@ -12,7 +12,9 @@ use App\Services\Display\DisplaySnapshotService;
 use App\Services\Media\MediaProcessingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Throwable;
 
@@ -28,17 +30,24 @@ class MediaController extends Controller
     {
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
+        /** @var User $user */
+        $user = $request->user();
         $kind = (string) $request->query('kind', '');
+        $allowedKinds = $this->allowedKindsFor($user, $mosque);
 
         $assets = MediaAsset::query()
             ->forMosque($mosque->id)
+            ->whereIn('kind', $allowedKinds)
             ->withCount('usages')
-            ->when($kind !== '', fn ($q) => $q->where('kind', $kind))
+            ->when($kind !== '' && in_array($kind, $allowedKinds, true), fn ($q) => $q->where('kind', $kind))
             ->orderByDesc('created_at')
             ->paginate(24)
             ->withQueryString();
 
-        return view('admin.media.index', ['assets' => $assets]);
+        return view('admin.media.index', [
+            'assets' => $assets,
+            'allowedKinds' => $allowedKinds,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -47,31 +56,43 @@ class MediaController extends Controller
         $mosque = $request->attributes->get('currentMosque');
         /** @var User $user */
         $user = $request->user();
+        $allowedKinds = $this->allowedKindsFor($user, $mosque);
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'kind' => ['required', 'in:image,video,logo,receipt'],
+            'kind' => ['required', Rule::in($allowedKinds)],
             'crop_mode' => ['required', 'in:contain,cover,original'],
             'show_in_gallery' => ['nullable', 'boolean'],
             'file' => ['required', 'file', 'max:102400'],
         ]);
 
         try {
-            $this->mediaService->upload(
+            $canPublishToGallery = $user->hasPermission('media.approve', $mosque->id)
+                || $user->hasPermission('display.manage', $mosque->id);
+
+            $asset = $this->mediaService->upload(
                 mosque: $mosque,
                 file: $request->file('file'),
                 title: $validated['title'],
                 kind: $validated['kind'],
                 actor: $user,
                 cropMode: $validated['crop_mode'],
-                showInGallery: in_array($validated['kind'], ['image', 'video'], true) && $request->boolean('show_in_gallery'),
+                showInGallery: $canPublishToGallery
+                    && in_array($validated['kind'], ['image', 'video'], true)
+                    && $request->boolean('show_in_gallery'),
             );
 
-            $this->snapshotService->publish($mosque, $user);
+            if ($asset->status === 'approved' && $asset->kind !== 'receipt') {
+                $this->snapshotService->publish($mosque, $user);
+            }
 
             return back()->with('status', __('masjid.messages.saved'));
-        } catch (Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['file' => __('masjid.messages.upload_failed')]);
         }
     }
 
@@ -83,6 +104,11 @@ class MediaController extends Controller
         $user = $request->user();
         abort_unless($medium->mosque_id === $mosque->id, 404);
         abort_unless($user->hasPermission('media.approve', $mosque->id), 403);
+        $this->assertCanManageKind($user, $mosque, $medium->kind);
+
+        if ($medium->status === 'approved') {
+            return back()->with('status', __('masjid.messages.saved'));
+        }
 
         $medium->update([
             'status' => 'approved',
@@ -90,7 +116,9 @@ class MediaController extends Controller
         ]);
 
         $this->audit->record('media.approved', $mosque->id, $user, target: $medium);
-        $this->snapshotService->publish($mosque, $user);
+        if ($medium->kind !== 'receipt') {
+            $this->snapshotService->publish($mosque, $user);
+        }
 
         return back()->with('status', __('masjid.messages.saved'));
     }
@@ -102,6 +130,14 @@ class MediaController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($medium->mosque_id === $mosque->id, 404);
+        $this->assertCanManageKind($user, $mosque, $medium->kind);
+
+        $canApproveOrDisplay = $user->hasPermission('media.approve', $mosque->id)
+            || $user->hasPermission('display.manage', $mosque->id);
+
+        if ($medium->kind !== 'receipt' && $medium->status === 'approved' && ! $canApproveOrDisplay) {
+            abort(403, __('masjid.messages.permission_denied'));
+        }
 
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:160'],
@@ -109,7 +145,9 @@ class MediaController extends Controller
             'show_in_gallery' => ['nullable', 'boolean'],
         ]);
 
-        $showInGallery = in_array($medium->kind, ['image', 'video'], true) && $request->boolean('show_in_gallery');
+        $showInGallery = $canApproveOrDisplay && in_array($medium->kind, ['image', 'video'], true)
+            ? $request->boolean('show_in_gallery')
+            : $medium->show_in_gallery;
 
         $medium->update([
             'title' => isset($validated['title']) && trim((string) $validated['title']) !== '' ? trim((string) $validated['title']) : $medium->title,
@@ -117,12 +155,14 @@ class MediaController extends Controller
             'show_in_gallery' => $showInGallery,
         ]);
 
-        if ($showInGallery) {
+        if ($showInGallery && $medium->kind !== 'receipt') {
             $this->ensureGallerySlideVisible($mosque, $medium, $user);
         }
 
         $this->audit->record('media.updated', $mosque->id, $user, target: $medium, after: $medium->only(['title', 'crop_mode', 'show_in_gallery']));
-        $this->snapshotService->publish($mosque, $user);
+        if ($medium->status === 'approved' && $medium->kind !== 'receipt') {
+            $this->snapshotService->publish($mosque, $user);
+        }
 
         return back()->with('status', __('masjid.messages.saved'));
     }
@@ -134,6 +174,11 @@ class MediaController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($medium->mosque_id === $mosque->id, 404);
+        $this->assertCanManageKind($user, $mosque, $medium->kind);
+
+        $canPublishToGallery = $user->hasPermission('media.approve', $mosque->id)
+            || $user->hasPermission('display.manage', $mosque->id);
+        abort_unless($canPublishToGallery, 403, __('masjid.messages.permission_denied'));
 
         if (! in_array($medium->kind, ['image', 'video'], true)) {
             return back()->with('error', 'Hanya poster/gambar atau video yang dapat ditampilkan sebagai Slide Poster 3:4.');
@@ -154,26 +199,16 @@ class MediaController extends Controller
 
     private function ensureGallerySlideVisible(Mosque $mosque, MediaAsset $medium, User $user): void
     {
-        $setting = DisplaySetting::query()->where('mosque_id', $mosque->id)->first();
-        if ($setting === null) {
-            return;
-        }
-
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
         $key = 'gallery:'.$medium->id;
-        $nextDisabled = array_values(array_filter(
-            $current['disabled_slide_keys'],
-            static fn (string $k): bool => $k !== $key
-        ));
 
-        if ($nextDisabled !== $current['disabled_slide_keys']) {
-            $current['disabled_slide_keys'] = $nextDisabled;
-            $setting->update([
-                'settings' => $current,
-                'version' => $setting->version + 1,
-                'updated_by' => $user->id,
-            ]);
-        }
+        DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($key): array {
+            $current['disabled_slide_keys'] = array_values(array_filter(
+                $current['disabled_slide_keys'],
+                static fn (string $k): bool => $k !== $key
+            ));
+
+            return $current;
+        });
     }
 
     public function destroy(Request $request, MediaAsset $medium): RedirectResponse
@@ -183,14 +218,62 @@ class MediaController extends Controller
         /** @var User $user */
         $user = $request->user();
         abort_unless($medium->mosque_id === $mosque->id, 404);
+        $this->assertCanManageKind($user, $mosque, $medium->kind);
+
+        $canApproveOrDisplay = $user->hasPermission('media.approve', $mosque->id)
+            || $user->hasPermission('display.manage', $mosque->id);
+        if ($medium->kind !== 'receipt' && $medium->status === 'approved' && ! $canApproveOrDisplay) {
+            abort(403, __('masjid.messages.permission_denied'));
+        }
 
         try {
+            $wasPublicApproved = $medium->kind !== 'receipt' && $medium->status === 'approved';
             $this->mediaService->deleteIfUnused($medium, $user);
-            $this->snapshotService->publish($mosque, $user);
+
+            if ($wasPublicApproved) {
+                $this->snapshotService->publish($mosque, $user);
+            }
 
             return back()->with('status', __('masjid.messages.saved'));
         } catch (ConflictHttpException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Determine which media kinds the user is authorized to view and manage.
+     *
+     * @return list<string>
+     */
+    private function allowedKindsFor(User $user, Mosque $mosque): array
+    {
+        if ($user->isSuperAdmin($mosque->id)) {
+            return ['image', 'video', 'logo', 'receipt'];
+        }
+
+        $canFinance = $user->hasPermission('finance.manage', $mosque->id);
+        $canContent = $user->hasPermission('content.manage', $mosque->id)
+            || $user->hasPermission('content.draft', $mosque->id)
+            || $user->hasPermission('display.manage', $mosque->id)
+            || $user->hasPermission('media.approve', $mosque->id);
+
+        $kinds = [];
+        if ($canContent) {
+            $kinds = ['image', 'video', 'logo'];
+        }
+        if ($canFinance) {
+            $kinds[] = 'receipt';
+        }
+
+        return $kinds !== [] ? $kinds : ['image', 'video', 'logo'];
+    }
+
+    private function assertCanManageKind(User $user, Mosque $mosque, string $kind): void
+    {
+        abort_unless(
+            in_array($kind, $this->allowedKindsFor($user, $mosque), true),
+            403,
+            __('masjid.messages.permission_denied')
+        );
     }
 }

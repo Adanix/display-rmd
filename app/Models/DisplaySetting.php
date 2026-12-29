@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class DisplaySetting extends Model
 {
@@ -48,9 +49,6 @@ class DisplaySetting extends Model
 
     /** @var list<string> */
     public const TIME_MODES = ['auto', 'day', 'night'];
-
-    /** @var list<string> */
-    public const WEATHER_PROVIDERS = ['auto', 'bmkg', 'open_meteo'];
 
     /** @var list<string> */
     public const DEFAULT_ADAB_ITEMS = [
@@ -147,7 +145,7 @@ class DisplaySetting extends Model
             'auto_night_mode' => true,
             'hide_cursor_kiosk' => true,
             'serambi_public_booking_enabled' => true,
-            'serambi_auto_approve_public' => true,
+            'serambi_auto_approve_public' => false,
             'arch_image_media_id' => null,
             'show_cash_widget' => true,
             'left_quote_text' => self::DEFAULT_QUOTES[0]['text'],
@@ -155,12 +153,49 @@ class DisplaySetting extends Model
             'left_quotes' => self::DEFAULT_QUOTES,
             'quote_rotation_seconds' => 15,
             'adab_items' => self::DEFAULT_ADAB_ITEMS,
-            'weather_enabled' => true,
-            'weather_provider' => 'auto',
-            'weather_bmkg_adm4' => null,
             'enabled_slide_types' => self::defaultSlideTypes(),
             'disabled_slide_keys' => [],
         ];
+    }
+
+    /**
+     * Atomically mutate a mosque's display_settings JSON inside a transaction with row lock.
+     *
+     * @param  callable(array<string, mixed>, self): array<string, mixed>  $mutator
+     * @return array{setting: self, before: array<string, mixed>, after: array<string, mixed>}
+     */
+    public static function mutateLocked(Mosque $mosque, ?User $actor, callable $mutator): array
+    {
+        return DB::transaction(function () use ($mosque, $actor, $mutator): array {
+            $setting = self::query()
+                ->where('mosque_id', $mosque->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($setting === null) {
+                $setting = self::query()->create([
+                    'mosque_id' => $mosque->id,
+                    'settings' => self::defaultSettings(),
+                    'version' => 1,
+                    'updated_by' => $actor?->id,
+                ]);
+            }
+
+            $before = self::normalizeSettings($setting->settings ?? []);
+            $next = self::normalizeSettings($mutator($before, $setting));
+
+            $setting->update([
+                'settings' => $next,
+                'version' => $setting->version + 1,
+                'updated_by' => $actor?->id,
+            ]);
+
+            return [
+                'setting' => $setting->fresh() ?? $setting,
+                'before' => $before,
+                'after' => $next,
+            ];
+        });
     }
 
     /**
@@ -169,7 +204,19 @@ class DisplaySetting extends Model
      */
     public static function normalizeSettings(array $raw): array
     {
-        $merged = array_merge(self::defaultSettings(), $raw);
+        $defaults = self::defaultSettings();
+        $merged = array_merge($defaults, array_intersect_key($raw, $defaults));
+
+        $merged['default_slide_duration_seconds'] = max(
+            (int) config('masjid.display.min_slide_duration_seconds', 15),
+            min(
+                (int) config('masjid.display.max_slide_duration_seconds', 90),
+                (int) ($merged['default_slide_duration_seconds'] ?? 25)
+            )
+        );
+        if (! in_array($merged['display_language'] ?? 'id', ['id', 'en'], true)) {
+            $merged['display_language'] = 'id';
+        }
 
         $merged['ticker_speed_px_per_sec'] = max(
             (int) config('masjid.display.min_ticker_speed_px_per_sec', 18),
@@ -202,7 +249,7 @@ class DisplaySetting extends Model
         }
 
         $merged['serambi_public_booking_enabled'] = (bool) ($merged['serambi_public_booking_enabled'] ?? true);
-        $merged['serambi_auto_approve_public'] = (bool) ($merged['serambi_auto_approve_public'] ?? true);
+        $merged['serambi_auto_approve_public'] = (bool) ($merged['serambi_auto_approve_public'] ?? false);
 
         $archId = trim((string) ($merged['arch_image_media_id'] ?? ''));
         $merged['arch_image_media_id'] = $archId !== '' ? $archId : null;
@@ -258,13 +305,7 @@ class DisplaySetting extends Model
             static fn (string $v): bool => $v !== '',
         ), 0, 4));
         $merged['adab_items'] = $cleanAdab !== [] ? $cleanAdab : self::DEFAULT_ADAB_ITEMS;
-
-        $merged['weather_enabled'] = (bool) ($merged['weather_enabled'] ?? true);
-        if (! in_array($merged['weather_provider'] ?? 'auto', self::WEATHER_PROVIDERS, true)) {
-            $merged['weather_provider'] = 'auto';
-        }
-        $bmkgAdm4 = trim((string) ($merged['weather_bmkg_adm4'] ?? ''));
-        $merged['weather_bmkg_adm4'] = $bmkgAdm4 !== '' ? $bmkgAdm4 : null;
+        unset($merged['weather_enabled'], $merged['weather_provider'], $merged['weather_bmkg_adm4']);
 
         $rawTypes = is_array($raw['enabled_slide_types'] ?? null) ? $raw['enabled_slide_types'] : [];
         $normalizedTypes = [];

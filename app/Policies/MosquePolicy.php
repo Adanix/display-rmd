@@ -9,7 +9,8 @@ class MosquePolicy
 {
     public function view(User $user, Mosque $mosque): bool
     {
-        return $user->hasPermission('mosque.view', $mosque->id);
+        return $user->hasPermission('mosque.view', $mosque->id)
+            || $user->hasPermission('mosque.manage', $mosque->id);
     }
 
     public function update(User $user, Mosque $mosque): bool
@@ -19,6 +20,7 @@ class MosquePolicy
 
     public function updateSecurity(User $user, Mosque $mosque): bool
     {
-        return $user->hasPermission('mosque.manage_security', $mosque->id);
+        return $user->hasPermission('mosque.manage_security', $mosque->id)
+            || $user->hasPermission('system.manage', $mosque->id);
     }
 }

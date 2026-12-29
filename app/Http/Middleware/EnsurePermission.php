@@ -15,7 +15,20 @@ class EnsurePermission
         /** @var Mosque|null $mosque */
         $mosque = $request->attributes->get('currentMosque');
 
-        if ($user === null || $mosque === null || ! $user->hasPermission($permission, $mosque->id)) {
+        if ($user === null || $mosque === null) {
+            abort(403, __('masjid.messages.permission_denied'));
+        }
+
+        $allowed = false;
+        foreach (explode('|', $permission) as $candidate) {
+            $slug = trim($candidate);
+            if ($slug !== '' && $user->hasPermission($slug, $mosque->id)) {
+                $allowed = true;
+                break;
+            }
+        }
+
+        if (! $allowed) {
             abort(403, __('masjid.messages.permission_denied'));
         }
 

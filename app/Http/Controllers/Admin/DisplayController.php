@@ -112,39 +112,32 @@ class DisplayController extends Controller
             'auto_night_mode' => ['nullable', 'boolean'],
         ]);
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $before = DisplaySetting::normalizeSettings($setting->settings ?? []);
+        $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $before) use ($request, $validated): array {
+            if ($request->filled('time_mode')) {
+                $timeMode = (string) $validated['time_mode'];
+                $autoNightMode = $timeMode === 'auto';
+            } elseif ($request->has('auto_night_mode')) {
+                $autoNightMode = $request->boolean('auto_night_mode');
+                $timeMode = $autoNightMode ? 'auto' : 'day';
+            } else {
+                $timeMode = (string) ($before['time_mode'] ?? 'auto');
+                $autoNightMode = $timeMode === 'auto';
+            }
 
-        if ($request->filled('time_mode')) {
-            $timeMode = (string) $validated['time_mode'];
-            $autoNightMode = $timeMode === 'auto';
-        } elseif ($request->has('auto_night_mode')) {
-            $autoNightMode = $request->boolean('auto_night_mode');
-            $timeMode = $autoNightMode ? 'auto' : 'day';
-        } else {
-            $timeMode = (string) ($before['time_mode'] ?? 'auto');
-            $autoNightMode = $timeMode === 'auto';
-        }
-
-        $merged = array_merge($before, [
-            'theme' => $validated['theme'],
-            'time_mode' => $timeMode,
-            'auto_night_mode' => $autoNightMode,
-        ]);
-
-        $setting->update([
-            'settings' => $merged,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return array_merge($before, [
+                'theme' => $validated['theme'],
+                'time_mode' => $timeMode,
+                'auto_night_mode' => $autoNightMode,
+            ]);
+        });
 
         $this->audit->record(
             action: 'display.theme_updated',
             mosqueId: $mosque->id,
             actorUser: $user,
-            target: $setting,
-            before: ['theme' => $before['theme'], 'time_mode' => $before['time_mode']],
-            after: ['theme' => $merged['theme'], 'time_mode' => $merged['time_mode']],
+            target: $result['setting'],
+            before: ['theme' => $result['before']['theme'], 'time_mode' => $result['before']['time_mode']],
+            after: ['theme' => $result['after']['theme'], 'time_mode' => $result['after']['time_mode']],
         );
 
         $this->snapshotService->publish($mosque, $user);
@@ -177,15 +170,19 @@ class DisplayController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-        $current['playlist_paused'] = ! (bool) $current['playlist_paused'];
+        $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $current): array {
+            $current['playlist_paused'] = ! (bool) $current['playlist_paused'];
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return $current;
+        });
+
+        $this->audit->record(
+            action: 'display.playlist_pause_toggled',
+            mosqueId: $mosque->id,
+            actorUser: $user,
+            target: $result['setting'],
+            after: ['playlist_paused' => $result['after']['playlist_paused']],
+        );
 
         $this->snapshotService->publish($mosque, $user);
 
@@ -199,15 +196,19 @@ class DisplayController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-        $current['skip_nonce'] = ((int) ($current['skip_nonce'] ?? 0)) + 1;
+        $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $current): array {
+            $current['skip_nonce'] = ((int) ($current['skip_nonce'] ?? 0)) + 1;
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return $current;
+        });
+
+        $this->audit->record(
+            action: 'display.slide_skipped',
+            mosqueId: $mosque->id,
+            actorUser: $user,
+            target: $result['setting'],
+            after: ['skip_nonce' => $result['after']['skip_nonce']],
+        );
 
         $this->snapshotService->publish($mosque, $user);
 
@@ -246,39 +247,45 @@ class DisplayController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-        $beforeTypes = $current['enabled_slide_types'];
-
         if ($request->filled('single_type')) {
             $validated = $request->validate([
                 'single_type' => ['required', 'string', 'in:'.implode(',', DisplaySetting::SLIDE_TYPES)],
                 'enabled' => ['nullable', 'boolean'],
             ]);
 
-            $current['enabled_slide_types'][$validated['single_type']] = $request->boolean('enabled');
+            $singleType = $validated['single_type'];
+            $singleEnabled = $request->boolean('enabled');
+
+            $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($singleType, $singleEnabled): array {
+                $current['enabled_slide_types'][$singleType] = $singleEnabled;
+
+                return $current;
+            });
         } else {
+            $request->validate([
+                'enabled_slide_types' => ['present', 'array'],
+            ]);
+
             $submitted = $request->input('enabled_slide_types', []);
             $nextTypes = [];
             foreach (DisplaySetting::SLIDE_TYPES as $type) {
                 $nextTypes[$type] = is_array($submitted) && ! empty($submitted[$type]);
             }
-            $current['enabled_slide_types'] = $nextTypes;
-        }
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($nextTypes): array {
+                $current['enabled_slide_types'] = $nextTypes;
+
+                return $current;
+            });
+        }
 
         $this->audit->record(
             action: 'display.slide_types_updated',
             mosqueId: $mosque->id,
             actorUser: $user,
-            target: $setting,
-            before: ['enabled_slide_types' => $beforeTypes],
-            after: ['enabled_slide_types' => $current['enabled_slide_types']],
+            target: $result['setting'],
+            before: ['enabled_slide_types' => $result['before']['enabled_slide_types']],
+            after: ['enabled_slide_types' => $result['after']['enabled_slide_types']],
         );
 
         $this->snapshotService->publish($mosque, $user);
@@ -302,24 +309,17 @@ class DisplayController extends Controller
         abort_unless($this->slideCatalog->slideBelongsToMosque($mosque, $slideKey), 404);
 
         $makeVisible = $request->boolean('visible');
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-
-        $disabled = $current['disabled_slide_keys'];
-        if ($makeVisible) {
-            $disabled = array_values(array_filter($disabled, static fn (string $k): bool => $k !== $slideKey));
-        } else {
-            if (! in_array($slideKey, $disabled, true)) {
+        $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($makeVisible, $slideKey): array {
+            $disabled = $current['disabled_slide_keys'];
+            if ($makeVisible) {
+                $disabled = array_values(array_filter($disabled, static fn (string $k): bool => $k !== $slideKey));
+            } elseif (! in_array($slideKey, $disabled, true)) {
                 $disabled[] = $slideKey;
             }
-        }
-        $current['disabled_slide_keys'] = array_values(array_unique($disabled));
+            $current['disabled_slide_keys'] = array_values(array_unique($disabled));
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return $current;
+        });
 
         $entry = $this->slideCatalog->findEntryBySlideKey($mosque, $slideKey);
         if ($entry !== null) {
@@ -333,7 +333,7 @@ class DisplayController extends Controller
             action: $makeVisible ? 'display.slide_shown' : 'display.slide_hidden',
             mosqueId: $mosque->id,
             actorUser: $user,
-            target: $setting,
+            target: $result['setting'],
             after: ['slide_key' => $slideKey, 'visible' => $makeVisible],
         );
 
@@ -357,38 +357,34 @@ class DisplayController extends Controller
         $enable = $validated['action'] === 'enable_all';
         $filterType = $validated['slide_type'] ?? null;
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-        $catalog = $this->slideCatalog->buildCatalog($mosque, $current, now()->utc(), $this->playlistResolver);
-
         $targetKeys = [];
-        foreach ($catalog['slides'] as $slide) {
-            if ($filterType === null || $slide['type'] === $filterType) {
-                $targetKeys[] = $slide['slide_key'];
-            }
-        }
+        $result = DisplaySetting::mutateLocked($mosque, $user, function (array $current) use ($mosque, $enable, $filterType, &$targetKeys): array {
+            $catalog = $this->slideCatalog->buildCatalog($mosque, $current, now()->utc(), $this->playlistResolver);
 
-        if ($filterType === null) {
-            foreach (DisplaySetting::SLIDE_TYPES as $type) {
-                $current['enabled_slide_types'][$type] = $enable;
+            foreach ($catalog['slides'] as $slide) {
+                if ($filterType === null || $slide['type'] === $filterType) {
+                    $targetKeys[] = $slide['slide_key'];
+                }
             }
-            $current['disabled_slide_keys'] = $enable ? [] : array_values(array_unique($targetKeys));
-        } else {
-            $current['enabled_slide_types'][$filterType] = $enable;
-            $disabled = $current['disabled_slide_keys'];
-            if ($enable) {
-                $disabled = array_values(array_diff($disabled, $targetKeys));
+
+            if ($filterType === null) {
+                foreach (DisplaySetting::SLIDE_TYPES as $type) {
+                    $current['enabled_slide_types'][$type] = $enable;
+                }
+                $current['disabled_slide_keys'] = $enable ? [] : array_values(array_unique($targetKeys));
             } else {
-                $disabled = array_values(array_unique(array_merge($disabled, $targetKeys)));
+                $current['enabled_slide_types'][$filterType] = $enable;
+                $disabled = $current['disabled_slide_keys'];
+                if ($enable) {
+                    $disabled = array_values(array_diff($disabled, $targetKeys));
+                } else {
+                    $disabled = array_values(array_unique(array_merge($disabled, $targetKeys)));
+                }
+                $current['disabled_slide_keys'] = $disabled;
             }
-            $current['disabled_slide_keys'] = $disabled;
-        }
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return $current;
+        });
 
         foreach ($targetKeys as $key) {
             $entry = $this->slideCatalog->findEntryBySlideKey($mosque, $key);
@@ -404,7 +400,7 @@ class DisplayController extends Controller
             action: 'display.slides_bulk_visibility',
             mosqueId: $mosque->id,
             actorUser: $user,
-            target: $setting,
+            target: $result['setting'],
             after: ['action' => $validated['action'], 'slide_type' => $filterType, 'count' => count($targetKeys)],
         );
 
@@ -525,31 +521,36 @@ class DisplayController extends Controller
         $enabled = $request->boolean('enabled');
 
         DB::transaction(function () use ($mosque, $playlistEntry, $validated, $enabled, $user): void {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
+            $lockedEntry = PlaylistEntry::query()->whereKey($playlistEntry->id)->lockForUpdate()->firstOrFail();
+
             $newPos = (int) $validated['position'];
-            if ($newPos !== $playlistEntry->position) {
+            if ($newPos !== $lockedEntry->position) {
                 $conflict = PlaylistEntry::query()
                     ->forMosque($mosque->id)
                     ->where('position', $newPos)
-                    ->where('id', '!=', $playlistEntry->id)
+                    ->where('id', '!=', $lockedEntry->id)
+                    ->lockForUpdate()
                     ->first();
 
                 if ($conflict !== null) {
                     $tempPos = ((int) PlaylistEntry::query()->forMosque($mosque->id)->max('position')) + 100;
-                    $oldPos = $playlistEntry->position;
+                    $oldPos = $lockedEntry->position;
                     $conflict->update(['position' => $tempPos]);
-                    $playlistEntry->update(['position' => $newPos]);
+                    $lockedEntry->update(['position' => $newPos]);
                     $conflict->update(['position' => $oldPos]);
                 } else {
-                    $playlistEntry->position = $newPos;
+                    $lockedEntry->position = $newPos;
                 }
             }
 
-            $playlistEntry->duration_seconds = (int) $validated['duration_seconds'];
-            $playlistEntry->enabled = $enabled;
-            $playlistEntry->updated_by = $user->id;
-            $playlistEntry->save();
+            $lockedEntry->duration_seconds = (int) $validated['duration_seconds'];
+            $lockedEntry->enabled = $enabled;
+            $lockedEntry->updated_by = $user->id;
+            $lockedEntry->save();
         });
 
+        $playlistEntry->refresh();
         $slideKey = $this->slideCatalog->canonicalKeyForEntry($playlistEntry);
         if ($slideKey !== null) {
             $this->syncDisabledKey($mosque, $user, $slideKey, $enabled);
@@ -570,8 +571,15 @@ class DisplayController extends Controller
 
         abort_unless($playlistEntry->mosque_id === $mosque->id, 404);
 
+        $slideKey = $this->slideCatalog->canonicalKeyForEntry($playlistEntry);
+        $entryId = $playlistEntry->id;
         $playlistEntry->delete();
-        $this->audit->record('display.playlist_reset', $mosque->id, $user, target: PlaylistEntry::class, targetId: $playlistEntry->id);
+
+        if ($slideKey !== null) {
+            $this->syncDisabledKey($mosque, $user, $slideKey, true);
+        }
+
+        $this->audit->record('display.playlist_reset', $mosque->id, $user, target: PlaylistEntry::class, targetId: $entryId);
         $this->snapshotService->publish($mosque, $user);
 
         return back()->with('status', 'Pengaturan khusus slide dikembalikan ke pengaturan otomatis.');
@@ -629,7 +637,7 @@ class DisplayController extends Controller
             'friday_show_next_week' => ['nullable', 'boolean'],
             'playlist_shuffle' => ['nullable', 'boolean'],
             'hide_cursor_kiosk' => ['nullable', 'boolean'],
-            'arch_image_media_id' => ['nullable', 'string', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')->where('kind', 'image')],
+            'arch_image_media_id' => ['nullable', 'string', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')->where('kind', 'image')->whereNull('deleted_at')],
             'show_cash_widget' => ['nullable', 'boolean'],
             'left_quote_text' => ['nullable', 'string', 'max:260'],
             'left_quote_source' => ['nullable', 'string', 'max:80'],
@@ -639,99 +647,86 @@ class DisplayController extends Controller
             'quote_rotation_seconds' => ['nullable', 'integer', 'between:8,60'],
             'adab_items' => ['nullable', 'array', 'max:4'],
             'adab_items.*' => ['nullable', 'string', 'max:40'],
-            'weather_enabled' => ['nullable', 'boolean'],
-            'weather_provider' => ['nullable', 'string', Rule::in(DisplaySetting::WEATHER_PROVIDERS)],
-            'weather_bmkg_adm4' => ['nullable', 'string', 'max:32', 'regex:/^[0-9.]+$/'],
         ]);
 
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $before = DisplaySetting::normalizeSettings($setting->settings ?? []);
+        $result = DisplaySetting::mutateLocked($mosque, $user, static function (array $before) use ($request, $validated): array {
+            if ($request->filled('time_mode')) {
+                $timeMode = (string) $validated['time_mode'];
+                $autoNightMode = $timeMode === 'auto';
+            } elseif ($request->has('auto_night_mode')) {
+                $autoNightMode = $request->boolean('auto_night_mode');
+                $timeMode = $autoNightMode ? 'auto' : 'day';
+            } else {
+                $timeMode = (string) ($before['time_mode'] ?? 'auto');
+                $autoNightMode = $timeMode === 'auto';
+            }
 
-        if ($request->filled('time_mode')) {
-            $timeMode = (string) $validated['time_mode'];
-            $autoNightMode = $timeMode === 'auto';
-        } elseif ($request->has('auto_night_mode')) {
-            $autoNightMode = $request->boolean('auto_night_mode');
-            $timeMode = $autoNightMode ? 'auto' : 'day';
-        } else {
-            $timeMode = (string) ($before['time_mode'] ?? 'auto');
-            $autoNightMode = $timeMode === 'auto';
-        }
+            $archImageId = $request->exists('arch_image_media_id')
+                ? (trim((string) ($validated['arch_image_media_id'] ?? '')) ?: null)
+                : ($before['arch_image_media_id'] ?? null);
 
-        $archImageId = $request->exists('arch_image_media_id')
-            ? (trim((string) ($validated['arch_image_media_id'] ?? '')) ?: null)
-            : ($before['arch_image_media_id'] ?? null);
+            $adabItems = $request->exists('adab_items')
+                ? array_values(array_filter(
+                    array_map(static fn (mixed $v): string => trim((string) $v), $validated['adab_items'] ?? []),
+                    static fn (string $v): bool => $v !== '',
+                ))
+                : ($before['adab_items'] ?? DisplaySetting::DEFAULT_ADAB_ITEMS);
 
-        $adabItems = $request->exists('adab_items')
-            ? array_values(array_filter(
-                array_map(static fn (mixed $v): string => trim((string) $v), $validated['adab_items'] ?? []),
-                static fn (string $v): bool => $v !== '',
-            ))
-            : ($before['adab_items'] ?? DisplaySetting::DEFAULT_ADAB_ITEMS);
-
-        $leftQuotes = $before['left_quotes'] ?? DisplaySetting::DEFAULT_QUOTES;
-        if ($request->exists('left_quotes')) {
-            $parsedQuotes = [];
-            foreach ($validated['left_quotes'] ?? [] as $item) {
-                $qText = trim((string) ($item['text'] ?? ''));
-                $qSource = trim((string) ($item['source'] ?? ''));
+            $leftQuotes = $before['left_quotes'] ?? DisplaySetting::DEFAULT_QUOTES;
+            if ($request->exists('left_quotes')) {
+                $parsedQuotes = [];
+                foreach ($validated['left_quotes'] ?? [] as $item) {
+                    $qText = trim((string) ($item['text'] ?? ''));
+                    $qSource = trim((string) ($item['source'] ?? ''));
+                    if ($qText !== '') {
+                        $parsedQuotes[] = [
+                            'text' => $qText,
+                            'source' => $qSource,
+                        ];
+                    }
+                }
+                $leftQuotes = $parsedQuotes !== [] ? array_slice($parsedQuotes, 0, 10) : DisplaySetting::DEFAULT_QUOTES;
+            } elseif ($request->exists('left_quote_text') || $request->exists('left_quote_source')) {
+                $qText = trim((string) ($validated['left_quote_text'] ?? ''));
+                $qSource = trim((string) ($validated['left_quote_source'] ?? ''));
                 if ($qText !== '') {
-                    $parsedQuotes[] = [
+                    $leftQuotes[0] = [
                         'text' => $qText,
                         'source' => $qSource,
                     ];
                 }
             }
-            $leftQuotes = $parsedQuotes !== [] ? array_slice($parsedQuotes, 0, 10) : DisplaySetting::DEFAULT_QUOTES;
-        } elseif ($request->exists('left_quote_text') || $request->exists('left_quote_source')) {
-            $qText = trim((string) ($validated['left_quote_text'] ?? ''));
-            $qSource = trim((string) ($validated['left_quote_source'] ?? ''));
-            if ($qText !== '') {
-                $leftQuotes[0] = [
-                    'text' => $qText,
-                    'source' => $qSource,
-                ];
-            }
-        }
 
-        $merged = DisplaySetting::normalizeSettings(array_merge($before, [
-            'default_slide_duration_seconds' => (int) $validated['default_slide_duration_seconds'],
-            'ticker_speed_px_per_sec' => (int) $validated['ticker_speed_px_per_sec'],
-            'ticker_pause_seconds' => (int) $validated['ticker_pause_seconds'],
-            'ticker_static_interval_seconds' => (int) $validated['ticker_static_interval_seconds'],
-            'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '|',
-            'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
-            'theme' => $validated['theme'] ?? $before['theme'] ?? 'sky',
-            'time_mode' => $timeMode,
-            'auto_night_mode' => $autoNightMode,
-            'display_language' => $validated['display_language'],
-            'show_ticker' => $request->boolean('show_ticker'),
-            'ticker_static_mode' => $request->boolean('ticker_static_mode'),
-            'friday_show_next_week' => $request->boolean('friday_show_next_week'),
-            'playlist_shuffle' => $request->boolean('playlist_shuffle'),
-            'hide_cursor_kiosk' => $request->boolean('hide_cursor_kiosk'),
-            'arch_image_media_id' => $archImageId,
-            'show_cash_widget' => $request->exists('show_cash_widget') ? $request->boolean('show_cash_widget') : (bool) ($before['show_cash_widget'] ?? true),
-            'left_quote_text' => $leftQuotes[0]['text'] ?? DisplaySetting::DEFAULT_QUOTES[0]['text'],
-            'left_quote_source' => $leftQuotes[0]['source'] ?? DisplaySetting::DEFAULT_QUOTES[0]['source'],
-            'left_quotes' => $leftQuotes,
-            'quote_rotation_seconds' => (int) ($validated['quote_rotation_seconds'] ?? $before['quote_rotation_seconds'] ?? 15),
-            'adab_items' => $adabItems,
-            'weather_enabled' => $request->exists('weather_enabled') ? $request->boolean('weather_enabled') : (bool) ($before['weather_enabled'] ?? true),
-            'weather_provider' => $validated['weather_provider'] ?? ($before['weather_provider'] ?? 'auto'),
-            'weather_bmkg_adm4' => $request->exists('weather_bmkg_adm4') ? (trim((string) ($validated['weather_bmkg_adm4'] ?? '')) ?: null) : ($before['weather_bmkg_adm4'] ?? null),
-        ]));
+            return array_merge($before, [
+                'default_slide_duration_seconds' => (int) $validated['default_slide_duration_seconds'],
+                'ticker_speed_px_per_sec' => (int) $validated['ticker_speed_px_per_sec'],
+                'ticker_pause_seconds' => (int) $validated['ticker_pause_seconds'],
+                'ticker_static_interval_seconds' => (int) $validated['ticker_static_interval_seconds'],
+                'ticker_separator' => $validated['ticker_separator'] ?? $before['ticker_separator'] ?? '|',
+                'ticker_font_scale' => $validated['ticker_font_scale'] ?? $before['ticker_font_scale'] ?? 'normal',
+                'theme' => $validated['theme'] ?? $before['theme'] ?? 'sky',
+                'time_mode' => $timeMode,
+                'auto_night_mode' => $autoNightMode,
+                'display_language' => $validated['display_language'],
+                'show_ticker' => $request->boolean('show_ticker'),
+                'ticker_static_mode' => $request->boolean('ticker_static_mode'),
+                'friday_show_next_week' => $request->boolean('friday_show_next_week'),
+                'playlist_shuffle' => $request->has('playlist_shuffle') ? $request->boolean('playlist_shuffle') : (bool) ($before['playlist_shuffle'] ?? false),
+                'hide_cursor_kiosk' => $request->boolean('hide_cursor_kiosk'),
+                'arch_image_media_id' => $archImageId,
+                'show_cash_widget' => $request->exists('show_cash_widget') ? $request->boolean('show_cash_widget') : (bool) ($before['show_cash_widget'] ?? true),
+                'left_quote_text' => $leftQuotes[0]['text'] ?? DisplaySetting::DEFAULT_QUOTES[0]['text'],
+                'left_quote_source' => $leftQuotes[0]['source'] ?? DisplaySetting::DEFAULT_QUOTES[0]['source'],
+                'left_quotes' => $leftQuotes,
+                'quote_rotation_seconds' => (int) ($validated['quote_rotation_seconds'] ?? $before['quote_rotation_seconds'] ?? 15),
+                'adab_items' => $adabItems,
+            ]);
+        });
 
-        $setting->update([
-            'settings' => $merged,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
-
-        $this->mediaService->syncUsage($merged['arch_image_media_id'], Mosque::class, $mosque->id, 'arch_image');
+        $this->mediaService->syncUsage($result['after']['arch_image_media_id'], Mosque::class, $mosque->id, 'arch_image');
         $mosque->update(['display_language' => $validated['display_language']]);
 
-        $this->audit->record('display.settings_updated', $mosque->id, $user, target: $setting, before: $before, after: $merged);
+        $this->audit->record('display.settings_updated', $mosque->id, $user, target: $result['setting'], before: $result['before'], after: $result['after']);
         $this->snapshotService->publish($mosque, $user);
 
         return back()->with('status', __('masjid.messages.saved'));
@@ -744,15 +739,20 @@ class DisplayController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $endsAtRules = ['nullable', 'date'];
+        if ($request->filled('starts_at') && $request->filled('ends_at')) {
+            $endsAtRules[] = 'after:starts_at';
+        }
+
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:180'],
             'priority' => ['nullable', 'integer', 'between:0,100'],
             'enabled' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'ends_at' => $endsAtRules,
         ]);
 
-        $tz = $mosque->timezone ?: 'Asia/Jakarta';
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $nextPos = ((int) RunningText::query()->forMosque($mosque->id)->max('position')) + 1;
 
         $rt = RunningText::query()->create([
@@ -760,7 +760,7 @@ class DisplayController extends Controller
             'text' => trim($validated['text']),
             'priority' => (int) ($validated['priority'] ?? 10),
             'position' => $nextPos,
-            'enabled' => $request->boolean('enabled', true),
+            'enabled' => $request->has('enabled') ? $request->boolean('enabled') : true,
             'starts_at' => isset($validated['starts_at']) && $validated['starts_at'] !== ''
                 ? CarbonImmutable::parse($validated['starts_at'], $tz)->utc()
                 : null,
@@ -910,7 +910,7 @@ class DisplayController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'category' => ['required', 'string', 'max:40'],
+            'category' => ['required', 'string', Rule::in(['safety', 'medical', 'disaster', 'security'])],
             'title' => ['required', 'string', 'max:160'],
             'body' => ['required', 'string', 'max:1500'],
             'duration_minutes' => ['required', 'integer', 'between:1,60'],
@@ -944,7 +944,11 @@ class DisplayController extends Controller
         ]);
 
         $this->snapshotService->publish($mosque, $user);
-        event(new EmergencyOverridePublished($mosque->id, $override->id, NoticeSeverity::Critical->value));
+
+        $broadcastDriver = (string) config('broadcasting.default', 'null');
+        if (! in_array($broadcastDriver, ['null', 'log', ''], true)) {
+            event(new EmergencyOverridePublished($mosque->id, $override->id, NoticeSeverity::Critical->value, $startsAt->toIso8601String()));
+        }
 
         return back()->with('status', 'Pesan darurat kritis telah diaktifkan pada layar TV.');
     }
@@ -957,6 +961,10 @@ class DisplayController extends Controller
         $user = $request->user();
 
         abort_unless($override->mosque_id === $mosque->id, 404);
+
+        if ($override->status !== 'active') {
+            return back()->with('status', 'Interupsi darurat ini sudah berakhir sebelumnya.');
+        }
 
         $override->update([
             'status' => 'ended',
@@ -980,22 +988,18 @@ class DisplayController extends Controller
 
     private function syncDisabledKey(Mosque $mosque, User $user, string $slideKey, bool $enabled): void
     {
-        $setting = $this->getOrCreateDisplaySetting($mosque, $user);
-        $current = DisplaySetting::normalizeSettings($setting->settings ?? []);
-        $disabled = $current['disabled_slide_keys'];
+        DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($slideKey, $enabled): array {
+            $disabled = $current['disabled_slide_keys'];
 
-        if ($enabled) {
-            $disabled = array_values(array_filter($disabled, static fn (string $k): bool => $k !== $slideKey));
-        } elseif (! in_array($slideKey, $disabled, true)) {
-            $disabled[] = $slideKey;
-        }
+            if ($enabled) {
+                $disabled = array_values(array_filter($disabled, static fn (string $k): bool => $k !== $slideKey));
+            } elseif (! in_array($slideKey, $disabled, true)) {
+                $disabled[] = $slideKey;
+            }
 
-        $current['disabled_slide_keys'] = array_values(array_unique($disabled));
+            $current['disabled_slide_keys'] = array_values(array_unique($disabled));
 
-        $setting->update([
-            'settings' => $current,
-            'version' => $setting->version + 1,
-            'updated_by' => $user->id,
-        ]);
+            return $current;
+        });
     }
 }

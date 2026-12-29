@@ -13,6 +13,12 @@ class TvDevicePolicy
             || $user->hasPermission('device.manage', $device->mosque_id);
     }
 
+    public function pair(User $user, string $mosqueId): bool
+    {
+        return $user->hasPermission('device.manage', $mosqueId)
+            || $user->hasPermission('device.pair', $mosqueId);
+    }
+
     public function manage(User $user, TvDevice $device): bool
     {
         return $user->hasPermission('device.manage', $device->mosque_id);

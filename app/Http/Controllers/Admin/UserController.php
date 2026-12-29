@@ -10,6 +10,7 @@ use App\Services\Audit\AuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -44,6 +45,10 @@ class UserController extends Controller
         $actor = $request->user();
         $minLength = (int) config('masjid.security.min_password_length', 12);
 
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email', ''))),
+        ]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'email' => ['required', 'string', 'email', 'max:190', 'unique:users,email'],
@@ -53,7 +58,13 @@ class UserController extends Controller
             'locale' => ['required', 'in:id,en'],
         ]);
 
-        $newUser = DB::transaction(function () use ($mosque, $validated): User {
+        $roleIds = array_values(array_unique($validated['role_ids']));
+        $assignsSuperAdmin = Role::query()->whereIn('id', $roleIds)->where('slug', 'super_admin')->exists();
+        if ($assignsSuperAdmin && ! $actor->isSuperAdmin($mosque->id)) {
+            abort(403, __('masjid.messages.permission_denied'));
+        }
+
+        $newUser = DB::transaction(function () use ($mosque, $validated, $roleIds): User {
             $user = User::query()->create([
                 'name' => trim($validated['name']),
                 'email' => strtolower(trim($validated['email'])),
@@ -64,7 +75,7 @@ class UserController extends Controller
             ]);
 
             $syncData = [];
-            foreach ($validated['role_ids'] as $roleId) {
+            foreach ($roleIds as $roleId) {
                 $syncData[$roleId] = ['mosque_id' => $mosque->id];
             }
             $user->roles()->sync($syncData);
@@ -72,7 +83,7 @@ class UserController extends Controller
             return $user;
         });
 
-        $this->audit->record('user.created', $mosque->id, $actor, target: $newUser, after: ['email' => $newUser->email, 'roles' => $validated['role_ids']]);
+        $this->audit->record('user.created', $mosque->id, $actor, target: $newUser, after: ['email' => $newUser->email, 'roles' => $roleIds]);
 
         return back()->with('status', __('masjid.messages.saved'));
     }
@@ -84,6 +95,13 @@ class UserController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
+        abort_unless(
+            $user->mosques()->where('mosques.id', $mosque->id)->exists(),
+            404
+        );
+
+        Gate::authorize('manage', [$user, $mosque->id]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'is_active' => ['nullable', 'boolean'],
@@ -91,15 +109,47 @@ class UserController extends Controller
             'role_ids.*' => ['required', Rule::exists('roles', 'id')],
         ]);
 
+        $roleIds = array_values(array_unique($validated['role_ids']));
         $isActive = $request->boolean('is_active');
+        $targetWasSuperAdmin = $user->isSuperAdmin($mosque->id);
+        $assignsSuperAdmin = Role::query()->whereIn('id', $roleIds)->where('slug', 'super_admin')->exists();
+
+        if (($targetWasSuperAdmin || $assignsSuperAdmin) && ! $actor->isSuperAdmin($mosque->id)) {
+            abort(403, __('masjid.messages.permission_denied'));
+        }
 
         if ($user->id === $actor->id && ! $isActive) {
             return back()->withErrors(['is_active' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
         }
 
-        $before = ['name' => $user->name, 'is_active' => $user->is_active];
+        if ($user->id === $actor->id && $targetWasSuperAdmin && ! $assignsSuperAdmin) {
+            return back()->withErrors(['role_ids' => 'Anda tidak dapat mencabut peran Super Admin dari akun Anda sendiri.']);
+        }
 
-        DB::transaction(function () use ($mosque, $user, $validated, $isActive): void {
+        if ($targetWasSuperAdmin && (! $isActive || ! $assignsSuperAdmin)) {
+            $otherActiveSuperAdmins = User::query()
+                ->where('id', '!=', $user->id)
+                ->where('is_active', true)
+                ->whereHas('roles', function ($q) use ($mosque): void {
+                    $q->where('roles.slug', 'super_admin')
+                        ->where('role_user.mosque_id', $mosque->id);
+                })
+                ->count();
+
+            if ($otherActiveSuperAdmins === 0) {
+                return back()->withErrors(['role_ids' => 'Minimal satu akun Super Admin aktif harus tetap tersedia untuk masjid ini.']);
+            }
+        }
+
+        $beforeRoles = DB::table('role_user')
+            ->where('user_id', $user->id)
+            ->where('mosque_id', $mosque->id)
+            ->pluck('role_id')
+            ->all();
+
+        $before = ['name' => $user->name, 'is_active' => $user->is_active, 'roles' => $beforeRoles];
+
+        DB::transaction(function () use ($mosque, $user, $validated, $roleIds, $isActive): void {
             $user->update([
                 'name' => trim($validated['name']),
                 'is_active' => $isActive,
@@ -110,7 +160,7 @@ class UserController extends Controller
                 ->where('mosque_id', $mosque->id)
                 ->delete();
 
-            foreach ($validated['role_ids'] as $roleId) {
+            foreach ($roleIds as $roleId) {
                 DB::table('role_user')->insert([
                     'user_id' => $user->id,
                     'role_id' => $roleId,
@@ -120,12 +170,12 @@ class UserController extends Controller
                 ]);
             }
 
-            if (! $isActive) {
+            if (! $isActive && config('session.driver') === 'database') {
                 DB::table('sessions')->where('user_id', $user->id)->delete();
             }
         });
 
-        $this->audit->record('user.updated', $mosque->id, $actor, target: $user, before: $before, after: ['name' => $user->name, 'is_active' => $isActive, 'roles' => $validated['role_ids']]);
+        $this->audit->record('user.updated', $mosque->id, $actor, target: $user, before: $before, after: ['name' => $user->name, 'is_active' => $isActive, 'roles' => $roleIds]);
 
         return back()->with('status', __('masjid.messages.saved'));
     }

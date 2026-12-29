@@ -66,7 +66,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <x-ui.input name="dim_minutes[jumuah]" label="Durasi Redup Sholat Jumat (5–60m)" type="number" min="5" max="60" :value="$rule->dim_minutes['jumuah'] ?? 15" required />
                 <x-ui.input name="imsak_offset_minutes" label="Selisih Cadangan Imsak (Subuh - menit)" type="number" min="1" max="30" :value="$rule->imsak_offset_minutes" required help="Pengaturan lokal jika API tidak mengembalikan Imsak." />
-                <x-ui.input name="dhuha_offset_minutes" label="Selisih Cadangan Dhuha (Syuruq + menit)" type="number" min="5" max="45" :value="$rule->dhuha_offset_minutes" required help="Pengaturan lokal jika API tidak mengembalikan Dhuha." />
+                <x-ui.input name="dhuha_offset_minutes" label="Selisih Cadangan Dhuha (Terbit + menit)" type="number" min="5" max="45" :value="$rule->dhuha_offset_minutes" required help="Pengaturan lokal jika API tidak mengembalikan Dhuha." />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">

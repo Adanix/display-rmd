@@ -23,7 +23,13 @@ class EnsureActiveMosqueMembership
             $idleLimit = max(0, (int) config('masjid.security.idle_timeout_minutes', 0)) * 60;
             $absoluteLimit = max(0, (int) config('masjid.security.absolute_session_hours', 0)) * 3600;
 
-            $loginAt = (int) $request->session()->get('auth_login_at', $nowTs);
+            $loginAt = $request->session()->get('auth_login_at');
+            if ($loginAt === null) {
+                $loginAt = $nowTs;
+                $request->session()->put('auth_login_at', $loginAt);
+            } else {
+                $loginAt = (int) $loginAt;
+            }
             $lastActivity = (int) $request->session()->get('auth_last_activity', $nowTs);
 
             $idleExpired = $idleLimit > 0 && ($nowTs - $lastActivity) > $idleLimit;

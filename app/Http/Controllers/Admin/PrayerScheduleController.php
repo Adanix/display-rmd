@@ -9,10 +9,13 @@ use App\Models\PrayerSchedule;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Prayer\CalendarService;
+use App\Services\Prayer\KhgtDailySyncService;
 use App\Services\Prayer\PrayerScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Throwable;
 
 class PrayerScheduleController extends Controller
@@ -21,13 +24,14 @@ class PrayerScheduleController extends Controller
         private readonly PrayerScheduleService $scheduleService,
         private readonly CalendarService $calendarService,
         private readonly DisplaySnapshotService $snapshotService,
+        private readonly KhgtDailySyncService $dailySync,
     ) {}
 
     public function index(Request $request): View
     {
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
-        $tz = $mosque->prayerRule?->timezone ?: $mosque->timezone;
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $today = now($tz)->format('Y-m-d');
 
         $schedules = PrayerSchedule::query()
@@ -63,13 +67,23 @@ class PrayerScheduleController extends Controller
 
         try {
             $result = $this->scheduleService->syncFromKhgt($mosque, days: min(366, max(1, $days)), actor: $user);
-            $this->calendarService->syncTodayFromKhgt($mosque);
-            $this->snapshotService->publish($mosque, $user);
-
-            return back()->with('status', __('masjid.messages.prayer_sync_success')." ({$result['synced']} hari)");
+            $this->dailySync->markSyncedToday($mosque);
         } catch (Throwable) {
             return back()->with('warning', __('masjid.messages.prayer_sync_failed'));
         }
+
+        try {
+            $this->calendarService->syncTodayFromKhgt($mosque);
+        } catch (Throwable $e) {
+            Log::warning('Calendar sync failed after prayer schedule sync.', [
+                'mosque_id' => $mosque->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $this->snapshotService->publish($mosque, $user);
+
+        return back()->with('status', __('masjid.messages.prayer_sync_success')." ({$result['synced']} hari)");
     }
 
     public function override(Request $request, string $date): RedirectResponse
@@ -78,6 +92,10 @@ class PrayerScheduleController extends Controller
         $mosque = $request->attributes->get('currentMosque');
         /** @var User $user */
         $user = $request->user();
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dm) !== 1 || ! checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1])) {
+            return back()->withInput()->withErrors(['reason' => 'Tanggal jadwal sholat tidak valid.']);
+        }
 
         $validated = $request->validate([
             'imsak' => ['required', 'date_format:H:i'],
@@ -103,8 +121,12 @@ class PrayerScheduleController extends Controller
             $this->snapshotService->publish($mosque, $user);
 
             return back()->with('status', __('masjid.messages.saved'));
-        } catch (Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['reason' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['reason' => 'Gagal menyimpan koreksi jadwal sholat.']);
         }
     }
 }

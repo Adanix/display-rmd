@@ -30,7 +30,7 @@
                 <x-ui.input name="schedule_date" label="Tanggal" type="date" :value="$schedule->schedule_date?->format('Y-m-d')" required />
                 <x-ui.input name="speaker_name" label="Nama Penceramah" :value="$schedule->speaker_name" required />
                 <x-ui.select name="status" label="Status Publikasi" :value="$schedule->status ?? 'published'" :options="['published' => 'Dipublikasikan (Tampil di TV)', 'draft' => 'Draf (Belum Tampil)', 'cancelled' => 'Dibatalkan']" required />
-                <x-ui.input name="topic" label="Tema / Materi Singkat (Opsional)" :value="$schedule->topic" class="md:col-span-2" />
+                <x-ui.input name="topic" label="Tema / Materi Singkat (Opsional)" :value="$schedule->topic" wrapper-class="md:col-span-2" />
             </div>
 
             <x-ui.textarea name="notes" label="Catatan (Opsional)" rows="2" :value="$schedule->notes" />

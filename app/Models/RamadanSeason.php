@@ -88,9 +88,10 @@ class RamadanSeason extends Model
         }
 
         $tz = $localToday->getTimezone()->getName();
+        $localDay = $localToday->startOfDay();
         $endDay = CarbonImmutable::parse($this->ends_on->format('Y-m-d'), $tz)->startOfDay();
 
-        if ($localToday->gt($endDay)) {
+        if ($localDay->gt($endDay)) {
             return false;
         }
 
@@ -98,12 +99,12 @@ class RamadanSeason extends Model
             return true;
         }
 
-        $leadDays = max(1, min(60, (int) ($this->pre_ramadan_display_days ?? 7)));
+        $leadDays = max(0, min(60, (int) ($this->pre_ramadan_display_days ?? 7)));
         $displayStart = CarbonImmutable::parse($this->starts_on->format('Y-m-d'), $tz)
             ->startOfDay()
             ->subDays($leadDays);
 
-        return $localToday->gte($displayStart);
+        return $localDay->gte($displayStart);
     }
 
     /**
@@ -119,6 +120,10 @@ class RamadanSeason extends Model
      */
     public function ramadanDaysList(): array
     {
+        if ($this->starts_on === null) {
+            return [];
+        }
+
         $days = [];
         $count = $this->effectiveDurationDays();
         $start = CarbonImmutable::parse($this->starts_on->format('Y-m-d'));

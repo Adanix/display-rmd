@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Display\DisplaySnapshotService;
 use App\Support\IdrFormatter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,10 @@ use Throwable;
 
 class FinanceAnnualSummaryController extends Controller
 {
+    private const MAX_DECIMAL_AMOUNT = '9999999999999.99';
+
+    private const MIN_DECIMAL_AMOUNT = '-9999999999999.99';
+
     public function __construct(
         private readonly AuditLogService $audit,
         private readonly DisplaySnapshotService $snapshotService,
@@ -78,37 +83,35 @@ class FinanceAnnualSummaryController extends Controller
             'month.unique' => 'Rekap saldo untuk bulan dan tahun tersebut sudah ada. Silakan ubah data yang sudah tersedia.',
         ]);
 
-        try {
-            $totalIncome = IdrFormatter::normalizeDecimal((string) $validated['total_income']);
-            $totalExpense = IdrFormatter::normalizeDecimal((string) $validated['total_expense']);
-            $closingBalance = IdrFormatter::normalizeDecimal((string) $validated['closing_balance']);
-
-            if (bccomp($totalIncome, '0.00', 2) < 0) {
-                throw new InvalidArgumentException('Total pemasukan tidak boleh negatif.');
-            }
-            if (bccomp($totalExpense, '0.00', 2) < 0) {
-                throw new InvalidArgumentException('Total pengeluaran tidak boleh negatif.');
-            }
-        } catch (Throwable $e) {
-            return back()->withInput()->withErrors(['closing_balance' => $e->getMessage()]);
+        $parsed = $this->parseSummaryAmounts($validated);
+        if (is_array($parsed['errors'])) {
+            return back()->withInput()->withErrors($parsed['errors']);
         }
 
         $title = trim((string) ($validated['title'] ?? ''));
         $notes = trim((string) ($validated['notes'] ?? ''));
 
-        $summary = FinanceAnnualSummary::query()->create([
-            'mosque_id' => $mosque->id,
-            'year' => (int) $validated['year'],
-            'month' => (int) $validated['month'],
-            'title' => $title !== '' ? $title : null,
-            'total_income' => $totalIncome,
-            'total_expense' => $totalExpense,
-            'closing_balance' => $closingBalance,
-            'notes' => $notes !== '' ? $notes : null,
-            'show_on_tv' => $request->boolean('show_on_tv'),
-            'created_by' => $user->id,
-            'updated_by' => $user->id,
-        ]);
+        try {
+            $summary = FinanceAnnualSummary::query()->create([
+                'mosque_id' => $mosque->id,
+                'year' => (int) $validated['year'],
+                'month' => (int) $validated['month'],
+                'title' => $title !== '' ? $title : null,
+                'total_income' => $parsed['total_income'],
+                'total_expense' => $parsed['total_expense'],
+                'closing_balance' => $parsed['closing_balance'],
+                'notes' => $notes !== '' ? $notes : null,
+                'show_on_tv' => $request->boolean('show_on_tv'),
+                'created_by' => $user->id,
+                'updated_by' => $user->id,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->withErrors(['month' => 'Rekap saldo untuk bulan dan tahun tersebut sudah ada. Silakan ubah data yang sudah tersedia.']);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['closing_balance' => 'Gagal menyimpan rekap saldo. Periksa kembali nominal yang dimasukkan.']);
+        }
 
         $this->audit->record(
             action: 'finance.annual_summary_created',
@@ -153,36 +156,34 @@ class FinanceAnnualSummaryController extends Controller
             'month.unique' => 'Rekap saldo untuk bulan dan tahun tersebut sudah ada.',
         ]);
 
-        try {
-            $totalIncome = IdrFormatter::normalizeDecimal((string) $validated['total_income']);
-            $totalExpense = IdrFormatter::normalizeDecimal((string) $validated['total_expense']);
-            $closingBalance = IdrFormatter::normalizeDecimal((string) $validated['closing_balance']);
-
-            if (bccomp($totalIncome, '0.00', 2) < 0) {
-                throw new InvalidArgumentException('Total pemasukan tidak boleh negatif.');
-            }
-            if (bccomp($totalExpense, '0.00', 2) < 0) {
-                throw new InvalidArgumentException('Total pengeluaran tidak boleh negatif.');
-            }
-        } catch (Throwable $e) {
-            return back()->withInput()->withErrors(['closing_balance' => $e->getMessage()]);
+        $parsed = $this->parseSummaryAmounts($validated);
+        if (is_array($parsed['errors'])) {
+            return back()->withInput()->withErrors($parsed['errors']);
         }
 
         $before = $annualSummary->only(['year', 'month', 'title', 'total_income', 'total_expense', 'closing_balance', 'notes', 'show_on_tv']);
         $title = trim((string) ($validated['title'] ?? ''));
         $notes = trim((string) ($validated['notes'] ?? ''));
 
-        $annualSummary->update([
-            'year' => (int) $validated['year'],
-            'month' => (int) $validated['month'],
-            'title' => $title !== '' ? $title : null,
-            'total_income' => $totalIncome,
-            'total_expense' => $totalExpense,
-            'closing_balance' => $closingBalance,
-            'notes' => $notes !== '' ? $notes : null,
-            'show_on_tv' => $request->boolean('show_on_tv'),
-            'updated_by' => $user->id,
-        ]);
+        try {
+            $annualSummary->update([
+                'year' => (int) $validated['year'],
+                'month' => (int) $validated['month'],
+                'title' => $title !== '' ? $title : null,
+                'total_income' => $parsed['total_income'],
+                'total_expense' => $parsed['total_expense'],
+                'closing_balance' => $parsed['closing_balance'],
+                'notes' => $notes !== '' ? $notes : null,
+                'show_on_tv' => $request->boolean('show_on_tv'),
+                'updated_by' => $user->id,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->withErrors(['month' => 'Rekap saldo untuk bulan dan tahun tersebut sudah ada.']);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withInput()->withErrors(['closing_balance' => 'Gagal memperbarui rekap saldo.']);
+        }
 
         $this->audit->record(
             action: 'finance.annual_summary_updated',
@@ -251,5 +252,47 @@ class FinanceAnnualSummaryController extends Controller
 
         return redirect()->route('admin.finance.annual-summaries.index')
             ->with('status', __('masjid.messages.published_live'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{total_income: ?string, total_expense: ?string, closing_balance: ?string, errors: array<string, string>|null}
+     */
+    private function parseSummaryAmounts(array $validated): array
+    {
+        $errors = [];
+        $parsed = [
+            'total_income' => null,
+            'total_expense' => null,
+            'closing_balance' => null,
+        ];
+
+        foreach (['total_income', 'total_expense', 'closing_balance'] as $field) {
+            try {
+                $val = IdrFormatter::normalizeDecimal((string) $validated[$field]);
+                if ($field !== 'closing_balance' && bccomp($val, '0.00', 2) < 0) {
+                    $errors[$field] = $field === 'total_income'
+                        ? 'Total pemasukan tidak boleh negatif.'
+                        : 'Total pengeluaran tidak boleh negatif.';
+
+                    continue;
+                }
+                if (bccomp($val, self::MAX_DECIMAL_AMOUNT, 2) > 0 || bccomp($val, self::MIN_DECIMAL_AMOUNT, 2) < 0) {
+                    $errors[$field] = 'Nominal melebihi batas maksimum yang didukung sistem.';
+
+                    continue;
+                }
+                $parsed[$field] = $val;
+            } catch (InvalidArgumentException $e) {
+                $errors[$field] = $e->getMessage();
+            }
+        }
+
+        return [
+            'total_income' => $parsed['total_income'],
+            'total_expense' => $parsed['total_expense'],
+            'closing_balance' => $parsed['closing_balance'],
+            'errors' => $errors !== [] ? $errors : null,
+        ];
     }
 }

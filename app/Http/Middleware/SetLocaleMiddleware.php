@@ -7,7 +7,7 @@ use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -25,12 +25,14 @@ class SetLocaleMiddleware
         if (! is_string($locale) || ! in_array($locale, $supported, true)) {
             $mosqueLocale = null;
             try {
-                if (Schema::hasTable('mosques')) {
-                    $mosqueLocale = Mosque::query()
+                $mosqueLocale = Cache::remember('mdis_default_mosque_locale', 300, static function (): ?string {
+                    $val = Mosque::query()
                         ->where('is_active', true)
                         ->orderBy('created_at')
                         ->value('default_language');
-                }
+
+                    return is_string($val) ? $val : null;
+                });
             } catch (Throwable) {
                 $mosqueLocale = null;
             }

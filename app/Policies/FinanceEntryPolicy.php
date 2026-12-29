@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\FinanceEntryStatus;
+use App\Enums\FinanceEntryType;
 use App\Models\FinanceEntry;
 use App\Models\User;
 
@@ -34,6 +35,7 @@ class FinanceEntryPolicy
     public function reverse(User $user, FinanceEntry $entry): bool
     {
         return $entry->status === FinanceEntryStatus::Posted
+            && $entry->entry_type !== FinanceEntryType::Reversal
             && $user->hasPermission('finance.post', $entry->mosque_id);
     }
 }

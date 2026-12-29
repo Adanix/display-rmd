@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\DisplaySetting;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
+use App\Models\PrayerRule;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Media\MediaProcessingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -27,6 +30,7 @@ class MosqueProfileController extends Controller
     {
         /** @var Mosque $mosque */
         $mosque = $request->attributes->get('currentMosque');
+        Gate::authorize('view', $mosque);
         $logos = MediaAsset::query()
             ->forMosque($mosque->id)
             ->where('status', 'approved')
@@ -46,7 +50,7 @@ class MosqueProfileController extends Controller
         $mosque = $request->attributes->get('currentMosque');
         /** @var User $user */
         $user = $request->user();
-        abort_unless($user->hasPermission('mosque.manage', $mosque->id), 403);
+        Gate::authorize('update', $mosque);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
@@ -54,13 +58,20 @@ class MosqueProfileController extends Controller
             'full_address' => ['nullable', 'string', 'max:1000'],
             'contact_phone' => ['nullable', 'string', 'max:40'],
             'show_contact_on_tv' => ['nullable', 'boolean'],
-            'logo_media_id' => ['nullable', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')],
+            'logo_media_id' => [
+                'nullable',
+                Rule::exists('media_assets', 'id')
+                    ->where('mosque_id', $mosque->id)
+                    ->where('status', 'approved')
+                    ->whereIn('kind', ['logo', 'image'])
+                    ->whereNull('deleted_at'),
+            ],
             'timezone' => ['required', 'timezone'],
             'default_language' => ['required', 'in:id,en'],
             'display_language' => ['required', 'in:id,en'],
         ]);
 
-        $before = $mosque->only(['name', 'short_address', 'contact_phone', 'show_contact_on_tv', 'timezone', 'display_language']);
+        $before = $mosque->only(['name', 'short_address', 'full_address', 'contact_phone', 'show_contact_on_tv', 'logo_media_id', 'timezone', 'default_language', 'display_language']);
 
         $mosque->update([
             'name' => trim($validated['name']),
@@ -74,21 +85,21 @@ class MosqueProfileController extends Controller
             'display_language' => $validated['display_language'],
         ]);
 
-        $setting = DisplaySetting::query()->firstOrCreate(
-            ['mosque_id' => $mosque->id],
-            ['settings' => DisplaySetting::defaultSettings(), 'version' => 1, 'updated_by' => $user->id]
-        );
-        $mergedSettings = array_merge(DisplaySetting::defaultSettings(), $setting->settings ?? [], [
-            'display_language' => $validated['display_language'],
-        ]);
-        $setting->update([
-            'settings' => $mergedSettings,
-            'version' => $setting->version + 1,
+        PrayerRule::query()->where('mosque_id', $mosque->id)->update([
+            'timezone' => $validated['timezone'],
             'updated_by' => $user->id,
         ]);
 
+        DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($validated): array {
+            $current['display_language'] = $validated['display_language'];
+
+            return $current;
+        });
+
+        Cache::forget('mdis_default_mosque_locale');
+
         $this->mediaService->syncUsage($mosque->logo_media_id, Mosque::class, $mosque->id, 'logo');
-        $this->audit->record('mosque.profile_updated', $mosque->id, $user, target: $mosque, before: $before, after: $mosque->only(['name', 'short_address', 'contact_phone', 'show_contact_on_tv', 'timezone', 'display_language']));
+        $this->audit->record('mosque.profile_updated', $mosque->id, $user, target: $mosque, before: $before, after: $mosque->only(['name', 'short_address', 'full_address', 'contact_phone', 'show_contact_on_tv', 'logo_media_id', 'timezone', 'default_language', 'display_language']));
         $this->snapshotService->publish($mosque, $user);
 
         return back()->with('status', __('masjid.messages.saved'));

@@ -68,20 +68,35 @@ class PrayerSettingsController extends Controller
             'imsak_offset_minutes' => ['required', 'integer', 'between:1,30'],
             'dhuha_offset_minutes' => ['required', 'integer', 'between:5,45'],
             'friday_suppression_start' => ['required', 'date_format:H:i'],
-            'friday_suppression_end' => ['required', 'date_format:H:i'],
-            'pre_adhan_minutes' => ['required', 'array'],
-            'pre_adhan_minutes.*' => ['required', 'integer', 'between:0,30'],
-            'iqamah_minutes' => ['required', 'array'],
-            'iqamah_minutes.*' => ['required', 'integer', 'between:0,45'],
-            'dim_minutes' => ['required', 'array'],
+            'friday_suppression_end' => ['required', 'date_format:H:i', 'after:friday_suppression_start'],
+            'pre_adhan_minutes' => ['required', 'array', 'max:5'],
+            'pre_adhan_minutes.subuh' => ['required', 'integer', 'between:0,30'],
+            'pre_adhan_minutes.dzuhur' => ['required', 'integer', 'between:0,30'],
+            'pre_adhan_minutes.ashar' => ['required', 'integer', 'between:0,30'],
+            'pre_adhan_minutes.maghrib' => ['required', 'integer', 'between:0,30'],
+            'pre_adhan_minutes.isya' => ['required', 'integer', 'between:0,30'],
+            'iqamah_minutes' => ['required', 'array', 'max:5'],
+            'iqamah_minutes.subuh' => ['required', 'integer', 'between:0,45'],
+            'iqamah_minutes.dzuhur' => ['required', 'integer', 'between:0,45'],
+            'iqamah_minutes.ashar' => ['required', 'integer', 'between:0,45'],
+            'iqamah_minutes.maghrib' => ['required', 'integer', 'between:0,45'],
+            'iqamah_minutes.isya' => ['required', 'integer', 'between:0,45'],
+            'dim_minutes' => ['required', 'array', 'max:6'],
             'dim_minutes.subuh' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.dzuhur' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.ashar' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.maghrib' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.isya' => ['required', 'integer', 'between:5,45'],
             'dim_minutes.jumuah' => ['required', 'integer', 'between:5,60'],
-            'correction_minutes' => ['nullable', 'array'],
-            'correction_minutes.*' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes' => ['nullable', 'array', 'max:8'],
+            'correction_minutes.imsak' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.subuh' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.syuruq' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.dhuha' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.dzuhur' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.ashar' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.maghrib' => ['nullable', 'integer', 'between:-15,15'],
+            'correction_minutes.isya' => ['nullable', 'integer', 'between:-15,15'],
             'derive_imsak_fallback' => ['nullable', 'boolean'],
             'derive_dhuha_fallback' => ['nullable', 'boolean'],
             'show_dim_clock' => ['nullable', 'boolean'],
@@ -96,6 +111,30 @@ class PrayerSettingsController extends Controller
         );
 
         $before = $rule->toArray();
+        $obligatoryKeys = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+        $dimKeys = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya', 'jumuah'];
+        $correctionKeys = ['imsak', 'subuh', 'syuruq', 'dhuha', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+
+        $preAdhanClean = [];
+        $iqamahClean = [];
+        foreach ($obligatoryKeys as $k) {
+            $preAdhanClean[$k] = (int) $validated['pre_adhan_minutes'][$k];
+            $iqamahClean[$k] = (int) $validated['iqamah_minutes'][$k];
+        }
+
+        $dimClean = [];
+        foreach ($dimKeys as $k) {
+            $dimClean[$k] = (int) $validated['dim_minutes'][$k];
+        }
+
+        $correctionClean = [];
+        foreach ($correctionKeys as $k) {
+            if (isset($validated['correction_minutes'][$k]) && $validated['correction_minutes'][$k] !== '') {
+                $correctionClean[$k] = (int) $validated['correction_minutes'][$k];
+            }
+        }
+
+        $existingAudio = is_array($rule->enabled_audio) ? $rule->enabled_audio : [];
 
         $rule->update([
             'source' => $validated['source'],
@@ -109,17 +148,17 @@ class PrayerSettingsController extends Controller
             'dhuha_offset_minutes' => (int) $validated['dhuha_offset_minutes'],
             'friday_suppression_start' => $validated['friday_suppression_start'],
             'friday_suppression_end' => $validated['friday_suppression_end'],
-            'pre_adhan_minutes' => array_map('intval', $validated['pre_adhan_minutes']),
-            'iqamah_minutes' => array_map('intval', $validated['iqamah_minutes']),
-            'dim_minutes' => array_map('intval', $validated['dim_minutes']),
-            'correction_minutes' => array_map('intval', $validated['correction_minutes'] ?? []),
+            'pre_adhan_minutes' => $preAdhanClean,
+            'iqamah_minutes' => $iqamahClean,
+            'dim_minutes' => $dimClean,
+            'correction_minutes' => $correctionClean,
             'derive_imsak_fallback' => $request->boolean('derive_imsak_fallback'),
             'derive_dhuha_fallback' => $request->boolean('derive_dhuha_fallback'),
             'show_dim_clock' => $request->boolean('show_dim_clock'),
             'enabled_audio' => [
-                'tarhim_enabled' => $request->boolean('tarhim_enabled'),
+                'tarhim_enabled' => $request->has('tarhim_enabled') ? $request->boolean('tarhim_enabled') : (bool) ($existingAudio['tarhim_enabled'] ?? false),
                 'adhan_enabled' => $request->boolean('adhan_enabled'),
-                'fallback_beep' => $request->boolean('fallback_beep'),
+                'fallback_beep' => $request->has('fallback_beep') ? $request->boolean('fallback_beep') : (bool) ($existingAudio['fallback_beep'] ?? true),
             ],
             'updated_by' => $user->id,
         ]);

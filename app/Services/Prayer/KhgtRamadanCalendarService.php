@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class KhgtRamadanCalendarService
@@ -142,7 +143,7 @@ class KhgtRamadanCalendarService
             $gMonthZero = isset($cell['gregorian_month']) ? (int) $cell['gregorian_month'] : -1;
             $gYear = isset($cell['gregorian_year']) ? (int) $cell['gregorian_year'] : 0;
 
-            if ($hDay < 1 || $hDay > 30 || $gDay < 1 || $gDay > 31 || $gMonthZero < 0 || $gMonthZero > 11 || $gYear < 1900) {
+            if ($hDay < 1 || $hDay > 30 || $gDay < 1 || $gDay > 31 || $gMonthZero < 0 || $gMonthZero > 11 || $gYear < 1900 || ! checkdate($gMonthZero + 1, $gDay, $gYear)) {
                 continue;
             }
 
@@ -157,12 +158,17 @@ class KhgtRamadanCalendarService
             ];
         }
 
-        if (count($parsedDays) < 28 || count($parsedDays) > 30) {
+        if (count($parsedDays) < 29 || count($parsedDays) > 30) {
             return null;
         }
 
         ksort($parsedDays);
         $orderedDays = array_values($parsedDays);
+        foreach ($orderedDays as $idx => $slot) {
+            if ($slot['ramadan_day'] !== $idx + 1) {
+                return null;
+            }
+        }
         $firstDay = $orderedDays[0];
         $lastDay = $orderedDays[count($orderedDays) - 1];
 
@@ -262,25 +268,38 @@ class KhgtRamadanCalendarService
     private function cacheRamadanCalendarDays(Mosque $mosque, array $parsed): void
     {
         $hijriYear = (int) $parsed['hijri_year'];
+        $nowStr = now()->utc()->format('Y-m-d H:i:s');
+        $rows = [];
 
         foreach ($parsed['days'] as $day) {
             $hDay = (int) $day['ramadan_day'];
 
-            CalendarDay::query()->updateOrCreate(
-                [
-                    'mosque_id' => $mosque->id,
-                    'gregorian_date' => $day['gregorian_date'],
-                    'source' => 'khgt',
-                ],
-                [
-                    'hijri_date' => "{$hDay} Ramadhan {$hijriYear} H",
-                    'hijri_day' => $hDay,
-                    'hijri_month_name' => 'Ramadhan',
-                    'hijri_year' => $hijriYear,
-                    'hijri_month' => 9,
-                    'source_payload' => $day,
-                    'verified_at' => now()->utc(),
-                ]
+            $rows[] = [
+                'id' => (string) Str::ulid(),
+                'mosque_id' => $mosque->id,
+                'gregorian_date' => $day['gregorian_date'],
+                'source' => 'khgt',
+                'hijri_date' => "{$hDay} Ramadhan {$hijriYear} H",
+                'hijri_day' => $hDay,
+                'hijri_month_name' => 'Ramadhan',
+                'hijri_year' => $hijriYear,
+                'hijri_month' => 9,
+                'source_payload' => json_encode([
+                    'source' => $parsed['source'] ?? 'official_database',
+                    'calendar_mode' => 'khgt_default',
+                    'pasaran' => $day['pasaran'] ?? null,
+                ], JSON_UNESCAPED_UNICODE),
+                'verified_at' => $nowStr,
+                'created_at' => $nowStr,
+                'updated_at' => $nowStr,
+            ];
+        }
+
+        if ($rows !== []) {
+            CalendarDay::query()->upsert(
+                $rows,
+                ['mosque_id', 'gregorian_date', 'source'],
+                ['hijri_date', 'hijri_day', 'hijri_month_name', 'hijri_year', 'hijri_month', 'source_payload', 'verified_at', 'updated_at'],
             );
         }
     }
@@ -294,8 +313,14 @@ class KhgtRamadanCalendarService
     {
         $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
         $byDay = [];
+        $fridaysByOrdinal = [];
+        $fridayOrdinal = 1;
         foreach ($days as $day) {
             $byDay[$day['ramadan_day']] = $day;
+            if ($day['is_friday']) {
+                $fridaysByOrdinal[$fridayOrdinal] = $day;
+                $fridayOrdinal++;
+            }
         }
 
         $activities = RamadanActivity::query()
@@ -310,6 +335,9 @@ class KhgtRamadanCalendarService
         foreach ($activities as $act) {
             $slot = $byDay[(int) $act->ramadan_day] ?? null;
             if ($slot === null) {
+                // Season shortened (e.g. 30 -> 29 days): archive orphaned extra-day entry so it does not appear on Eid
+                $act->update(['status' => 'draft']);
+
                 continue;
             }
 
@@ -323,6 +351,30 @@ class KhgtRamadanCalendarService
 
             $timeLocal = $act->starts_at->setTimezone($tz)->format('H:i');
             $act->update([
+                'date' => $targetDate,
+                'starts_at' => CarbonImmutable::parse("{$targetDate} {$timeLocal}", $tz)->utc(),
+            ]);
+        }
+
+        $fridayActivities = RamadanActivity::query()
+            ->where('ramadan_season_id', $season->id)
+            ->where('activity_type', RamadanActivityType::FridayIftarGathering->value)
+            ->orderBy('ramadan_day')
+            ->orderBy('date')
+            ->get();
+
+        foreach ($fridayActivities as $idx => $act) {
+            $slot = $fridaysByOrdinal[$idx + 1] ?? null;
+            if ($slot === null) {
+                $act->update(['status' => 'draft']);
+
+                continue;
+            }
+
+            $targetDate = $slot['gregorian_date'];
+            $timeLocal = $act->starts_at->setTimezone($tz)->format('H:i');
+            $act->update([
+                'ramadan_day' => $slot['ramadan_day'],
                 'date' => $targetDate,
                 'starts_at' => CarbonImmutable::parse("{$targetDate} {$timeLocal}", $tz)->utc(),
             ]);

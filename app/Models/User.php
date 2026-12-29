@@ -18,6 +18,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'email_verified_at',
         'password',
         'locale',
         'is_active',
@@ -27,6 +28,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
+        'mfa_recovery_codes',
     ];
 
     protected function casts(): array
@@ -36,6 +39,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'mfa_secret' => 'encrypted',
+            'mfa_recovery_codes' => 'encrypted:array',
         ];
     }
 
@@ -49,14 +54,17 @@ class User extends Authenticatable
     public function mosques(): BelongsToMany
     {
         return $this->belongsToMany(Mosque::class, 'role_user')
-            ->withPivot('role_id')
-            ->withTimestamps()
+            ->select('mosques.*')
             ->distinct();
     }
 
     public function activeMosque(): ?Mosque
     {
-        return $this->mosques()->where('mosques.is_active', true)->first();
+        return $this->mosques()
+            ->where('mosques.is_active', true)
+            ->orderBy('mosques.created_at')
+            ->orderBy('mosques.id')
+            ->first();
     }
 
     public function rolesForMosque(string $mosqueId): Collection
@@ -67,8 +75,38 @@ class User extends Authenticatable
             ->get();
     }
 
+    /**
+     * Load all granted permission slugs for a mosque in a single query.
+     *
+     * @return array<string, bool>
+     */
+    public function permissionMapForMosque(string $mosqueId): array
+    {
+        if (! $this->is_active) {
+            return [];
+        }
+
+        $roles = $this->rolesForMosque($mosqueId);
+        if ($roles->contains('slug', 'super_admin')) {
+            return ['*' => true];
+        }
+
+        $map = [];
+        foreach ($roles as $role) {
+            foreach ($role->permissions as $permission) {
+                $map[$permission->slug] = true;
+            }
+        }
+
+        return $map;
+    }
+
     public function hasRole(string $roleSlug, ?string $mosqueId = null): bool
     {
+        if (! $this->is_active) {
+            return false;
+        }
+
         $query = $this->roles()->where('roles.slug', $roleSlug);
 
         if ($mosqueId !== null) {

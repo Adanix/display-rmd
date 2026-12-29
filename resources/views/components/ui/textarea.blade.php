@@ -9,15 +9,17 @@
     'dir' => null,
     'lang' => null,
     'id' => null,
+    'wrapperClass' => '',
 ])
 
 @php
     $textareaId = $id ?? 'field_'.str_replace(['[', ']', '.'], '_', $name);
-    $resolvedError = $error ?? $errors->first($name);
-    $resolvedValue = old($name, $value);
+    $errorKey = trim(str_replace(['][', '[', ']'], ['.', '.', ''], $name), '.');
+    $resolvedError = $error ?? $errors->first($errorKey);
+    $resolvedValue = old($errorKey, $value);
 @endphp
 
-<div class="flex flex-col gap-1.5 min-w-0">
+<div class="flex flex-col gap-1.5 min-w-0 {{ $wrapperClass }}">
     <label for="{{ $textareaId }}" class="text-[15px] font-bold text-[var(--color-ink-primary)]">
         {{ $label }}
         @if ($required)

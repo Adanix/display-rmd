@@ -9,6 +9,7 @@ use App\Models\FundAccount;
 use App\Models\Mosque;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Media\MediaProcessingService;
 use App\Support\IdrFormatter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,12 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class FinanceLedgerService
 {
-    public function __construct(private readonly AuditLogService $audit) {}
+    private const MAX_DECIMAL_AMOUNT = '9999999999999.99';
+
+    public function __construct(
+        private readonly AuditLogService $audit,
+        private readonly MediaProcessingService $mediaService,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -46,6 +52,10 @@ class FinanceLedgerService
 
         if (bccomp($normalizedAmount, '0.00', 2) <= 0) {
             throw new InvalidArgumentException('Amount must be greater than zero.');
+        }
+
+        if (bccomp($normalizedAmount, self::MAX_DECIMAL_AMOUNT, 2) > 0) {
+            throw new InvalidArgumentException('Nominal transaksi melebihi batas maksimum yang didukung sistem.');
         }
 
         $idempotencyKey = is_string($data['idempotency_key'] ?? null) && trim($data['idempotency_key']) !== ''
@@ -84,6 +94,10 @@ class FinanceLedgerService
             'idempotency_key' => $idempotencyKey,
         ]);
 
+        if ($entry->attachment_media_id !== null) {
+            $this->mediaService->syncUsage($entry->attachment_media_id, FinanceEntry::class, $entry->id, 'attachment');
+        }
+
         $this->audit->record(
             action: 'finance.entry_draft_created',
             mosqueId: $mosque->id,
@@ -105,102 +119,126 @@ class FinanceLedgerService
      */
     public function updateDraft(FinanceEntry $entry, array $data, User $actor): FinanceEntry
     {
-        if ($entry->status !== FinanceEntryStatus::Draft) {
-            throw new ConflictHttpException(__('masjid.messages.finance_locked'));
-        }
-
-        $before = $entry->only(['fund_account_id', 'entry_type', 'amount', 'description', 'reference', 'occurred_at']);
-
-        if (isset($data['fund_account_id'])) {
-            $account = FundAccount::query()
-                ->forMosque($entry->mosque_id)
-                ->where('id', $data['fund_account_id'])
+        return DB::transaction(function () use ($entry, $data, $actor): FinanceEntry {
+            /** @var FinanceEntry $locked */
+            $locked = FinanceEntry::query()
+                ->whereKey($entry->id)
+                ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! $account->is_active) {
-                throw new ConflictHttpException('Rekening dana tidak aktif.');
+            if ($locked->status !== FinanceEntryStatus::Draft) {
+                throw new ConflictHttpException(__('masjid.messages.finance_locked'));
             }
-            $entry->fund_account_id = $account->id;
-        }
 
-        if (isset($data['entry_type'])) {
-            $type = $data['entry_type'] instanceof FinanceEntryType
-                ? $data['entry_type']
-                : FinanceEntryType::from((string) $data['entry_type']);
-            if ($type === FinanceEntryType::Reversal) {
-                throw new InvalidArgumentException('Cannot change draft into reversal.');
+            $before = $locked->only(['fund_account_id', 'entry_type', 'amount', 'description', 'reference', 'occurred_at']);
+
+            if (isset($data['fund_account_id'])) {
+                $account = FundAccount::query()
+                    ->forMosque($locked->mosque_id)
+                    ->where('id', $data['fund_account_id'])
+                    ->firstOrFail();
+
+                if (! $account->is_active) {
+                    throw new ConflictHttpException('Rekening dana tidak aktif.');
+                }
+                $locked->fund_account_id = $account->id;
             }
-            $entry->entry_type = $type;
-        }
 
-        if (isset($data['amount'])) {
-            $normalizedAmount = IdrFormatter::normalizeDecimal((string) $data['amount']);
-            if (bccomp($normalizedAmount, '0.00', 2) <= 0) {
-                throw new InvalidArgumentException('Amount must be greater than zero.');
+            if (isset($data['entry_type'])) {
+                $type = $data['entry_type'] instanceof FinanceEntryType
+                    ? $data['entry_type']
+                    : FinanceEntryType::from((string) $data['entry_type']);
+                if ($type === FinanceEntryType::Reversal) {
+                    throw new InvalidArgumentException('Cannot change draft into reversal.');
+                }
+                $locked->entry_type = $type;
             }
-            $entry->amount = $normalizedAmount;
-        }
 
-        if (isset($data['occurred_at'])) {
-            $entry->occurred_at = CarbonImmutable::parse((string) $data['occurred_at'], $entry->mosque->timezone)->utc();
-        }
+            if (isset($data['amount'])) {
+                $normalizedAmount = IdrFormatter::normalizeDecimal((string) $data['amount']);
+                if (bccomp($normalizedAmount, '0.00', 2) <= 0) {
+                    throw new InvalidArgumentException('Amount must be greater than zero.');
+                }
+                if (bccomp($normalizedAmount, self::MAX_DECIMAL_AMOUNT, 2) > 0) {
+                    throw new InvalidArgumentException('Nominal transaksi melebihi batas maksimum yang didukung sistem.');
+                }
+                $locked->amount = $normalizedAmount;
+            }
 
-        if (array_key_exists('description', $data)) {
-            $entry->description = trim((string) $data['description']);
-        }
+            if (isset($data['occurred_at'])) {
+                $locked->occurred_at = CarbonImmutable::parse((string) $data['occurred_at'], $locked->mosque->timezone)->utc();
+            }
 
-        if (array_key_exists('reference', $data)) {
-            $entry->reference = $data['reference'] !== null ? trim((string) $data['reference']) : null;
-        }
+            if (array_key_exists('description', $data)) {
+                $locked->description = trim((string) $data['description']);
+            }
 
-        if (array_key_exists('counterparty_label', $data)) {
-            $entry->counterparty_label = $data['counterparty_label'] !== null && trim((string) $data['counterparty_label']) !== ''
-                ? trim((string) $data['counterparty_label'])
-                : null;
-        }
+            if (array_key_exists('reference', $data)) {
+                $locked->reference = $data['reference'] !== null ? trim((string) $data['reference']) : null;
+            }
 
-        if (array_key_exists('public_donor_consent', $data)) {
-            $entry->public_donor_consent = (bool) $data['public_donor_consent'];
-        }
+            if (array_key_exists('counterparty_label', $data)) {
+                $locked->counterparty_label = $data['counterparty_label'] !== null && trim((string) $data['counterparty_label']) !== ''
+                    ? trim((string) $data['counterparty_label'])
+                    : null;
+            }
 
-        if (array_key_exists('attachment_media_id', $data)) {
-            $entry->attachment_media_id = $data['attachment_media_id'];
-        }
+            if (array_key_exists('public_donor_consent', $data)) {
+                $locked->public_donor_consent = (bool) $data['public_donor_consent'];
+            }
 
-        $entry->save();
+            if (array_key_exists('attachment_media_id', $data)) {
+                $locked->attachment_media_id = $data['attachment_media_id'];
+            }
 
-        $this->audit->record(
-            action: 'finance.entry_draft_updated',
-            mosqueId: $entry->mosque_id,
-            actorUser: $actor,
-            target: $entry,
-            before: $before,
-            after: $entry->only(['fund_account_id', 'entry_type', 'amount', 'description', 'reference', 'occurred_at']),
-        );
+            $locked->save();
 
-        return $entry;
+            if (array_key_exists('attachment_media_id', $data)) {
+                $this->mediaService->syncUsage($locked->attachment_media_id, FinanceEntry::class, $locked->id, 'attachment');
+            }
+
+            $this->audit->record(
+                action: 'finance.entry_draft_updated',
+                mosqueId: $locked->mosque_id,
+                actorUser: $actor,
+                target: $locked,
+                before: $before,
+                after: $locked->only(['fund_account_id', 'entry_type', 'amount', 'description', 'reference', 'occurred_at']),
+            );
+
+            return $locked;
+        });
     }
 
     public function deleteDraft(FinanceEntry $entry, User $actor): void
     {
-        if ($entry->status !== FinanceEntryStatus::Draft) {
-            throw new ConflictHttpException(__('masjid.messages.finance_locked'));
-        }
+        DB::transaction(function () use ($entry, $actor): void {
+            /** @var FinanceEntry $locked */
+            $locked = FinanceEntry::query()
+                ->whereKey($entry->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $snapshot = $entry->only(['id', 'fund_account_id', 'entry_type', 'amount', 'description']);
-        $mosqueId = $entry->mosque_id;
-        $entryId = $entry->id;
+            if ($locked->status !== FinanceEntryStatus::Draft) {
+                throw new ConflictHttpException(__('masjid.messages.finance_locked'));
+            }
 
-        $entry->delete();
+            $snapshot = $locked->only(['id', 'fund_account_id', 'entry_type', 'amount', 'description']);
+            $mosqueId = $locked->mosque_id;
+            $entryId = $locked->id;
 
-        $this->audit->record(
-            action: 'finance.entry_draft_deleted',
-            mosqueId: $mosqueId,
-            actorUser: $actor,
-            target: FinanceEntry::class,
-            targetId: $entryId,
-            before: $snapshot,
-        );
+            $this->mediaService->syncUsage(null, FinanceEntry::class, $entryId, 'attachment');
+            $locked->delete();
+
+            $this->audit->record(
+                action: 'finance.entry_draft_deleted',
+                mosqueId: $mosqueId,
+                actorUser: $actor,
+                target: FinanceEntry::class,
+                targetId: $entryId,
+                before: $snapshot,
+            );
+        });
     }
 
     public function postDraft(FinanceEntry $entry, User $actor): FinanceEntry

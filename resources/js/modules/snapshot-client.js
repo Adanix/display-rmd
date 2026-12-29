@@ -9,6 +9,7 @@ export class SnapshotClient {
         this.appVersion = config.appVersion || '1.0.0';
         this.isPublicMode = Boolean(config.isPublicMode);
         this.backoffMs = 2000;
+        this.lastEtag = null;
     }
 
     validateSnapshot(data) {
@@ -25,9 +26,14 @@ export class SnapshotClient {
     }
 
     async fetchSnapshot() {
+        const headers = { Accept: 'application/json' };
+        if (this.lastEtag) {
+            headers['If-None-Match'] = this.lastEtag;
+        }
+
         const res = await fetch(this.snapshotUrl, {
             credentials: this.isPublicMode ? 'omit' : 'same-origin',
-            headers: { Accept: 'application/json' },
+            headers,
             cache: 'no-store',
         });
 
@@ -38,8 +44,18 @@ export class SnapshotClient {
             return null;
         }
 
+        if (res.status === 304) {
+            this.backoffMs = 2000;
+            return { notModified: true };
+        }
+
         if (!res.ok) {
             throw new Error(`HTTP ${res.status}`);
+        }
+
+        const etag = res.headers.get('ETag');
+        if (etag) {
+            this.lastEtag = etag;
         }
 
         const data = await res.json();

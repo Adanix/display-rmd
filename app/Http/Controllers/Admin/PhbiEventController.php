@@ -53,7 +53,7 @@ class PhbiEventController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:160'],
-            'event_date' => ['required', 'date'],
+            'event_date' => ['required', 'date_format:Y-m-d'],
             'hijri_reference' => ['nullable', 'string', 'max:80'],
             'source' => ['required', 'in:khgt,manual'],
             'override_reason' => ['nullable', 'string', 'max:500'],
@@ -61,15 +61,20 @@ class PhbiEventController extends Controller
             'status' => ['nullable', 'in:draft,published'],
         ]);
 
+        $slugBase = Str::slug($validated['name']) ?: 'phbi';
+        do {
+            $slug = Str::limit($slugBase, 150, '').'-'.Str::lower(Str::random(6));
+        } while (PhbiEvent::query()->forMosque($mosque->id)->where('slug', $slug)->exists());
+
         $phbi = PhbiEvent::query()->create([
             'mosque_id' => $mosque->id,
             'name' => trim($validated['name']),
-            'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(4)),
+            'slug' => $slug,
             'event_date' => $validated['event_date'],
             'hijri_reference' => isset($validated['hijri_reference']) && trim((string) $validated['hijri_reference']) !== '' ? trim((string) $validated['hijri_reference']) : null,
             'source' => $validated['source'],
             'override_reason' => isset($validated['override_reason']) && trim((string) $validated['override_reason']) !== '' ? trim((string) $validated['override_reason']) : null,
-            'countdown_enabled' => $request->boolean('countdown_enabled', true),
+            'countdown_enabled' => $request->has('countdown_enabled') ? $request->boolean('countdown_enabled') : true,
             'status' => $validated['status'] ?? 'published',
             'updated_by' => $user->id,
         ]);
@@ -132,6 +137,18 @@ class PhbiEventController extends Controller
             'status' => $nextEnabled ? 'published' : $phbiEvent->status,
             'updated_by' => $user->id,
         ]);
+
+        if ($nextEnabled) {
+            $key = 'phbi:'.$phbiEvent->id;
+            DisplaySetting::mutateLocked($mosque, $user, static function (array $current) use ($key): array {
+                $current['disabled_slide_keys'] = array_values(array_filter(
+                    $current['disabled_slide_keys'],
+                    static fn (string $k): bool => $k !== $key
+                ));
+
+                return $current;
+            });
+        }
 
         $this->audit->record('phbi.toggled', $mosque->id, $user, target: $phbiEvent, after: ['countdown_enabled' => $nextEnabled]);
         $this->snapshotService->publish($mosque, $user);

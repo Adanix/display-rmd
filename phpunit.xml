@@ -36,6 +36,6 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
-        <env name="MASJID_WEATHER_ENABLED" value="false"/>
+        <env name="KHGT_AUTO_SYNC_ENABLED" value="false"/>
     </php>
 </phpunit>

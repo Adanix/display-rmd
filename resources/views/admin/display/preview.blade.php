@@ -29,7 +29,7 @@
         description="Simulasikan layar TV asli 16:9 secara langsung (seluruh slide, 5 tema soft-gradasi, mode siang/malam, dan mode ibadah/darurat) tanpa memengaruhi TV aktif di masjid."
     >
         <x-slot:actions>
-            <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener">
+            <x-ui.button variant="secondary" icon="tv" :href="route('home')" target="_blank" rel="noopener noreferrer">
                 Buka Layar Utama (/)
             </x-ui.button>
             @if ($canManageDisplay)

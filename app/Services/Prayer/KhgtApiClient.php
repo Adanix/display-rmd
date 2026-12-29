@@ -82,6 +82,7 @@ class KhgtApiClient
 
         return Http::baseUrl($baseUrl)
             ->acceptJson()
+            ->withOptions(['allow_redirects' => false])
             ->connectTimeout($connectTimeout)
             ->timeout($timeout)
             ->retry(
@@ -90,7 +91,7 @@ class KhgtApiClient
                     if ($exception instanceof RequestException && $exception->response !== null) {
                         $retryAfter = $exception->response->header('Retry-After');
                         if (is_numeric($retryAfter)) {
-                            return ((int) $retryAfter) * 1000;
+                            return min(10, max(0, (int) $retryAfter)) * 1000;
                         }
                     }
 

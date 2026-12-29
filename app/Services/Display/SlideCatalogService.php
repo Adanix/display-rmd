@@ -103,7 +103,7 @@ class SlideCatalogService
             'ramadan_tarawih', 'ramadan_kuliah_subuh', 'ramadan_buka_bersama' => RamadanSeason::query()->forMosque($mosque->id)->whereKey($id)->exists(),
             'serambi_booking' => $id === $mosque->id,
             'phbi' => PhbiEvent::query()->forMosque($mosque->id)->whereKey($id)->exists(),
-            'gallery' => MediaAsset::query()->forMosque($mosque->id)->whereKey($id)->exists(),
+            'gallery' => MediaAsset::query()->forMosque($mosque->id)->whereKey($id)->where('kind', '!=', 'receipt')->exists(),
             default => false,
         };
     }
@@ -131,42 +131,46 @@ class SlideCatalogService
         ?string $label = null,
     ): PlaylistEntry {
         $parsed = $this->parseSlideKey($slideKey);
-        if ($parsed === null) {
+        if ($parsed === null || ! $this->slideBelongsToMosque($mosque, $slideKey)) {
             throw new \InvalidArgumentException('Kunci slide tidak valid.');
         }
 
-        $existing = $this->findEntryBySlideKey($mosque, $slideKey);
-        $defaultDuration = (int) (DisplaySetting::normalizeSettings($mosque->displaySetting?->settings ?? [])['default_slide_duration_seconds'] ?? 25);
+        return DB::transaction(function () use ($mosque, $slideKey, $parsed, $actor, $durationSeconds, $enabled, $label): PlaylistEntry {
+            Mosque::query()->whereKey($mosque->id)->lockForUpdate()->first();
 
-        if ($existing !== null) {
-            $updates = ['updated_by' => $actor->id];
-            if ($durationSeconds !== null) {
-                $updates['duration_seconds'] = max(15, min(90, $durationSeconds));
+            $existing = $this->findEntryBySlideKey($mosque, $slideKey);
+            $defaultDuration = (int) (DisplaySetting::normalizeSettings($mosque->displaySetting?->settings ?? [])['default_slide_duration_seconds'] ?? 25);
+
+            if ($existing !== null) {
+                $updates = ['updated_by' => $actor->id];
+                if ($durationSeconds !== null) {
+                    $updates['duration_seconds'] = max(15, min(90, $durationSeconds));
+                }
+                if ($enabled !== null) {
+                    $updates['enabled'] = $enabled;
+                }
+                if ($label !== null && $label !== '') {
+                    $updates['label'] = Str::limit($label, 160, '');
+                }
+                $existing->update($updates);
+
+                return $existing;
             }
-            if ($enabled !== null) {
-                $updates['enabled'] = $enabled;
-            }
-            if ($label !== null && $label !== '') {
-                $updates['label'] = Str::limit($label, 160, '');
-            }
-            $existing->update($updates);
 
-            return $existing;
-        }
+            $nextPos = ((int) PlaylistEntry::query()->forMosque($mosque->id)->max('position')) + 1;
 
-        $nextPos = ((int) PlaylistEntry::query()->forMosque($mosque->id)->max('position')) + 1;
-
-        return PlaylistEntry::query()->create([
-            'mosque_id' => $mosque->id,
-            'slide_type' => $parsed['entry_slide_type'],
-            'reference_id' => $parsed['reference_id'],
-            'label' => Str::limit($label ?: $slideKey, 160, ''),
-            'position' => $nextPos,
-            'duration_seconds' => max(15, min(90, $durationSeconds ?? $defaultDuration)),
-            'enabled' => $enabled ?? true,
-            'created_by' => $actor->id,
-            'updated_by' => $actor->id,
-        ]);
+            return PlaylistEntry::query()->create([
+                'mosque_id' => $mosque->id,
+                'slide_type' => $parsed['entry_slide_type'],
+                'reference_id' => $parsed['reference_id'],
+                'label' => Str::limit($label ?: $slideKey, 160, ''),
+                'position' => $nextPos,
+                'duration_seconds' => max(15, min(90, $durationSeconds ?? $defaultDuration)),
+                'enabled' => $enabled ?? true,
+                'created_by' => $actor->id,
+                'updated_by' => $actor->id,
+            ]);
+        });
     }
 
     /**
@@ -192,15 +196,23 @@ class SlideCatalogService
                 ->get();
 
             $byKey = [];
+            $orphanedEntries = [];
             foreach ($existingEntries as $entry) {
                 $key = $this->canonicalKeyForEntry($entry);
                 if ($key !== null && ! isset($byKey[$key])) {
                     $byKey[$key] = $entry;
+                } else {
+                    $orphanedEntries[] = $entry;
                 }
             }
 
+            foreach ($orphanedEntries as $orphan) {
+                $orphan->delete();
+            }
+
+            $liveEntries = array_values($byKey);
             $baseTemp = max(10000, ((int) $existingEntries->max('position')) + 1000);
-            foreach ($existingEntries as $idx => $entry) {
+            foreach ($liveEntries as $idx => $entry) {
                 $entry->update(['position' => $baseTemp + $idx]);
             }
 
@@ -209,7 +221,7 @@ class SlideCatalogService
 
             foreach ($uniqueKeys as $slideKey) {
                 $parsed = $this->parseSlideKey($slideKey);
-                if ($parsed === null) {
+                if ($parsed === null || ! $this->slideBelongsToMosque($mosque, $slideKey)) {
                     continue;
                 }
 
@@ -302,7 +314,7 @@ class SlideCatalogService
 
         foreach ($rawSlides as $slide) {
             $slideKey = (string) ($slide['slide_key'] ?? '');
-            $slideType = (string) ($slide['type'] ?? 'announcement');
+            $slideType = (string) ($slide['type'] ?? 'gallery');
             if ($slideKey === '') {
                 continue;
             }

@@ -111,7 +111,7 @@ class DashboardController extends Controller
                 ->first()
             : null;
 
-        $pendingMedia = $can('media.manage')
+        $pendingMedia = ($can('media.manage') || $can('media.approve'))
             ? MediaAsset::query()->forMosque($mosque->id)->where('status', 'pending_approval')->count()
             : 0;
 
@@ -149,6 +149,7 @@ class DashboardController extends Controller
         $latestFinanceReport = $canViewFinance
             ? FinanceReport::query()
                 ->forMosque($mosque->id)
+                ->when(! $can('finance.report'), fn ($q) => $q->where('status', 'published'))
                 ->orderByDesc('published_at')
                 ->orderByDesc('created_at')
                 ->first()
@@ -169,7 +170,7 @@ class DashboardController extends Controller
         $displaySettings = $livePayload['display_settings'] ?? [];
         $quickStats = [
             'active_slides_count' => count($livePayload['playlist'] ?? []),
-            'active_theme' => (string) ($displaySettings['theme'] ?? 'navy'),
+            'active_theme' => (string) ($displaySettings['theme'] ?? 'sky'),
             'active_time_mode' => (string) ($displaySettings['time_mode'] ?? (($displaySettings['auto_night_mode'] ?? true) ? 'auto' : 'day')),
             'playlist_paused' => (bool) ($displaySettings['playlist_paused'] ?? false),
             'upcoming_kultum_count' => $upcomingKultumCount,

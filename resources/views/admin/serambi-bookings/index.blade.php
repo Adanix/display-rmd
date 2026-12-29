@@ -7,6 +7,7 @@
         $canManage = auth()->user()->hasPermission('content.manage', $currentMosque->id);
         $canManageDisplay = auth()->user()->hasPermission('display.manage', $currentMosque->id);
         $tz = $currentMosque->prayerRule?->timezone ?: ($currentMosque->timezone ?: 'Asia/Jakarta');
+        $tzAbbr = \App\Support\MosqueTimezone::abbreviation($tz);
     @endphp
 
     <x-admin.page-header
@@ -15,7 +16,7 @@
     >
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="eye" :href="route('admin.display.preview')">{{ __('masjid.actions.preview_tv') }}</x-ui.button>
-            <x-ui.button variant="secondary" :href="$publicBookingUrl" target="_blank" rel="noopener">Buka Form Publik</x-ui.button>
+            <x-ui.button variant="secondary" :href="$publicBookingUrl" target="_blank" rel="noopener noreferrer">Buka Form Publik</x-ui.button>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -46,7 +47,7 @@
             @endif
         </div>
 
-        <div class="lg:col-span-7 admin-card space-y-3" x-data="{ copied: false }">
+        <div class="lg:col-span-7 admin-card space-y-3" x-data='@json(["copied" => false, "bookingUrl" => $publicBookingUrl])'>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="font-bold text-[15px]">Link Form Booking Serambi Tanpa Login</p>
@@ -67,7 +68,7 @@
                     type="button"
                     size="sm"
                     variant="secondary"
-                    @click="navigator.clipboard.writeText(@js($publicBookingUrl)); copied = true; setTimeout(() => copied = false, 2500)"
+                    x-on:click="if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(bookingUrl); } else { const ta = document.createElement('textarea'); ta.value = bookingUrl; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); } copied = true; setTimeout(() => copied = false, 2500)"
                 >
                     <span x-text="copied ? 'Link Tersalin!' : 'Salin Link'">Salin Link</span>
                 </x-ui.button>
@@ -183,7 +184,7 @@
                             <div class="col-span-3 px-4 py-3 text-sm">
                                 <p class="font-bold">{{ $b->booking_date->translatedFormat('l, d M Y') }}</p>
                                 <p class="tabular-nums font-semibold text-[var(--color-brand-primary)]">
-                                    {{ $b->starts_at->setTimezone($tz)->format('H:i') }} – {{ $b->ends_at->setTimezone($tz)->format('H:i') }} WIB
+                                    {{ $b->starts_at->setTimezone($tz)->format('H:i') }} – {{ $b->ends_at->setTimezone($tz)->format('H:i') }} {{ $tzAbbr }}
                                 </p>
                                 <p class="text-xs text-[var(--color-ink-muted)]">
                                     Tampil di TV mulai: <strong>{{ $b->display_from_date->translatedFormat('d M Y') }}</strong>
@@ -295,7 +296,7 @@
                         <x-ui.badge :status="$b->status->value" />
                     </div>
                     <p class="text-sm font-bold text-[var(--color-brand-primary)]">
-                        {{ $b->booking_date->translatedFormat('l, d M Y') }} · {{ $b->starts_at->setTimezone($tz)->format('H:i') }} – {{ $b->ends_at->setTimezone($tz)->format('H:i') }} WIB
+                        {{ $b->booking_date->translatedFormat('l, d M Y') }} · {{ $b->starts_at->setTimezone($tz)->format('H:i') }} – {{ $b->ends_at->setTimezone($tz)->format('H:i') }} {{ $tzAbbr }}
                     </p>
                     <p class="text-sm">{{ $b->area_name }} · {{ $b->organizer_name }}</p>
                     <p class="text-sm">CP/WA: <strong>{{ $b->contact_name }} ({{ $b->contact_phone }})</strong></p>

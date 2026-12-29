@@ -257,12 +257,33 @@ document.addEventListener('alpine:init', () => {
         formatValue(raw) {
             const text = String(raw || '').trim();
             const isNegative = this.allowNegative && text.startsWith('-');
-            const digits = text.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-            if (digits === '') {
+            const stripped = text.replace(/^-?(?:Rp\.?|IDR)?\s*/i, '');
+
+            let wholePart = stripped;
+            let fracPart = '';
+            let hasComma = false;
+
+            if (stripped.includes(',')) {
+                const idx = stripped.lastIndexOf(',');
+                wholePart = stripped.slice(0, idx);
+                fracPart = stripped.slice(idx + 1).replace(/\D/g, '').slice(0, 2);
+                hasComma = true;
+            } else if (/^\d+\.\d{1,2}$/.test(stripped)) {
+                const [w, f] = stripped.split('.');
+                wholePart = w;
+                if (f !== '00') {
+                    fracPart = f;
+                    hasComma = true;
+                }
+            }
+
+            const digits = wholePart.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            if (digits === '' && !hasComma) {
                 return isNegative ? '-' : '';
             }
             const prefix = isNegative ? '-Rp. ' : 'Rp. ';
-            return `${prefix}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+            const formattedWhole = (digits || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return hasComma ? `${prefix}${formattedWhole},${fracPart}` : `${prefix}${formattedWhole}`;
         },
         prefixLen(value) {
             if (value.startsWith('-Rp. ')) {
@@ -278,8 +299,7 @@ document.addEventListener('alpine:init', () => {
             if (raw === '') {
                 return;
             }
-            const withoutZeroCents = /^-?\d+\.00$/.test(raw) ? raw.slice(0, -3) : raw;
-            this.$el.value = this.formatValue(withoutZeroCents);
+            this.$el.value = this.formatValue(raw);
         },
         onKeydown(event) {
             const el = this.$el;
@@ -290,10 +310,13 @@ document.addEventListener('alpine:init', () => {
             if (event.key === 'Backspace' && start === end) {
                 if (el.value.startsWith('-Rp. ') && start <= 5) {
                     event.preventDefault();
-                    if (start === 5) {
-                        const rest = el.value.slice(5);
-                        el.value = rest ? this.formatValue(`-${rest}`) : '';
-                        el.setSelectionRange(el.value.length, el.value.length);
+                    const rest = el.value.slice(5);
+                    if (rest.length <= 1) {
+                        el.value = '';
+                        el.setSelectionRange(0, 0);
+                    } else {
+                        el.value = this.formatValue(rest);
+                        el.setSelectionRange(this.prefixLen(el.value), this.prefixLen(el.value));
                     }
                     return;
                 }
@@ -321,8 +344,14 @@ document.addEventListener('alpine:init', () => {
         onInput() {
             const el = this.$el;
             const caret = el.selectionStart ?? el.value.length;
-            const digitsBeforeCaret = (el.value.slice(0, caret).match(/\d/g) || []).length;
+            const beforeCaret = el.value.slice(0, caret);
+            const digitsBeforeCaret = (beforeCaret.match(/\d/g) || []).length;
+            const wasAtEnd = caret >= el.value.length;
             el.value = this.formatValue(el.value);
+            if (wasAtEnd && el.value.includes(',')) {
+                el.setSelectionRange(el.value.length, el.value.length);
+                return;
+            }
             this.restoreCaret(el, digitsBeforeCaret);
         },
         restoreCaret(el, digitCount) {
@@ -356,15 +385,22 @@ document.addEventListener('alpine:init', () => {
         warningVisible: false,
         remainingSeconds: 120,
         lastActivity: Date.now(),
+        lastServerPing: Date.now(),
         timer: null,
         init() {
             if (Number(idleMinutes) <= 0) {
                 return;
             }
+            const pingIntervalMs = Math.min(300000, Math.max(60000, Math.floor((idleMinutes * 60 * 1000) / 3)));
             const reset = () => {
-                this.lastActivity = Date.now();
+                const now = Date.now();
+                this.lastActivity = now;
                 if (this.warningVisible) {
                     this.warningVisible = false;
+                }
+                if (pingUrl && (now - this.lastServerPing) >= pingIntervalMs) {
+                    this.lastServerPing = now;
+                    fetch(pingUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => {});
                 }
             };
             ['click', 'keydown', 'input', 'touchstart'].forEach((evt) => {
@@ -377,18 +413,27 @@ document.addEventListener('alpine:init', () => {
                     this.warningVisible = true;
                     const leftMs = Math.max(0, idleMinutes * 60 * 1000 - elapsed);
                     this.remainingSeconds = Math.ceil(leftMs / 1000);
+                    if (leftMs <= 0) {
+                        window.clearInterval(this.timer);
+                        window.location.href = '/login';
+                    }
                 }
             }, 5000);
         },
         async extendSession() {
             if (pingUrl) {
                 try {
-                    await fetch(pingUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    const res = await fetch(pingUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (res.status === 401 || res.redirected) {
+                        window.location.href = '/login';
+                        return;
+                    }
                 } catch {
                     // Network error handled by standard navigation
                 }
             }
             this.lastActivity = Date.now();
+            this.lastServerPing = Date.now();
             this.warningVisible = false;
         },
     }));
@@ -421,7 +466,11 @@ document.addEventListener('submit', (event) => {
             onConfirm: () => {
                 form.dataset.confirmed = 'true';
                 if (typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
+                    if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) {
+                        form.requestSubmit(submitter);
+                    } else {
+                        form.requestSubmit();
+                    }
                 } else {
                     form.submit();
                 }
@@ -435,8 +484,11 @@ document.addEventListener('submit', (event) => {
     if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.dataset.allowRepeat === 'true') {
         return;
     }
-    const submitButtons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
-    submitButtons.forEach((btn) => {
+    const buttons = new Set(form.querySelectorAll('button[type="submit"], input[type="submit"]'));
+    if (form.id) {
+        document.querySelectorAll(`button[type="submit"][form="${CSS.escape(form.id)}"], input[type="submit"][form="${CSS.escape(form.id)}"]`).forEach((b) => buttons.add(b));
+    }
+    buttons.forEach((btn) => {
         if (btn.disabled) {
             return;
         }

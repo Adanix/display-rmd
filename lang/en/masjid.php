@@ -46,7 +46,7 @@ return [
     'prayers' => [
         'imsak' => 'Imsak',
         'subuh' => 'Subuh',
-        'syuruq' => 'Syuruq',
+        'syuruq' => 'Terbit',
         'dhuha' => 'Dhuha',
         'dzuhur' => 'Dzuhur',
         'ashar' => 'Ashar',
@@ -344,7 +344,6 @@ return [
         'cash_balance_title' => 'Mosque cash balance',
         'cash_as_of_prefix' => 'As of',
         'cash_income_period' => 'Monthly income',
-        'weather_humidity' => 'Humidity',
         'current_badge' => 'NOW',
         'next_badge' => 'NEXT',
         'towards' => 'Next',

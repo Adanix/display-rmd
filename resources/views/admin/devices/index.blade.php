@@ -8,7 +8,7 @@
         description="Pasangkan layar TV menggunakan kode 8 digit sekali pakai (berlaku 5 menit), pantau detak jantung perangkat, atau cabut akses TV."
     >
         <x-slot:actions>
-            <x-ui.button variant="secondary" :href="route('tv.pair')" target="_blank">Buka Halaman Pemasangan TV</x-ui.button>
+            <x-ui.button variant="secondary" :href="route('tv.pair')" target="_blank" rel="noopener noreferrer">Buka Halaman Pemasangan TV</x-ui.button>
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -84,8 +84,10 @@
                                 @csrf
                                 <x-ui.button type="submit" size="sm" variant="danger">{{ __('masjid.actions.revoke') }}</x-ui.button>
                             </form>
-                        @else
+                        @elseif ($device->isRevoked())
                             <span class="text-xs text-[var(--color-ink-muted)]">Dicabut</span>
+                        @else
+                            <span class="text-xs text-[var(--color-ink-muted)]">—</span>
                         @endif
                     </td>
                 </tr>

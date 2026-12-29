@@ -8,6 +8,7 @@ use App\Services\Tv\TvDeviceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -27,7 +28,7 @@ class PairingController extends Controller
                 rawCode: (string) $request->validated('pairing_code'),
                 deviceName: $request->validated('device_name'),
                 appVersion: $request->validated('app_version'),
-                browserClass: $request->validated('browser_class') ?: $request->userAgent(),
+                browserClass: Str::limit((string) ($request->validated('browser_class') ?: $request->userAgent()), 120, ''),
                 resolution: $request->validated('resolution'),
             );
         } catch (HttpExceptionInterface $e) {

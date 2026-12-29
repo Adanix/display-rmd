@@ -12,11 +12,16 @@ class DisplaySnapshotPublished implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    public readonly string $publishedAt;
+
     public function __construct(
         public readonly string $mosqueId,
         public readonly string $snapshotId,
         public readonly int $version,
-    ) {}
+        ?string $publishedAt = null,
+    ) {
+        $this->publishedAt = $publishedAt ?? now()->utc()->toIso8601String();
+    }
 
     /**
      * @return list<PrivateChannel>
@@ -36,7 +41,7 @@ class DisplaySnapshotPublished implements ShouldBroadcast
         return [
             'snapshot_id' => $this->snapshotId,
             'version' => $this->version,
-            'published_at' => now()->utc()->toIso8601String(),
+            'published_at' => $this->publishedAt,
         ];
     }
 }

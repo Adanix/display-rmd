@@ -28,15 +28,16 @@ class PasswordResetController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $status = Password::sendResetLink(['email' => strtolower(trim($validated['email']))]);
+        $email = strtolower(trim($validated['email']));
+        $status = Password::sendResetLink(['email' => $email]);
 
         $this->audit->record(
             action: 'auth.password_reset_requested',
-            after: ['email' => strtolower(trim($validated['email'])), 'status' => $status],
+            after: ['email' => $email, 'status' => $status],
             request: $request,
         );
 
-        return back()->with('status', __($status));
+        return back()->with('status', __('passwords.sent'));
     }
 
     public function showResetForm(Request $request, string $token): View
@@ -57,6 +58,13 @@ class PasswordResetController extends Controller
             'password' => ['required', 'string', "min:{$minLength}", 'confirmed'],
         ]);
 
+        $validated['email'] = strtolower(trim($validated['email']));
+        $targetUser = User::query()->where('email', $validated['email'])->first();
+
+        if ($targetUser !== null && ! $targetUser->is_active) {
+            return back()->withInput($request->only('email'))->withErrors(['email' => __('passwords.user')]);
+        }
+
         $status = Password::reset(
             $validated,
             function (User $user, string $password) use ($request): void {
@@ -65,7 +73,9 @@ class PasswordResetController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                DB::table('sessions')->where('user_id', $user->id)->delete();
+                if (config('session.driver') === 'database') {
+                    DB::table('sessions')->where('user_id', $user->id)->delete();
+                }
 
                 $this->audit->record(
                     action: 'auth.password_reset_completed',

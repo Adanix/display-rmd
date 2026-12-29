@@ -64,30 +64,68 @@
                         <x-ui.badge :status="$member->is_active ? 'active' : 'revoked'" :label="$member->is_active ? 'Aktif' : 'Nonaktif'" />
                     </td>
                     <td class="px-4 py-3">
-                        <form method="POST" action="{{ route('admin.users.update', $member) }}" class="flex flex-wrap items-center gap-2">
-                            @csrf
-                            @method('PUT')
-                            <input type="hidden" name="name" value="{{ $member->name }}">
-                            @foreach ($member->roles as $mr)
-                                <input type="hidden" name="role_ids[]" value="{{ $mr->id }}">
-                            @endforeach
-                            <label class="inline-flex items-center gap-1.5 text-sm">
-                                <input type="checkbox" name="is_active" value="1" @checked($member->is_active) class="w-4 h-4"> Aktif
-                            </label>
-                            <x-ui.button type="submit" size="sm" variant="secondary">Perbarui</x-ui.button>
-                        </form>
+                        @php $memberRoleIds = $member->roles->pluck('id')->all(); @endphp
+                        <div class="flex flex-wrap items-center gap-2" x-data="confirmModal(false)">
+                            <x-ui.button type="button" size="sm" variant="secondary" @click="show($event)">Ubah Pengguna</x-ui.button>
+                            <x-ui.modal :name="'edit_user_'.$member->id" title="Ubah Akun & Peran Pengguna">
+                                <form id="editUserForm_{{ $member->id }}" method="POST" action="{{ route('admin.users.update', $member) }}" class="space-y-4">
+                                    @csrf
+                                    @method('PUT')
+                                    <x-ui.input :id="'edit_user_name_'.$member->id" name="name" label="Nama Lengkap" :value="$member->name" required />
+                                    <fieldset class="space-y-2">
+                                        <legend class="text-[15px] font-bold">Peran</legend>
+                                        <div class="grid grid-cols-1 gap-2">
+                                            @foreach ($roles as $role)
+                                                <label class="flex items-start gap-2.5 p-2.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] cursor-pointer">
+                                                    <input type="checkbox" name="role_ids[]" value="{{ $role->id }}" @checked(in_array($role->id, $memberRoleIds, true)) class="w-4 h-4 mt-0.5 accent-[var(--color-brand-primary)]">
+                                                    <span class="text-sm font-bold">{{ \Illuminate\Support\Facades\Lang::has('masjid.roles.'.$role->slug) ? __('masjid.roles.'.$role->slug) : $role->name }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </fieldset>
+                                    <label class="inline-flex items-center gap-2 text-sm font-bold cursor-pointer">
+                                        <input type="hidden" name="is_active" value="0">
+                                        <input type="checkbox" name="is_active" value="1" @checked($member->is_active) class="w-4 h-4 accent-[var(--color-brand-primary)]">
+                                        <span>Akun Aktif</span>
+                                    </label>
+                                </form>
+                                <x-slot:footer>
+                                    <x-ui.button variant="secondary" @click="close()">Batal</x-ui.button>
+                                    <x-ui.button type="submit" form="editUserForm_{{ $member->id }}">Simpan Perubahan</x-ui.button>
+                                </x-slot:footer>
+                            </x-ui.modal>
+                        </div>
                     </td>
                 </tr>
             @endforeach
         </x-slot:rows>
         <x-slot:mobile>
             @foreach ($users as $member)
-                <div class="admin-card space-y-2">
+                @php $memberRoleIds = $member->roles->pluck('id')->all(); @endphp
+                <div class="admin-card space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <p class="font-bold">{{ $member->name }}</p>
-                        <x-ui.badge :status="$member->is_active ? 'active' : 'revoked'" />
+                        <x-ui.badge :status="$member->is_active ? 'active' : 'revoked'" :label="$member->is_active ? 'Aktif' : 'Nonaktif'" />
                     </div>
                     <p class="text-sm text-[var(--color-ink-muted)]">{{ $member->email }}</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach ($member->roles as $r)
+                            <x-ui.badge status="info" :label="\Illuminate\Support\Facades\Lang::has('masjid.roles.'.$r->slug) ? __('masjid.roles.'.$r->slug) : $r->name" />
+                        @endforeach
+                    </div>
+                    <form method="POST" action="{{ route('admin.users.update', $member) }}" class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="name" value="{{ $member->name }}">
+                        @foreach ($memberRoleIds as $mrId)
+                            <input type="hidden" name="role_ids[]" value="{{ $mrId }}">
+                        @endforeach
+                        <label class="inline-flex items-center gap-1.5 text-sm font-bold">
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" name="is_active" value="1" @checked($member->is_active) class="w-4 h-4"> Aktif
+                        </label>
+                        <x-ui.button type="submit" size="sm" variant="secondary">Perbarui</x-ui.button>
+                    </form>
                 </div>
             @endforeach
         </x-slot:mobile>

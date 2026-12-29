@@ -464,4 +464,51 @@ class PrayerModeResolverTest extends TestCase
         $this->assertSame(1, $muharam->hijri_month);
         $this->assertSame('1 Muharam 1449 H', $muharam->hijri_date);
     }
+
+    public function test_friday_without_explicit_khutbah_times_falls_back_to_dzuhur_and_resolves_jumuah_modes(): void
+    {
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta']);
+        $user = User::factory()->create();
+        $rule = PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+        ]));
+
+        // 2026-12-18 is a Friday (Dzuhur 11:36 WIB in fixture)
+        $fixture = json_decode((string) file_get_contents(base_path('tests/Fixtures/khgt_schedules_sample.json')), true);
+        app(PrayerScheduleService::class)->persistNormalizedKhgtPayload($mosque, $rule, $fixture);
+
+        $fridayDay = PrayerSchedule::query()->forMosque($mosque->id)->whereDate('local_date', '2026-12-18')->currentVerified()->firstOrFail();
+        $nextDay = PrayerSchedule::query()->forMosque($mosque->id)->whereDate('local_date', '2026-12-19')->currentVerified()->firstOrFail();
+
+        $fridayWithoutTimes = FridaySchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'friday_date' => '2026-12-18',
+            'imam_name' => 'Ust. Fulan',
+            'khatib_name' => 'Ust. Fulan',
+            'muadzin_name' => null,
+            'khutbah_theme' => null,
+            'khutbah_starts_at' => null,
+            'prayer_starts_at' => null,
+            'status' => 'published',
+            'published_at' => now()->utc(),
+            'created_by' => $user->id,
+        ]);
+
+        $resolver = app(PrayerModeResolver::class);
+
+        // Friday morning (09:00 WIB): next prayer points to Jumuah (at Dzuhur fallback 11:36), NOT skipped to Ashar!
+        $morning = $resolver->resolve($mosque, $rule, $fridayDay, $nextDay, $fridayWithoutTimes, CarbonImmutable::parse('2026-12-18 09:00:00', 'Asia/Jakarta')->utc());
+        $this->assertSame(PrayerDisplayState::Normal->value, $morning['state']);
+        $this->assertSame('jumuah', $morning['next_prayer']);
+        $this->assertSame($fridayDay->dzuhur_at_utc->utc()->toIso8601String(), $morning['next_prayer_at']);
+
+        // At 11:40 WIB (during fallback 25m khutbah window 11:36..12:01): JUMUAH_KHUTBAH
+        $khutbah = $resolver->resolve($mosque, $rule, $fridayDay, $nextDay, $fridayWithoutTimes, CarbonImmutable::parse('2026-12-18 11:40:00', 'Asia/Jakarta')->utc());
+        $this->assertSame(PrayerDisplayState::JumuahKhutbah->value, $khutbah['state']);
+
+        // At 12:05 WIB (after 25m khutbah -> JUMUAH_DIM): JUMUAH_DIM
+        $dim = $resolver->resolve($mosque, $rule, $fridayDay, $nextDay, $fridayWithoutTimes, CarbonImmutable::parse('2026-12-18 12:05:00', 'Asia/Jakarta')->utc());
+        $this->assertSame(PrayerDisplayState::JumuahDim->value, $dim['state']);
+    }
 }

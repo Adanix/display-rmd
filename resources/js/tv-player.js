@@ -8,6 +8,7 @@ import {
 import {
     addMinutesToTimeString,
     formatCountdown,
+    formatCountdownHoursMinutes,
     getLocalMinutesOfDay,
     MonotonicClock,
     parseTimeMinutes,
@@ -19,7 +20,7 @@ import { SnapshotClient } from './modules/snapshot-client.js';
 const PRAYER_NAMES_ID = {
     imsak: 'Imsak',
     subuh: 'Subuh',
-    syuruq: 'Syuruq',
+    syuruq: 'Terbit',
     dhuha: 'Dhuha',
     dzuhur: 'Dzuhur',
     ashar: 'Ashar',
@@ -28,7 +29,7 @@ const PRAYER_NAMES_ID = {
     jumuah: 'Jumat',
 };
 
-const PRAYER_DISPLAY_ORDER = ['imsak', 'subuh', 'syuruq', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+const PRAYER_DISPLAY_ORDER = ['imsak', 'subuh', 'dhuha', 'dzuhur', 'ashar', 'maghrib', 'isya'];
 
 const DEFAULT_SLIDE_LABELS_ID = {
     friday_schedule: 'Jadwal Sholat Jumat',
@@ -69,13 +70,6 @@ const DEBUG_MODE_LABELS_ID = {
     EMERGENCY: 'Darurat',
 };
 
-const DEFAULT_ADAB_ITEMS_ID = [
-    'Datang lebih awal',
-    'Matikan handphone',
-    'Jaga kebersihan',
-    'Berpakaian sopan',
-];
-
 const DEFAULT_QUOTES_ID = [
     { text: 'Sesungguhnya, hanya dengan mengingat Allah hati menjadi tenang.', source: 'QS. Ar-Ra’d: 28' },
     { text: 'Dirikanlah shalat untuk mengingat-Ku.', source: 'QS. Thaha: 14' },
@@ -84,52 +78,6 @@ const DEFAULT_QUOTES_ID = [
     { text: 'Kebersihan adalah sebagian dari iman.', source: 'HR. Muslim' },
     { text: 'Shalat berjamaah lebih utama dua puluh tujuh derajat daripada shalat sendirian.', source: 'HR. Bukhari & Muslim' },
 ];
-
-function resolveAdabIconSvg(label, index) {
-    const t = String(label ?? '').toLowerCase();
-
-    // 1. Phone off / silent
-    if (/hp|handphone|ponsel|telepon|senyap|silent|phone/.test(t) || (index === 1 && !/awal|bersih|pakai|sopan/.test(t))) {
-        return `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="7" y="3" width="10" height="18" rx="2.2" fill="currentColor" fill-opacity="0.12"></rect>
-                <line x1="11" y1="17.5" x2="13" y2="17.5"></line>
-                <line x1="4" y1="4" x2="20" y2="20" stroke-width="2.1"></line>
-            </svg>
-        `;
-    }
-
-    // 2. Cleanliness / sparkles
-    if (/bersih|sampah|wudhu|suci|clean/.test(t) || (index === 2 && !/awal|hp|pakai|sopan/.test(t))) {
-        return `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3.5 13.9 8.6 19 10.5 13.9 12.4 12 17.5 10.1 12.4 5 10.5 10.1 8.6 12 3.5Z" fill="currentColor" fill-opacity="0.14"></path>
-                <path d="M18.5 15.5 19.3 17.7 21.5 18.5 19.3 19.3 18.5 21.5 17.7 19.3 15.5 18.5 17.7 17.7 18.5 15.5Z"></path>
-                <circle cx="5.5" cy="18" r="1.2" fill="currentColor" stroke="none"></circle>
-            </svg>
-        `;
-    }
-
-    // 3. Modest attire / neat clothing
-    if (/pakai|sopan|aurat|baju|busana|rapi|attire|dress/.test(t) || (index === 3 && !/awal|hp|bersih/.test(t))) {
-        return `
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M8.5 4.5 5 6.8 3.5 11.2 6.8 12.4 7.5 10.2V19.5H16.5V10.2L17.2 12.4 20.5 11.2 19 6.8 15.5 4.5" fill="currentColor" fill-opacity="0.12"></path>
-                <path d="M8.5 4.5a3.5 3.5 0 0 0 7 0"></path>
-                <line x1="12" y1="8.2" x2="12" y2="12.5"></line>
-            </svg>
-        `;
-    }
-
-    // 0. Come early / clock
-    return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12.5" r="8.2" fill="currentColor" fill-opacity="0.12"></circle>
-            <polyline points="12 8 12 12.5 15.2 14.5"></polyline>
-            <line x1="9.5" y1="2.5" x2="14.5" y2="2.5"></line>
-        </svg>
-    `;
-}
 
 const DEFAULT_TV_LABELS_ID = {
     next_prayer: 'Sholat Berikutnya',
@@ -140,7 +88,6 @@ const DEFAULT_TV_LABELS_ID = {
     cash_balance_title: 'Saldo kas masjid',
     cash_as_of_prefix: 'Per',
     cash_income_period: 'Pemasukan bulan ini',
-    weather_humidity: 'Kelembapan',
     current_badge: 'SEKARANG',
     next_badge: 'BERIKUTNYA',
     towards: 'Menuju',
@@ -301,21 +248,19 @@ function formatDayDateForLocale(isoDate, localeTag) {
     }
 }
 
-function formatAdabTwoLines(text) {
-    const clean = String(text ?? '').trim();
-    const parts = clean.split(/\s+/);
-    if (parts.length <= 1) {
-        return escapeHtml(clean);
-    }
-    const first = parts[0];
-    const rest = parts.slice(1).join(' ');
-    return `${escapeHtml(first)}<br>${escapeHtml(rest)}`;
-}
-
 function resolveTimezoneAbbr(tz) {
     if (tz === 'Asia/Makassar') return 'WITA';
     if (tz === 'Asia/Jayapura') return 'WIT';
-    return 'WIB';
+    if (tz === 'Asia/Jakarta' || tz === 'Asia/Pontianak' || !tz) return 'WIB';
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            timeZoneName: 'short',
+        }).formatToParts(new Date());
+        return parts.find((p) => p.type === 'timeZoneName')?.value || 'WIB';
+    } catch {
+        return 'WIB';
+    }
 }
 
 function getLocalIsoDate(nowMs, timezone) {
@@ -405,6 +350,9 @@ async function initTvPlayer() {
         ? JSON.stringify((snapshot.playlist || []).map((s) => `${s.slide_key}:${s.debug_hidden ? 1 : 0}`))
         : '';
     let isFetchingSnapshot = false;
+    let pendingForceSnapshot = false;
+    let versionPollTimer = null;
+    let versionBackoffStep = 0;
     let slideTimer = null;
     let slideTransitionTimer = null;
     let slideTransitionCount = 0;
@@ -412,22 +360,6 @@ async function initTvPlayer() {
     let quoteTransitionTimer = null;
     let currentQuoteIdx = 0;
     let lastQuotesSignature = '';
-    const ARCH_TRANSITION_MS = 2400;
-    const ARCH_OVERLAP_LEAD_SEC = 2.2;
-    let archImageUrls = [];
-    let lastArchImagesSig = '';
-    let currentArchIdx = 0;
-    let archCycleTimer = null;
-    let archTransitionTimer = null;
-    let archTransitionCleanupFn = null;
-    let archTransitionStartedAtMs = 0;
-    let archTransitionDurationMs = 0;
-    let archTransitionRemainingMs = 0;
-    let archSwapToken = 0;
-    let archPausedByOverlay = false;
-    let archPanStartedAtMs = 0;
-    let archCurrentDurationMs = 18000;
-    let archRemainingMsOnPause = 0;
     let lastMode = 'NORMAL';
     let lastRealMode = 'NORMAL';
     let lastRealPrayer = null;
@@ -440,15 +372,16 @@ async function initTvPlayer() {
     let lastTickerSwapMs = performance.now();
     let lastTickerFrameMs = null;
     let tickerPauseUntilMs = 0;
+    let tickerViewportWidth = 1920;
+    let tickerTrackWidth = 0;
+    let tickerRafId = null;
     let currentFormattedClock = '--:--';
     let lastActiveSlideSignature = '';
 
     const els = {
         main: document.getElementById('tvMain'),
         logoWrap: document.getElementById('tvLogoWrap'),
-        logoImg: document.getElementById('tvLogoImg'),
         mosqueName: document.getElementById('tvMosqueName'),
-        mosqueContact: document.getElementById('tvMosqueContact'),
         clock: document.getElementById('tvClock'),
         clockHour: document.getElementById('tvClockHour'),
         clockMinute: document.getElementById('tvClockMinute'),
@@ -458,7 +391,6 @@ async function initTvPlayer() {
         cashWidget: document.getElementById('tvCashWidget'),
         cashTitle: document.getElementById('tvCashTitle'),
         cashAmount: document.getElementById('tvCashAmount'),
-        cashAsOf: document.getElementById('tvCashAsOf'),
         cashIncomeLabel: document.getElementById('tvCashIncomeLabel'),
         cashIncome: document.getElementById('tvCashIncome'),
         cashExpenseLabel: document.getElementById('tvCashExpenseLabel'),
@@ -468,21 +400,11 @@ async function initTvPlayer() {
         quoteText: document.getElementById('tvQuoteText'),
         quoteSource: document.getElementById('tvQuoteSource'),
         quoteDots: document.getElementById('tvQuoteDots'),
-        weatherWidget: document.getElementById('tvWeatherWidget'),
-        weatherTemp: document.getElementById('tvWeatherTemp'),
-        weatherCondition: document.getElementById('tvWeatherCondition'),
-        weatherHumidity: document.getElementById('tvWeatherHumidity'),
         prayerScheduleTitle: document.getElementById('tvPrayerScheduleTitle'),
-        prayerLocation: document.getElementById('tvPrayerLocation'),
         countdownCard: document.getElementById('tvCountdownCard'),
         nextPrayerLabel: document.getElementById('tvNextPrayerLabel'),
         nextPrayerName: document.getElementById('tvNextPrayerName'),
         nextPrayerCountdown: document.getElementById('tvNextPrayerCountdown'),
-        adabList: document.getElementById('tvAdabList'),
-        archStage: document.getElementById('tvArchStage'),
-        archTrack: document.getElementById('tvArchTrack'),
-        archDots: document.getElementById('tvArchDots'),
-        archImg: document.getElementById('tvArchImg'),
         infoHeaderTitle: document.getElementById('tvInfoHeaderTitle'),
         slideDots: document.getElementById('tvSlideDots'),
         slideContent: document.getElementById('tvSlideContent'),
@@ -542,7 +464,7 @@ async function initTvPlayer() {
         try {
             const ctx = getOrCreateAudioContext();
             if (ctx && ctx.state === 'suspended') {
-                ctx.resume().catch(() => {});
+                ctx.resume().catch(() => { });
             }
         } catch {
             // Audio unavailable
@@ -734,14 +656,6 @@ async function initTvPlayer() {
 
     function collectMediaUrls(snap) {
         const urls = [];
-        if (snap.mosque?.logo_url) urls.push(snap.mosque.logo_url);
-        if (Array.isArray(snap.mosque?.arch_image_urls) && snap.mosque.arch_image_urls.length > 0) {
-            for (const url of snap.mosque.arch_image_urls) {
-                if (url) urls.push(url);
-            }
-        } else if (snap.mosque?.arch_image_url) {
-            urls.push(snap.mosque.arch_image_url);
-        }
         for (const slide of snap.playlist || []) {
             if (slide.data?.media_url) urls.push(slide.data.media_url);
         }
@@ -798,438 +712,19 @@ async function initTvPlayer() {
         }
     }
 
-    function getDefaultArchUrl() {
-        return els.archImg?.dataset.defaultArchUrl
-            || els.archStage?.querySelector('img[data-default-arch-url]')?.dataset.defaultArchUrl
-            || `${window.location.origin}/assets/image/masjid-lama.jpg`;
-    }
-
-    function normalizeArchUrl(rawUrl, defaultArchUrl) {
-        const trimmed = String(rawUrl || '').trim();
-        if (!trimmed) {
-            return '';
-        }
-        // Guard against stale cross-origin CLI APP_URL on static /assets/image/* assets
-        if (/\/assets\/image\/[^/?#]+$/i.test(trimmed)) {
-            try {
-                const parsed = new URL(trimmed, window.location.origin);
-                if (parsed.origin !== window.location.origin) {
-                    return `${window.location.origin}${parsed.pathname}`;
-                }
-            } catch {
-                return defaultArchUrl;
-            }
-        }
-        return trimmed;
-    }
-
-    function resolveArchImageList() {
-        const m = snapshot.mosque || {};
-        const defaultArchUrl = getDefaultArchUrl();
-        const rawList = Array.isArray(m.arch_image_urls) && m.arch_image_urls.length > 0
-            ? m.arch_image_urls
-            : (m.arch_image_url ? [m.arch_image_url] : [defaultArchUrl]);
-
-        const seen = new Set();
-        const result = [];
-        for (const candidate of rawList) {
-            const resolved = normalizeArchUrl(candidate, defaultArchUrl);
-            if (resolved && !seen.has(resolved)) {
-                seen.add(resolved);
-                result.push(resolved);
-            }
-        }
-        return result.length > 0 ? result : [defaultArchUrl];
-    }
-
-    function computeArchPanConfig(img, isMulti) {
-        const stageW = els.archStage?.clientWidth || 209;
-        const stageH = els.archStage?.clientHeight || 960;
-        const stageRatio = stageW / Math.max(1, stageH);
-        const natW = img?.naturalWidth || 1600;
-        const natH = img?.naturalHeight || 1183;
-        const imgRatio = natW / Math.max(1, natH);
-
-        if (imgRatio <= stageRatio * 1.04) {
-            return {
-                mode: 'kenburns',
-                panMaxPct: 0,
-                durationSec: 18,
-            };
-        }
-
-        // Exact % of the image's own rendered width to glide from left edge (0%) to right edge,
-        // keeping a +0.35% safety cushion so sub-pixel rounding never shows a 1px seam
-        const rawPanPct = -((1 - (stageRatio / imgRatio)) * 100);
-        const panMaxPct = Math.min(0, Number((rawPanPct + 0.35).toFixed(3)));
-        const baseSweepSec = Math.round(Math.min(24, Math.max(15, 11 + imgRatio * 5)));
-        const multiSweepSec = baseSweepSec + 2;
-
-        return {
-            mode: isMulti ? 'sweep' : 'pingpong',
-            panMaxPct,
-            durationSec: isMulti ? multiSweepSec : baseSweepSec * 2,
-        };
-    }
-
-    function renderArchDots(total, activeIdx, durationSec) {
-        if (els.archStage) {
-            els.archStage.classList.toggle('tv-arch-has-multi', total > 1);
-        }
-        if (!els.archDots) {
-            return;
-        }
-        if (total <= 1) {
-            els.archDots.innerHTML = '';
-            return;
-        }
-        const maxDots = Math.min(total, 6);
-        const start = total > maxDots
-            ? Math.max(0, Math.min(total - maxDots, activeIdx - Math.floor(maxDots / 2)))
-            : 0;
-        const html = [];
-        for (let i = start; i < start + maxDots; i += 1) {
-            const activeStyle = i === activeIdx
-                ? ` style="--arch-dot-duration: ${durationSec}s;"`
-                : '';
-            html.push(`<span class="tv-arch-dot ${i === activeIdx ? 'is-active' : ''}"${activeStyle}></span>`);
-        }
-        els.archDots.innerHTML = html.join('');
-    }
-
-    function applyArchImagePan(img, isMulti, delaySec = 0) {
-        const cfg = computeArchPanConfig(img, isMulti);
-        img.style.setProperty('--arch-pan-max', `${cfg.panMaxPct}%`);
-        img.style.setProperty('--arch-pan-duration', `${cfg.durationSec}s`);
-        img.style.setProperty('--arch-pan-delay', `${delaySec}s`);
-        img.classList.remove('tv-arch-anim-sweep', 'tv-arch-anim-pingpong', 'tv-arch-anim-kenburns');
-        void img.offsetWidth;
-        img.classList.add(`tv-arch-anim-${cfg.mode}`);
-        return cfg;
-    }
-
-    function refreshActiveArchPanBounds() {
-        if (!els.archImg || !els.archStage || !els.archImg.naturalWidth) {
-            return;
-        }
-        const cfg = computeArchPanConfig(els.archImg, archImageUrls.length > 1);
-        els.archImg.style.setProperty('--arch-pan-max', `${cfg.panMaxPct}%`);
-    }
-
-    function scheduleNextArchSwap(delayMs) {
-        if (archCycleTimer) {
-            window.clearTimeout(archCycleTimer);
-            archCycleTimer = null;
-        }
-        if (archImageUrls.length <= 1) {
-            return;
-        }
-        const safeMs = Math.max(1500, Math.round(delayMs));
-        archCurrentDurationMs = safeMs;
-        archPanStartedAtMs = performance.now();
-
-        if (archPausedByOverlay) {
-            archRemainingMsOnPause = safeMs;
-            return;
-        }
-
-        archCycleTimer = window.setTimeout(() => {
-            archCycleTimer = null;
-            advanceArchSlide();
-        }, safeMs);
-    }
-
-    function scheduleArchTransitionCleanup(delayMs, cleanupFn) {
-        if (archTransitionTimer) {
-            window.clearTimeout(archTransitionTimer);
-            archTransitionTimer = null;
-        }
-        const safeMs = Math.max(150, Math.round(delayMs));
-        archTransitionCleanupFn = cleanupFn;
-        archTransitionDurationMs = safeMs;
-        archTransitionStartedAtMs = performance.now();
-
-        if (archPausedByOverlay) {
-            archTransitionRemainingMs = safeMs;
-            return;
-        }
-
-        archTransitionRemainingMs = 0;
-        archTransitionTimer = window.setTimeout(() => {
-            archTransitionTimer = null;
-            const fn = archTransitionCleanupFn;
-            archTransitionCleanupFn = null;
-            archTransitionDurationMs = 0;
-            if (typeof fn === 'function') {
-                fn();
-            }
-        }, safeMs);
-    }
-
-    function clearArchTransitionCleanup() {
-        if (archTransitionTimer) {
-            window.clearTimeout(archTransitionTimer);
-            archTransitionTimer = null;
-        }
-        archTransitionCleanupFn = null;
-        archTransitionDurationMs = 0;
-        archTransitionRemainingMs = 0;
-    }
-
-    function preloadArchImage(url) {
-        return new Promise((resolve) => {
-            const img = new Image();
-            let settled = false;
-            const finish = (ok) => {
-                if (settled) return;
-                settled = true;
-                window.clearTimeout(timeoutId);
-                resolve({ ok, img });
-            };
-            const timeoutId = window.setTimeout(() => finish(true), 2500);
-            img.onload = () => {
-                if (typeof img.decode === 'function') {
-                    img.decode().then(() => finish(true)).catch(() => finish(true));
-                } else {
-                    finish(true);
-                }
-            };
-            img.onerror = () => finish(false);
-            img.src = url;
-        });
-    }
-
-    async function advanceArchSlide() {
-        if (!els.archTrack || archImageUrls.length <= 1 || archPausedByOverlay || lastMode !== 'NORMAL') {
-            return;
-        }
-
-        const token = ++archSwapToken;
-        const nextIdx = (currentArchIdx + 1) % archImageUrls.length;
-        const nextUrl = archImageUrls[nextIdx];
-        const defaultArchUrl = getDefaultArchUrl();
-
-        const loaded = await preloadArchImage(nextUrl);
-        if (token !== archSwapToken) {
-            return;
-        }
-
-        const effectiveUrl = loaded.ok ? nextUrl : defaultArchUrl;
-        const nextSlide = document.createElement('div');
-        nextSlide.className = 'tv-arch-slide is-entering';
-        nextSlide.dataset.archSlide = String(nextIdx);
-
-        const nextImg = document.createElement('img');
-        nextImg.className = 'tv-arch-img';
-        nextImg.alt = String(snapshot.mosque?.name || 'Masjid');
-        nextImg.dataset.defaultArchUrl = defaultArchUrl;
-        nextImg.dataset.loadedUrl = effectiveUrl;
-        nextImg.src = effectiveUrl;
-
-        const existingSlides = Array.from(els.archTrack.querySelectorAll('.tv-arch-slide'));
-        for (const slide of existingSlides) {
-            const oldImg = slide.querySelector('#tvArchImg');
-            if (oldImg) {
-                oldImg.removeAttribute('id');
-            }
-            slide.classList.remove('is-active', 'is-entering');
-            slide.classList.add('is-leaving');
-        }
-
-        nextImg.id = 'tvArchImg';
-        els.archImg = nextImg;
-        nextSlide.appendChild(nextImg);
-        els.archTrack.appendChild(nextSlide);
-
-        let panStarted = false;
-        const startPanAndSchedule = () => {
-            if (panStarted || token !== archSwapToken) {
-                return;
-            }
-            panStarted = true;
-            const cfg = applyArchImagePan(nextImg, archImageUrls.length > 1, 0);
-            const effectiveCycleSec = Number(Math.max(4, cfg.durationSec - ARCH_OVERLAP_LEAD_SEC).toFixed(2));
-            renderArchDots(archImageUrls.length, nextIdx, effectiveCycleSec);
-            scheduleNextArchSwap(effectiveCycleSec * 1000);
-        };
-
-        if (nextImg.complete && nextImg.naturalWidth > 0) {
-            startPanAndSchedule();
-        } else {
-            nextImg.addEventListener('load', startPanAndSchedule, { once: true });
-            nextImg.addEventListener('error', () => {
-                if (nextImg.dataset.fallbackApplied === '1') {
-                    startPanAndSchedule();
-                    return;
-                }
-                nextImg.dataset.fallbackApplied = '1';
-                nextImg.src = defaultArchUrl;
-            }, { once: true });
-        }
-
-        currentArchIdx = nextIdx;
-
-        scheduleArchTransitionCleanup(ARCH_TRANSITION_MS + 80, () => {
-            if (token !== archSwapToken || !els.archTrack) {
-                return;
-            }
-            for (const slide of els.archTrack.querySelectorAll('.tv-arch-slide.is-leaving')) {
-                slide.remove();
-            }
-            nextSlide.classList.remove('is-entering');
-            nextSlide.classList.add('is-active');
-        });
-    }
-
-    function setArchCarouselPaused(paused) {
-        const shouldPause = Boolean(paused);
-        if (shouldPause === archPausedByOverlay) {
-            return;
-        }
-        archPausedByOverlay = shouldPause;
-
-        if (els.archStage) {
-            els.archStage.classList.toggle('tv-arch-stage-paused', shouldPause);
-        }
-
-        if (shouldPause) {
-            if (archCycleTimer) {
-                window.clearTimeout(archCycleTimer);
-                archCycleTimer = null;
-            }
-            const elapsed = Math.max(0, performance.now() - archPanStartedAtMs);
-            archRemainingMsOnPause = Math.max(1500, archCurrentDurationMs - elapsed);
-
-            if (archTransitionTimer && archTransitionCleanupFn) {
-                window.clearTimeout(archTransitionTimer);
-                archTransitionTimer = null;
-                const transElapsed = Math.max(0, performance.now() - archTransitionStartedAtMs);
-                archTransitionRemainingMs = Math.max(150, archTransitionDurationMs - transElapsed);
-            }
-        } else {
-            if (archTransitionCleanupFn) {
-                const cleanupResumeMs = archTransitionRemainingMs > 0 ? archTransitionRemainingMs : (ARCH_TRANSITION_MS + 80);
-                scheduleArchTransitionCleanup(cleanupResumeMs, archTransitionCleanupFn);
-            }
-            if (archImageUrls.length > 1) {
-                const resumeMs = archRemainingMsOnPause > 0 ? archRemainingMsOnPause : archCurrentDurationMs;
-                archRemainingMsOnPause = 0;
-                scheduleNextArchSwap(resumeMs);
-            }
-        }
-    }
-
-    function syncArchCarousel() {
-        if (!els.archTrack) {
-            return;
-        }
-
-        const nextList = resolveArchImageList();
-        const sig = JSON.stringify(nextList);
-        if (sig === lastArchImagesSig) {
-            return;
-        }
-
-        lastArchImagesSig = sig;
-        archImageUrls = nextList;
-        currentArchIdx = 0;
-        const token = ++archSwapToken;
-
-        if (archCycleTimer) {
-            window.clearTimeout(archCycleTimer);
-            archCycleTimer = null;
-        }
-        clearArchTransitionCleanup();
-
-        const defaultArchUrl = getDefaultArchUrl();
-        const firstUrl = archImageUrls[0];
-        const mosqueAlt = String(snapshot.mosque?.name || 'Masjid');
-
-        let activeSlide = els.archTrack.querySelector('.tv-arch-slide.is-active');
-        const allSlides = Array.from(els.archTrack.querySelectorAll('.tv-arch-slide'));
-        if (!activeSlide || allSlides.length > 1) {
-            els.archTrack.innerHTML = '';
-            activeSlide = document.createElement('div');
-            activeSlide.className = 'tv-arch-slide is-active';
-            activeSlide.dataset.archSlide = '0';
-            const freshImg = document.createElement('img');
-            freshImg.id = 'tvArchImg';
-            freshImg.className = 'tv-arch-img';
-            freshImg.alt = mosqueAlt;
-            freshImg.dataset.defaultArchUrl = defaultArchUrl;
-            activeSlide.appendChild(freshImg);
-            els.archTrack.appendChild(activeSlide);
-            els.archImg = freshImg;
-        } else {
-            els.archImg = activeSlide.querySelector('img') || els.archImg;
-        }
-
-        const img = els.archImg;
-        if (!img) {
-            return;
-        }
-
-        img.alt = mosqueAlt;
-        img.dataset.defaultArchUrl = defaultArchUrl;
-        img.dataset.fallbackApplied = '';
-
-        let initialActivated = false;
-        const activateInitial = () => {
-            if (initialActivated || token !== archSwapToken) {
-                return;
-            }
-            initialActivated = true;
-            const isMulti = archImageUrls.length > 1;
-            const cfg = applyArchImagePan(img, isMulti, 0);
-            const effectiveCycleSec = isMulti
-                ? Number(Math.max(4, cfg.durationSec - ARCH_OVERLAP_LEAD_SEC).toFixed(2))
-                : cfg.durationSec;
-            renderArchDots(archImageUrls.length, 0, effectiveCycleSec);
-            if (isMulti) {
-                scheduleNextArchSwap(effectiveCycleSec * 1000);
-                // Warm the second image in memory so the first slide-swap is instantaneous
-                preloadArchImage(archImageUrls[1]);
-            }
-        };
-
-        if (img.dataset.loadedUrl === firstUrl && img.complete && img.naturalWidth > 0) {
-            activateInitial();
-            return;
-        }
-
-        img.dataset.loadedUrl = firstUrl;
-        img.onerror = () => {
-            if (img.dataset.fallbackApplied === '1') {
-                return;
-            }
-            img.dataset.fallbackApplied = '1';
-            img.src = defaultArchUrl;
-        };
-
-        if (img.getAttribute('src') === firstUrl) {
-            if (img.complete && img.naturalWidth > 0) {
-                activateInitial();
-            } else {
-                img.addEventListener('load', activateInitial, { once: true });
-            }
-        } else {
-            img.addEventListener('load', activateInitial, { once: true });
-            img.src = firstUrl;
-            if (img.complete && img.naturalWidth > 0) {
-                img.removeEventListener('load', activateInitial);
-                activateInitial();
-            }
-        }
+    function measureTickerMetrics() {
+        tickerViewportWidth = els.tickerViewport?.clientWidth || els.footer?.clientWidth || 1920;
+        tickerTrackWidth = els.tickerTrack?.scrollWidth || 0;
     }
 
     syncViewportUnit();
     window.addEventListener('resize', () => {
         syncViewportUnit();
-        refreshActiveArchPanBounds();
+        measureTickerMetrics();
     });
     window.addEventListener('orientationchange', () => {
         syncViewportUnit();
-        refreshActiveArchPanBounds();
+        measureTickerMetrics();
     });
 
     function renderCashWidget() {
@@ -1258,9 +753,6 @@ async function initTvPlayer() {
                 els.cashAmount.textContent = 'Rp 0';
                 els.cashAmount.classList.remove('tv-cash-amount-md', 'tv-cash-amount-sm');
             }
-            if (els.cashAsOf) {
-                els.cashAsOf.textContent = tvLabel('no_entries');
-            }
             if (els.cashIncome) els.cashIncome.textContent = '+0';
             if (els.cashExpense) els.cashExpense.textContent = '−0';
             return;
@@ -1273,55 +765,11 @@ async function initTvPlayer() {
             els.cashAmount.classList.toggle('tv-cash-amount-sm', amountText.length >= 17);
         }
 
-        if (els.cashAsOf) {
-            const asOfFormatted = cash.as_of_date
-                ? `${tvLabel('cash_as_of_prefix')} ${formatIsoDateForLocale(cash.as_of_date, activeLocaleTag())}`
-                : (cash.period_label || '');
-            els.cashAsOf.textContent = asOfFormatted;
-        }
-
         if (els.cashIncome) {
             els.cashIncome.textContent = String(cash.income_formatted || '+0');
         }
         if (els.cashExpense) {
             els.cashExpense.textContent = String(cash.expense_formatted || '−0');
-        }
-    }
-
-    function renderWeatherWidget() {
-        if (!els.weatherWidget) return;
-        const weather = snapshot.weather || {};
-        const isEn = (snapshot.display_settings?.display_language || 'id') === 'en';
-        const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
-
-        if (weather.available && weather.temperature_c !== null && weather.temperature_c !== undefined) {
-            if (els.weatherTemp) {
-                els.weatherTemp.textContent = `${weather.temperature_c}°C`;
-                els.weatherTemp.classList.remove('tv-weather-temp-fallback');
-            }
-            if (els.weatherCondition) {
-                els.weatherCondition.textContent = isEn
-                    ? (weather.condition_en || weather.condition_id || '')
-                    : (weather.condition_id || weather.condition_en || '');
-            }
-            if (els.weatherHumidity) {
-                els.weatherHumidity.textContent = weather.humidity !== null && weather.humidity !== undefined
-                    ? `${tvLabel('weather_humidity')} ${weather.humidity}%`
-                    : '';
-            }
-            return;
-        }
-
-        // Clean fallback when weather is disabled or offline before first sync
-        if (els.weatherTemp) {
-            els.weatherTemp.textContent = resolveTimezoneAbbr(tz);
-            els.weatherTemp.classList.add('tv-weather-temp-fallback');
-        }
-        if (els.weatherCondition) {
-            els.weatherCondition.textContent = snapshot.mosque?.location_label || snapshot.mosque?.short_address || '';
-        }
-        if (els.weatherHumidity) {
-            els.weatherHumidity.textContent = snapshot.mosque?.contact || '';
         }
     }
 
@@ -1421,8 +869,7 @@ async function initTvPlayer() {
         }, rotationSec * 1000);
     }
 
-    function renderQuoteAndAdab() {
-        const settings = snapshot.display_settings || {};
+    function renderQuoteBlock() {
         const quotes = getActiveQuotes();
         const sig = JSON.stringify(quotes);
         if (sig !== lastQuotesSignature) {
@@ -1433,20 +880,19 @@ async function initTvPlayer() {
             renderCurrentQuote(false);
             scheduleNextQuote();
         }
+    }
 
-        if (els.adabList) {
-            const items = Array.isArray(settings.adab_items) && settings.adab_items.length > 0
-                ? settings.adab_items.slice(0, 4)
-                : DEFAULT_ADAB_ITEMS_ID;
-            els.adabList.innerHTML = items
-                .map((item, idx) => `
-                    <div class="tv-adab-item flex flex-col items-center justify-center text-center">
-                        <span class="tv-adab-icon inline-flex items-center justify-center shrink-0" aria-hidden="true">${resolveAdabIconSvg(item, idx)}</span>
-                        <span class="tv-adab-label font-semibold">${formatAdabTwoLines(item)}</span>
-                    </div>
-                `)
-                .join('');
+    function formatMosqueNameHtml(rawName) {
+        const clean = String(rawName || 'Masjid').trim();
+        if (/\r?\n/.test(clean)) {
+            const lines = clean.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            return lines.map((line) => escapeHtml(line)).join('<br>');
         }
+        const words = clean.split(/\s+/).filter(Boolean);
+        if (words.length >= 4 && words[0].toLowerCase() === 'masjid') {
+            return `${escapeHtml(words.slice(0, 2).join(' '))}<br>${escapeHtml(words.slice(2).join(' '))}`;
+        }
+        return escapeHtml(clean);
     }
 
     function applyMosqueHeader() {
@@ -1455,42 +901,13 @@ async function initTvPlayer() {
         const mosqueName = String(m.name || 'Masjid').trim();
 
         if (els.mosqueName) {
-            els.mosqueName.textContent = mosqueName;
+            els.mosqueName.innerHTML = formatMosqueNameHtml(mosqueName);
             els.mosqueName.classList.toggle('tv-mosque-name-compact', mosqueName.length > 18 && mosqueName.length <= 30);
             els.mosqueName.classList.toggle('tv-mosque-name-xs', mosqueName.length > 30);
         }
 
-        if (els.mosqueContact) {
-            if (m.contact) {
-                els.mosqueContact.textContent = m.contact;
-                els.mosqueContact.classList.remove('hidden');
-            } else {
-                els.mosqueContact.classList.add('hidden');
-            }
-        }
-
-        if (els.logoWrap && els.logoImg) {
-            if (m.logo_url) {
-                els.logoImg.src = m.logo_url;
-                els.logoImg.onerror = () => {
-                    els.logoImg.classList.add('hidden');
-                    els.logoWrap.classList.remove('tv-logo-has-img');
-                };
-                els.logoImg.classList.remove('hidden');
-                els.logoWrap.classList.add('tv-logo-has-img');
-            } else {
-                els.logoImg.classList.add('hidden');
-                els.logoWrap.classList.remove('tv-logo-has-img');
-            }
-        }
-
-        syncArchCarousel();
-
         if (els.prayerScheduleTitle) {
             els.prayerScheduleTitle.textContent = tvLabel('prayer_schedule_title');
-        }
-        if (els.prayerLocation) {
-            els.prayerLocation.textContent = m.location_label || m.short_address || '';
         }
         if (els.infoHeaderTitle) {
             els.infoHeaderTitle.textContent = tvLabel('info_panel_title');
@@ -1519,8 +936,7 @@ async function initTvPlayer() {
         }
 
         renderCashWidget();
-        renderQuoteAndAdab();
-        renderWeatherWidget();
+        renderQuoteBlock();
     }
 
     function renderPrayerRows(resolvedState) {
@@ -1545,13 +961,6 @@ async function initTvPlayer() {
 
             timeEl.textContent = verified && times[key] ? times[key] : '--:--';
             row.classList.remove('tv-prayer-row-before-active');
-
-            if (key === 'syuruq') {
-                const dhuhaTimeEl = document.querySelector('[data-prayer-time="dhuha"]');
-                if (dhuhaTimeEl) {
-                    dhuhaTimeEl.textContent = verified && times.dhuha ? times.dhuha : '--:--';
-                }
-            }
 
             if (!obligatoryKeys.has(key)) {
                 const refMin = verified ? parseTimeMinutes(times[key], null) : null;
@@ -1617,11 +1026,33 @@ async function initTvPlayer() {
             }
         }
 
+        function clearCountdownDuration(fallbackText = '--') {
+            if (!els.nextPrayerCountdown) return;
+            if (els.nextPrayerCountdown.dataset.renderedText === fallbackText) return;
+            els.nextPrayerCountdown.dataset.renderedText = fallbackText;
+            els.nextPrayerCountdown.textContent = fallbackText;
+        }
+
+        function renderCountdownDuration(totalSeconds) {
+            if (!els.nextPrayerCountdown) return;
+            const formatted = formatCountdownHoursMinutes(totalSeconds, {
+                hours_short: tvLabel('hours_short'),
+                minutes_short: tvLabel('minutes_short'),
+            });
+            if (els.nextPrayerCountdown.dataset.renderedText === formatted.text) {
+                return;
+            }
+            els.nextPrayerCountdown.dataset.renderedText = formatted.text;
+            els.nextPrayerCountdown.innerHTML = formatted.parts
+                .map((part) => `<span class="tv-countdown-part"><span class="tv-countdown-num">${escapeHtml(String(part.value))}</span> <span class="tv-countdown-unit">${escapeHtml(part.unit)}</span></span>`)
+                .join(' ');
+        }
+
         // Update Countdown Box (Card 2B)
         if (!verified) {
             if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = '';
             if (els.nextPrayerName) els.nextPrayerName.textContent = tvLabel('schedule_unavailable');
-            if (els.nextPrayerCountdown) els.nextPrayerCountdown.textContent = '--:--:--';
+            clearCountdownDuration('--');
             els.countdownCard?.classList.remove('tv-countdown-urgent');
             return;
         }
@@ -1633,22 +1064,18 @@ async function initTvPlayer() {
                 : tvLabel('countdown_prefix');
             if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = prefix;
             if (els.nextPrayerName) els.nextPrayerName.textContent = pName;
-            if (els.nextPrayerCountdown) {
-                els.nextPrayerCountdown.textContent = formatCountdown(resolvedState.remainingSeconds, true);
-            }
+            renderCountdownDuration(resolvedState.remainingSeconds);
             els.countdownCard?.classList.toggle('tv-countdown-urgent', resolvedState.remainingSeconds < 600);
         } else if (resolvedState.nextPrayer && resolvedState.nextPrayerAtMs) {
             const diffSec = Math.max(0, Math.ceil((resolvedState.nextPrayerAtMs - nowMs) / 1000));
             if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = tvLabel('countdown_prefix');
             if (els.nextPrayerName) els.nextPrayerName.textContent = prayerNameLabel(resolvedState.nextPrayer);
-            if (els.nextPrayerCountdown) {
-                els.nextPrayerCountdown.textContent = formatCountdown(diffSec, true);
-            }
+            renderCountdownDuration(diffSec);
             els.countdownCard?.classList.toggle('tv-countdown-urgent', diffSec > 0 && diffSec < 600);
         } else {
             if (els.nextPrayerLabel) els.nextPrayerLabel.textContent = '';
             if (els.nextPrayerName) els.nextPrayerName.textContent = tvLabel('finished_today');
-            if (els.nextPrayerCountdown) els.nextPrayerCountdown.textContent = '--:--:--';
+            clearCountdownDuration('--');
             els.countdownCard?.classList.remove('tv-countdown-urgent');
         }
     }
@@ -1704,8 +1131,8 @@ async function initTvPlayer() {
                 <div class="tv-poster-stage">
                     <div class="tv-poster-frame-3x4">
                         ${d.kind === 'video'
-                            ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline loop class="tv-poster-media ${fitClass}"></video>`
-                            : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="tv-poster-media ${fitClass}">`}
+                    ? `<video src="${escapeHtml(d.media_url)}" autoplay muted playsinline loop class="tv-poster-media ${fitClass}"></video>`
+                    : `<img src="${escapeHtml(d.media_url)}" alt="${escapeHtml(slide.title)}" class="tv-poster-media ${fitClass}">`}
                     </div>
                 </div>
             `;
@@ -1743,8 +1170,8 @@ async function initTvPlayer() {
                         <div class="tv-info-list">
                             <div class="tv-info-section-label">${escapeHtml(tvLabel('friday_upcoming'))}</div>
                             ${upcomingRows.map((u) => {
-                                const upcomingMuadzin = String(u.muadzin_name || '').trim();
-                                return `
+                const upcomingMuadzin = String(u.muadzin_name || '').trim();
+                return `
                                     <div class="tv-info-list-item">
                                         <div class="tv-info-item-top">
                                             <span class="tv-info-item-date">${escapeHtml(formatIsoDateForLocale(u.friday_date, localeTag))}</span>
@@ -1753,7 +1180,7 @@ async function initTvPlayer() {
                                         ${upcomingMuadzin ? `<div class="tv-info-item-desc">${escapeHtml(tvLabel('friday_muadzin'))}: ${escapeHtml(upcomingMuadzin)}</div>` : ''}
                                     </div>
                                 `;
-                            }).join('')}
+            }).join('')}
                         </div>
                     ` : ''}
                 </div>
@@ -1809,15 +1236,15 @@ async function initTvPlayer() {
                     </div>
                     <div class="tv-fin-ledger-rows">
                         ${rows.length > 0
-                            ? rows.map((r) => `
+                    ? rows.map((r) => `
                                 <div class="tv-fin-ledger-row">
                                     <span class="tv-fin-ledger-date">${escapeHtml(formatShortDateForLocale(r.date, localeTag))}</span>
                                     <span class="tv-fin-ledger-desc">${escapeHtml(r.description)}</span>
                                     <span class="tv-fin-ledger-amt ${toneClass}">${escapeHtml(r.formatted_amount)}</span>
                                 </div>
                             `).join('')
-                            : `<div class="tv-fin-ledger-row"><span class="tv-fin-ledger-desc">${escapeHtml(tvLabel('no_entries'))}</span></div>`
-                        }
+                    : `<div class="tv-fin-ledger-row"><span class="tv-fin-ledger-desc">${escapeHtml(tvLabel('no_entries'))}</span></div>`
+                }
                     </div>
                 </div>
             `;
@@ -2016,7 +1443,7 @@ async function initTvPlayer() {
                                 <div class="tv-info-meta-val">${escapeHtml(active.mc_name || '-')}</div>
                             </div>
                             <div>
-                                <div class="tv-info-meta-label">${escapeHtml(active.start_time || '16:30')} WIB</div>
+                                <div class="tv-info-meta-label">${escapeHtml(active.start_time || '16:30')} ${escapeHtml(resolveTimezoneAbbr(tz))}</div>
                                 <div class="tv-info-meta-val">${escapeHtml(active.venue || '-')}</div>
                             </div>
                         </div>
@@ -2071,7 +1498,7 @@ async function initTvPlayer() {
                             <span class="tv-info-item-date">${escapeHtml(active.area_name)}</span>
                         </div>
                         <div class="tv-info-hero-name">${escapeHtml(active.event_name)}</div>
-                        <div class="tv-info-hero-sub">${escapeHtml(formatDayDateForLocale(active.booking_date, localeTag))} · ${escapeHtml(active.start_time)}–${escapeHtml(active.end_time)} WIB</div>
+                        <div class="tv-info-hero-sub">${escapeHtml(formatDayDateForLocale(active.booking_date, localeTag))} · ${escapeHtml(active.start_time)}–${escapeHtml(active.end_time)} ${escapeHtml(resolveTimezoneAbbr(tz))}</div>
                         <div class="tv-info-meta-grid">
                             <div>
                                 <div class="tv-info-meta-label">${escapeHtml(tvLabel('serambi_organizer'))}</div>
@@ -2441,6 +1868,41 @@ async function initTvPlayer() {
         });
     }
 
+    function cleanupSlideVideos(container) {
+        if (!container) {
+            return;
+        }
+        container.querySelectorAll('video').forEach((video) => {
+            try {
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+            } catch {
+                // Ignore media teardown errors
+            }
+        });
+    }
+
+    function setActiveSlideVideosPaused(paused) {
+        if (!els.slideContent) {
+            return;
+        }
+        els.slideContent.querySelectorAll('video').forEach((video) => {
+            try {
+                if (paused) {
+                    video.pause();
+                } else {
+                    const p = video.play();
+                    if (p && typeof p.catch === 'function') {
+                        p.catch(() => { });
+                    }
+                }
+            } catch {
+                // Ignore autoplay/pause errors
+            }
+        });
+    }
+
     function mountSlideLayer(htmlContent, fxClass, animateOverlap) {
         if (slideTransitionTimer) {
             window.clearTimeout(slideTransitionTimer);
@@ -2448,7 +1910,10 @@ async function initTvPlayer() {
         }
 
         // Remove any previously exiting layers immediately if rapid switching occurs
-        els.slideContent.querySelectorAll('.tv-slide-layer-leaving').forEach((el) => el.remove());
+        els.slideContent.querySelectorAll('.tv-slide-layer-leaving').forEach((el) => {
+            cleanupSlideVideos(el);
+            el.remove();
+        });
 
         const existingLayer = els.slideContent.querySelector('.tv-slide-layer');
         const nextLayer = document.createElement('div');
@@ -2464,6 +1929,20 @@ async function initTvPlayer() {
             });
         });
 
+        nextLayer.querySelectorAll('video').forEach((video) => {
+            video.addEventListener('error', () => {
+                const failedSrc = video.currentSrc || video.getAttribute('src') || '';
+                if (!isPreviewMode && failedSrc) {
+                    client.sendAck('asset_failed', snapshot.snapshot_version, null, failedSrc.slice(0, 180));
+                }
+                const activeSlides = getActivePlaylist();
+                if (activeSlides.length > 1 && lastMode === 'NORMAL') {
+                    currentSlideIdx = (currentSlideIdx + 1) % activeSlides.length;
+                    renderCurrentSlide();
+                }
+            }, { once: true });
+        });
+
         if (existingLayer && animateOverlap) {
             existingLayer.classList.remove(
                 'tv-slide-layer-entering',
@@ -2474,10 +1953,12 @@ async function initTvPlayer() {
             els.slideContent.appendChild(nextLayer);
 
             slideTransitionTimer = window.setTimeout(() => {
+                cleanupSlideVideos(existingLayer);
                 existingLayer.remove();
                 slideTransitionTimer = null;
             }, 720);
         } else {
+            cleanupSlideVideos(els.slideContent);
             els.slideContent.innerHTML = '';
             els.slideContent.appendChild(nextLayer);
         }
@@ -2496,6 +1977,10 @@ async function initTvPlayer() {
         const hasExistingLayer = Boolean(els.slideContent.querySelector('.tv-slide-layer'));
 
         if (slides.length === 0) {
+            if (slideTimer) {
+                window.clearTimeout(slideTimer);
+                slideTimer = null;
+            }
             root.classList.remove('tv-is-poster');
             if (els.debugHiddenBadge) {
                 els.debugHiddenBadge.classList.add('hidden');
@@ -2660,9 +2145,10 @@ async function initTvPlayer() {
         }
 
         if (state.mode === 'EMERGENCY' && state.emergency) {
+            const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
             els.emergencyTitle.textContent = state.emergency.title;
             els.emergencyBody.textContent = state.emergency.body;
-            els.emergencyExpiry.textContent = `${tvLabel('active_until')} ${new Date(state.emergency.ends_at).toLocaleTimeString(activeLocaleTag(), { hour: '2-digit', minute: '2-digit' })}`;
+            els.emergencyExpiry.textContent = `${tvLabel('active_until')} ${new Date(state.emergency.ends_at).toLocaleTimeString(activeLocaleTag(), { timeZone: tz, hour: '2-digit', minute: '2-digit' })} ${resolveTimezoneAbbr(tz)}`;
             setOverlayVisible(els.emergencyOverlay, true);
             if (lastMode !== 'EMERGENCY' && !(isDebugMode && previewSimMode !== 'LIVE')) {
                 client.sendAck('emergency_displayed', snapshot.snapshot_version, state.emergency.id);
@@ -2710,7 +2196,8 @@ async function initTvPlayer() {
         }
 
         lastMode = state.mode;
-        setArchCarouselPaused(state.mode !== 'NORMAL');
+        setActiveSlideVideosPaused(state.mode !== 'NORMAL');
+        ensureTickerRunning();
     }
 
     function updateClockAndState() {
@@ -2796,16 +2283,46 @@ async function initTvPlayer() {
         }
     }
 
+    function stopTickerLoop() {
+        if (tickerRafId !== null) {
+            window.cancelAnimationFrame(tickerRafId);
+            tickerRafId = null;
+        }
+        lastTickerFrameMs = null;
+    }
+
+    function ensureTickerRunning() {
+        const items = snapshot.running_text || [];
+        const showTicker = snapshot.display_settings?.show_ticker !== false && items.length > 0;
+        if (document.hidden || !showTicker || lastMode !== 'NORMAL') {
+            stopTickerLoop();
+            if ((!showTicker || lastMode !== 'NORMAL') && els.tickerTrack) {
+                els.tickerTrack.textContent = '';
+                els.tickerTrack.dataset.renderedSig = '';
+                tickerTrackWidth = 0;
+            }
+            return;
+        }
+        if (tickerRafId === null) {
+            lastTickerFrameMs = null;
+            tickerRafId = window.requestAnimationFrame(stepTicker);
+        }
+    }
+
     function stepTicker(nowPerf) {
+        tickerRafId = null;
         const dtSec = lastTickerFrameMs === null ? 0 : Math.min(0.1, Math.max(0, (nowPerf - lastTickerFrameMs) / 1000));
         lastTickerFrameMs = nowPerf;
 
         const items = snapshot.running_text || [];
         const showTicker = snapshot.display_settings?.show_ticker !== false && items.length > 0;
-        if (!showTicker || lastMode !== 'NORMAL') {
-            els.tickerTrack.textContent = '';
-            els.tickerTrack.dataset.renderedSig = '';
-            window.requestAnimationFrame(stepTicker);
+        if (document.hidden || !showTicker || lastMode !== 'NORMAL') {
+            if (!showTicker || lastMode !== 'NORMAL') {
+                els.tickerTrack.textContent = '';
+                els.tickerTrack.dataset.renderedSig = '';
+                tickerTrackWidth = 0;
+            }
+            lastTickerFrameMs = null;
             return;
         }
 
@@ -2824,7 +2341,6 @@ async function initTvPlayer() {
         } else {
             const separator = String(snapshot.display_settings?.ticker_separator || '|');
             const sig = `${separator}::${items.map((i) => i.text).join('||')}`;
-            const viewportWidth = els.tickerViewport?.clientWidth || els.footer.clientWidth || 1920;
 
             if (els.tickerTrack.dataset.renderedSig !== sig) {
                 const isFirstRender = !els.tickerTrack.dataset.renderedSig;
@@ -2832,15 +2348,19 @@ async function initTvPlayer() {
                 els.tickerTrack.innerHTML = items
                     .map((item) => `<span>${escapeHtml(item.text)}</span>`)
                     .join(`<span class="tv-ticker-sep" aria-hidden="true">${escapeHtml(separator)}</span>`);
-                tickerOffset = isFirstRender ? 0 : viewportWidth;
+                measureTickerMetrics();
+                tickerOffset = isFirstRender ? 0 : tickerViewportWidth;
                 tickerPauseUntilMs = 0;
             }
+
+            const viewportWidth = tickerViewportWidth || 1920;
+            const trackWidth = tickerTrackWidth || viewportWidth;
 
             if (nowPerf >= tickerPauseUntilMs) {
                 const speedPxPerSec = Math.max(18, Math.min(160, Number(snapshot.display_settings?.ticker_speed_px_per_sec || 55)));
                 const widthScale = Math.max(0.25, viewportWidth / 1600);
                 tickerOffset -= speedPxPerSec * widthScale * dtSec;
-                if (tickerOffset < -els.tickerTrack.scrollWidth - 40 * widthScale) {
+                if (tickerOffset < -trackWidth - 40 * widthScale) {
                     tickerOffset = viewportWidth;
                     const pauseSec = Math.max(0, Math.min(15, Number(snapshot.display_settings?.ticker_pause_seconds ?? 2)));
                     tickerPauseUntilMs = pauseSec > 0 ? nowPerf + pauseSec * 1000 : 0;
@@ -2850,17 +2370,20 @@ async function initTvPlayer() {
             els.tickerTrack.style.transform = `translateX(${tickerOffset}px)`;
         }
 
-        window.requestAnimationFrame(stepTicker);
+        tickerRafId = window.requestAnimationFrame(stepTicker);
     }
 
     async function pollSnapshot(force = false) {
-        if (isFetchingSnapshot && !force) {
+        if (isFetchingSnapshot) {
+            if (force) {
+                pendingForceSnapshot = true;
+            }
             return;
         }
         isFetchingSnapshot = true;
         try {
             const latest = await client.fetchSnapshot();
-            if (!latest) return;
+            if (!latest || latest.notModified) return;
 
             const previousSlides = getActivePlaylist();
             const previousSlideKey = previousSlides[currentSlideIdx]?.slide_key || '';
@@ -2878,6 +2401,10 @@ async function initTvPlayer() {
                 : '';
             const debugPlaylistChanged = isDebugMode && newDebugPlaylistSig !== lastDebugPlaylistSig;
 
+            if (newLocalDate && newLocalDate !== lastLocalDate) {
+                triggeredAdhanAlertKeys.clear();
+            }
+
             snapshot = latest;
             lastChecksum = String(snapshot.checksum ?? '');
             lastEmergencyKey = newEmergencyKey;
@@ -2888,6 +2415,7 @@ async function initTvPlayer() {
             precacheMediaUrls(collectMediaUrls(snapshot));
             applyMosqueHeader();
             updateClockAndState();
+            ensureTickerRunning();
 
             const activeSlides = getActivePlaylist();
             if (skipTriggered && activeSlides.length > 1) {
@@ -2914,22 +2442,52 @@ async function initTvPlayer() {
             // Stay safely on last valid cached snapshot during network outage
         } finally {
             isFetchingSnapshot = false;
+            if (pendingForceSnapshot) {
+                pendingForceSnapshot = false;
+                window.setTimeout(() => pollSnapshot(true), 0);
+            }
         }
+    }
+
+    function scheduleNextVersionPoll(delayMs = 4000) {
+        if (!versionUrl) {
+            return;
+        }
+        if (versionPollTimer !== null) {
+            window.clearTimeout(versionPollTimer);
+        }
+        versionPollTimer = window.setTimeout(() => {
+            versionPollTimer = null;
+            pollVersion();
+        }, delayMs);
     }
 
     async function pollVersion() {
         if (!versionUrl) {
             return;
         }
+        if (document.hidden) {
+            scheduleNextVersionPoll(8000);
+            return;
+        }
+        let nextDelayMs = 4000;
         try {
             const res = await fetch(versionUrl, {
                 credentials: isPublicMode ? 'omit' : 'same-origin',
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });
-            if (!res.ok) {
+            if (res.status === 401 && !isPublicMode && root.dataset.pairUrl) {
+                window.location.href = root.dataset.pairUrl;
                 return;
             }
+            if (!res.ok) {
+                versionBackoffStep += 1;
+                nextDelayMs = Math.min(60000, 4000 * (2 ** Math.min(versionBackoffStep, 4)));
+                scheduleNextVersionPoll(nextDelayMs);
+                return;
+            }
+            versionBackoffStep = 0;
             const meta = await res.json();
             if (meta.server_now) {
                 clock.sync(meta.server_now);
@@ -2944,8 +2502,10 @@ async function initTvPlayer() {
                 await pollSnapshot(true);
             }
         } catch {
-            // Silent retry on next interval
+            versionBackoffStep += 1;
+            nextDelayMs = Math.min(60000, 4000 * (2 ** Math.min(versionBackoffStep, 4)));
         }
+        scheduleNextVersionPoll(nextDelayMs);
     }
 
     async function sendHeartbeatLoop() {
@@ -3046,7 +2606,7 @@ async function initTvPlayer() {
         postPreviewState();
 
         window.setInterval(updateClockAndState, 1000);
-        window.requestAnimationFrame(stepTicker);
+        ensureTickerRunning();
         return;
     }
 
@@ -3061,7 +2621,9 @@ async function initTvPlayer() {
     }
 
     document.addEventListener('visibilitychange', () => {
+        ensureTickerRunning();
         if (document.visibilityState === 'visible') {
+            versionBackoffStep = 0;
             pollVersion();
         }
     });
@@ -3120,10 +2682,10 @@ async function initTvPlayer() {
     }
 
     window.setInterval(updateClockAndState, 1000);
-    window.setInterval(pollVersion, 2000);
+    scheduleNextVersionPoll(4000);
     window.setInterval(pollSnapshot, 30000);
     window.setInterval(sendHeartbeatLoop, 60000);
-    window.requestAnimationFrame(stepTicker);
+    ensureTickerRunning();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

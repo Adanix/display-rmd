@@ -138,25 +138,34 @@ class FridayScheduleController extends Controller
         abort_unless($fridaySchedule->mosque_id === $mosque->id, 404);
 
         $validated = $this->validateSchedule($request, $mosque, $fridaySchedule->id);
-        $tz = $mosque->prayerRule?->timezone ?: $mosque->timezone;
+        $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
 
         $before = $fridaySchedule->only(['friday_date', 'khatib_name', 'muadzin_name', 'status']);
+        $dateChanged = $fridaySchedule->friday_date?->format('Y-m-d') !== $validated['friday_date'];
 
         $khutbahAt = array_key_exists('khutbah_time', $validated)
             ? ($validated['khutbah_time'] !== null && $validated['khutbah_time'] !== ''
                 ? CarbonImmutable::parse($validated['friday_date'].' '.$validated['khutbah_time'], $tz)->utc()
                 : null)
-            : $fridaySchedule->khutbah_starts_at;
+            : ($dateChanged && $fridaySchedule->khutbah_starts_at !== null
+                ? CarbonImmutable::parse($validated['friday_date'].' '.$fridaySchedule->khutbah_starts_at->setTimezone($tz)->format('H:i:s'), $tz)->utc()
+                : $fridaySchedule->khutbah_starts_at);
+
         $prayerAt = array_key_exists('prayer_time', $validated)
             ? ($validated['prayer_time'] !== null && $validated['prayer_time'] !== ''
                 ? CarbonImmutable::parse($validated['friday_date'].' '.$validated['prayer_time'], $tz)->utc()
                 : null)
-            : $fridaySchedule->prayer_starts_at;
+            : ($dateChanged && $fridaySchedule->prayer_starts_at !== null
+                ? CarbonImmutable::parse($validated['friday_date'].' '.$fridaySchedule->prayer_starts_at->setTimezone($tz)->format('H:i:s'), $tz)->utc()
+                : $fridaySchedule->prayer_starts_at);
 
         $khatibName = trim($validated['khatib_name']);
+        $hadDistinctImam = $fridaySchedule->imam_name !== null
+            && $fridaySchedule->imam_name !== ''
+            && $fridaySchedule->imam_name !== $fridaySchedule->khatib_name;
         $imamName = isset($validated['imam_name']) && trim((string) $validated['imam_name']) !== ''
             ? trim((string) $validated['imam_name'])
-            : $khatibName;
+            : ($hadDistinctImam ? $fridaySchedule->imam_name : $khatibName);
         $muadzinName = isset($validated['muadzin_name']) && trim((string) $validated['muadzin_name']) !== ''
             ? trim((string) $validated['muadzin_name'])
             : null;
@@ -244,9 +253,11 @@ class FridayScheduleController extends Controller
 
         ksort($candidateDates);
 
+        $dateKeys = array_keys($candidateDates);
         $existingByDate = FridaySchedule::query()
             ->forMosque($mosque->id)
-            ->whereIn('friday_date', array_keys($candidateDates))
+            ->whereDate('friday_date', '>=', $dateKeys[0])
+            ->whereDate('friday_date', '<=', $dateKeys[count($dateKeys) - 1])
             ->get()
             ->keyBy(static fn (FridaySchedule $item): string => $item->friday_date->format('Y-m-d'));
 
@@ -340,7 +351,14 @@ class FridayScheduleController extends Controller
             'khutbah_time' => ['nullable', 'date_format:H:i'],
             'prayer_time' => $prayerTimeRules,
             'status' => ['required', 'in:draft,published,cancelled'],
-            'poster_media_id' => ['nullable', Rule::exists('media_assets', 'id')->where('mosque_id', $mosque->id)->where('status', 'approved')],
+            'poster_media_id' => [
+                'nullable',
+                Rule::exists('media_assets', 'id')
+                    ->where('mosque_id', $mosque->id)
+                    ->where('status', 'approved')
+                    ->whereIn('kind', ['image', 'poster'])
+                    ->whereNull('deleted_at'),
+            ],
         ]);
     }
 }

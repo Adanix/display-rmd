@@ -19,7 +19,7 @@ class MosqueIdentitySeeder extends Seeder
     {
         $data = $this->identity();
 
-        $mosque = Mosque::query()->updateOrCreate(
+        $mosque = Mosque::query()->firstOrCreate(
             ['slug' => $data['slug']],
             [
                 'name' => $data['name'],
