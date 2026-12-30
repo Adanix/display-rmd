@@ -304,17 +304,7 @@
             </div>
         </x-admin.form-section>
 
-        <x-admin.form-section title="Widget Kolom Kiri" description="Atur widget saldo kas dan daftar kutipan ayat/hadits bergantian.">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="flex items-end pb-1">
-                    <input type="hidden" name="show_cash_widget" value="0">
-                    <label class="flex items-center gap-3 min-h-11 cursor-pointer">
-                        <input type="checkbox" name="show_cash_widget" value="1" @checked($settings['show_cash_widget'] ?? true) class="w-5 h-5 accent-[var(--color-brand-primary)]">
-                        <span class="font-bold text-[15px]">Tampilkan kartu Saldo Kas Masjid di kolom kiri</span>
-                    </label>
-                </div>
-            </div>
-
+        <x-admin.form-section title="Kutipan Kolom Kiri" description="Atur daftar kutipan ayat Al-Qur'an atau hadits yang tampil bergantian di bagian bawah kolom kiri.">
             {{-- Dynamic Rotating Quotes Editor --}}
             <div
                 x-data="{
@@ -330,7 +320,7 @@
                         }
                     }
                 }"
-                class="pt-3 border-t border-[var(--color-border-subtle)] space-y-3"
+                class="space-y-3"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>

@@ -11,6 +11,7 @@
         $timeModeSetting = $autoNightMode ? 'auto' : 'day';
     }
     $tz = $initialSnapshot['calendar']['timezone'] ?? ($mosque->timezone ?: 'Asia/Jakarta');
+    $clockTimezoneAbbr = \App\Support\MosqueTimezone::abbreviation((string) $tz);
     $localNow = now()->setTimezone($tz);
     $nowMinutes = ((int) $localNow->format('H')) * 60 + (int) $localNow->format('i');
 
@@ -56,7 +57,12 @@
 
         return [$clean];
     };
-    $mosqueNameLines = $formatMosqueNameLines((string) $mosque->name);
+    $mosqueNameClean = trim((string) $mosque->name);
+    $mosqueNameLength = mb_strlen($mosqueNameClean);
+    $mosqueNameSizeClass = $mosqueNameLength > 30
+        ? 'tv-mosque-name-xs'
+        : ($mosqueNameLength > 18 ? 'tv-mosque-name-compact' : '');
+    $mosqueNameLines = $formatMosqueNameLines($mosqueNameClean);
 @endphp
 
 @section('title', $mosque->name.' — Layar Informasi Masjid')
@@ -91,14 +97,14 @@
         {{-- 1. Main 3-Column Stage Area (590fr | 670fr | 540fr) --}}
         <div class="tv-stage-area min-h-0 min-w-0 overflow-hidden">
             <div class="tv-grid grid h-full w-full min-h-0 min-w-0">
-                {{-- Column 1 (Left): Mosque Identity, Date/Clock, Saldo Kas Masjid, and Rotating Quote --}}
-                <aside class="tv-card tv-col-identity flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden" aria-label="Identitas, Waktu, Kas, dan Kutipan">
+                {{-- Column 1 (Left): Mosque Identity, Date/Clock, Next Prayer Countdown, and Rotating Quote --}}
+                <aside class="tv-card tv-col-identity flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden" aria-label="Identitas, Waktu, Hitung Mundur Shalat, dan Kutipan">
                     <div class="tv-brand-header flex shrink-0 min-w-0 items-center">
                         <div id="tvLogoWrap" class="tv-logo-wrap shrink-0 flex items-center justify-center">
                             <x-mosque-logo id="tvLogoSvg" class="tv-logo-svg" />
                         </div>
                         <div class="tv-brand-text min-w-0 flex-1">
-                            <h1 id="tvMosqueName" class="tv-mosque-name font-extrabold">{!! implode('<br>', array_map('e', $mosqueNameLines)) !!}</h1>
+                            <h1 id="tvMosqueName" class="{{ trim('tv-mosque-name font-extrabold '.$mosqueNameSizeClass) }}">{!! implode('<br>', array_map('e', $mosqueNameLines)) !!}</h1>
                         </div>
                     </div>
 
@@ -112,20 +118,16 @@
                                 <div id="tvHijriDate" class="tv-hijri truncate font-bold"></div>
                             </div>
                         </div>
-                        <div id="tvClock" class="tv-clock whitespace-nowrap font-extrabold tabular-nums" aria-live="off"><span id="tvClockHour">--</span><span class="tv-clock-colon" aria-hidden="true">:</span><span id="tvClockMinute">--</span><span id="tvClockSecond" class="tv-clock-seconds">:--</span></div>
+                        <div id="tvClock" class="{{ trim('tv-clock whitespace-nowrap font-extrabold tabular-nums '.(strlen($clockTimezoneAbbr) >= 4 ? 'tv-clock-tz-wide' : '')) }}" aria-live="off"><span id="tvClockHour">--</span><span class="tv-clock-colon" aria-hidden="true">:</span><span id="tvClockMinute">--</span><span id="tvClockSecond" class="tv-clock-seconds">:--</span><span id="tvClockTimezone" class="tv-clock-tz">{{ $clockTimezoneAbbr }}</span></div>
                     </div>
 
-                    <div id="tvCashWidget" class="tv-cash-card">
-                        <div id="tvCashTitle" class="tv-cash-title font-bold">{{ trans('masjid.tv.cash_balance_title', [], $displayLang) }}</div>
-                        <div id="tvCashAmount" class="tv-cash-amount font-extrabold tabular-nums">Rp 0</div>
-                        <div class="tv-cash-row flex items-center justify-between">
-                            <span id="tvCashIncomeLabel">{{ trans('masjid.tv.cash_income_period', [], $displayLang) }}</span>
-                            <b id="tvCashIncome" class="tabular-nums">+0</b>
+                    <div id="tvCountdownCard" class="tv-countdown-card relative flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden text-center">
+                        <div class="tv-countdown-label">
+                            <span id="tvNextPrayerLabel">{{ trans('masjid.tv.countdown_prefix', [], $displayLang) }}</span>
+                            <span id="tvNextPrayerName" class="tv-countdown-prayer-name">--</span>
                         </div>
-                        <div class="tv-cash-row flex items-center justify-between">
-                            <span id="tvCashExpenseLabel">{{ trans('masjid.tv.expense', [], $displayLang) }}</span>
-                            <b id="tvCashExpense" class="tabular-nums">−0</b>
-                        </div>
+                        <span class="tv-countdown-divider" aria-hidden="true"></span>
+                        <div id="tvNextPrayerCountdown" class="tv-countdown-digits font-extrabold tabular-nums">--</div>
                     </div>
 
                     <div id="tvQuoteBlock" class="tv-quote-block text-center font-semibold">
@@ -141,7 +143,7 @@
                 <main id="tvMain" class="tv-card tv-col-info flex h-full min-h-0 min-w-0 flex-col overflow-hidden" aria-label="Informasi Masjid">
                     <div class="tv-info-header flex shrink-0 items-center justify-between">
                         <h2 id="tvInfoHeaderTitle" class="tv-info-header-title font-extrabold">{{ trans('masjid.tv.info_panel_title', [], $displayLang) }}</h2>
-                        <div id="tvSlideDots" class="tv-slide-dots flex items-center" aria-hidden="true"></div>
+                        <div id="tvSlideDots" class="tv-slide-dots flex shrink-0 items-center" aria-hidden="true"></div>
                     </div>
 
                     <section id="tvSlideStage" class="tv-slide-stage relative flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden">
@@ -154,9 +156,9 @@
                     </section>
                 </main>
 
-                {{-- Column 3 (Right): 7-Row Prayer Schedule + Countdown Box --}}
+                {{-- Column 3 (Right): 7-Row Prayer Schedule --}}
                 <section class="tv-col-prayer grid h-full min-h-0 min-w-0 overflow-hidden" aria-label="Jadwal Waktu Shalat">
-                    {{-- 3A: Prayer Times Card (7 complete rows: Imsak, Subuh, Dhuha, Dzuhur, Ashar, Maghrib, Isya) --}}
+                    {{-- Prayer Times Card (7 complete rows: Imsak, Subuh, Dhuha, Dzuhur, Ashar, Maghrib, Isya) --}}
                     <div class="tv-card tv-prayer-panel flex min-h-0 min-w-0 flex-col overflow-hidden">
                         <div class="tv-prayer-header shrink-0">
                             <h2 id="tvPrayerScheduleTitle" class="tv-prayer-heading font-extrabold">{{ trans('masjid.tv.prayer_schedule_title', [], $displayLang) }}</h2>
@@ -175,10 +177,6 @@
                                 >
                                     <div class="tv-prayer-row-left flex min-w-0 flex-col justify-center">
                                         <span class="tv-prayer-row-name whitespace-nowrap font-extrabold">{{ trans('masjid.prayers.'.$pKey, [], $displayLang) }}</span>
-
-                                        @if ($isObligatory && $pKey !== 'isya')
-                                            <span data-prayer-iqamah="{{ $pKey }}" class="tv-prayer-row-sub tv-prayer-row-iqamah hidden whitespace-nowrap font-bold tabular-nums"></span>
-                                        @endif
                                     </div>
 
                                     <div class="tv-prayer-row-right flex shrink-0 items-center">
@@ -192,15 +190,6 @@
                                 </div>
                             @endforeach
                         </div>
-                    </div>
-
-                    {{-- 3B: Countdown Box ("Menuju azan Dzuhur" + X jam Y menit) --}}
-                    <div id="tvCountdownCard" class="tv-countdown-card flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden text-center">
-                        <div class="tv-countdown-label font-semibold">
-                            <span id="tvNextPrayerLabel">{{ trans('masjid.tv.countdown_prefix', [], $displayLang) }}</span>
-                            <span id="tvNextPrayerName">--</span>
-                        </div>
-                        <div id="tvNextPrayerCountdown" class="tv-countdown-digits font-extrabold tabular-nums">--</div>
                     </div>
                 </section>
             </div>

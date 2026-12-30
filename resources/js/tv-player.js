@@ -6,7 +6,6 @@ import {
     saveSnapshot,
 } from './modules/media-cache.js';
 import {
-    addMinutesToTimeString,
     formatCountdown,
     formatCountdownHoursMinutes,
     getLocalMinutesOfDay,
@@ -249,7 +248,7 @@ function formatDayDateForLocale(isoDate, localeTag) {
 }
 
 function resolveTimezoneAbbr(tz) {
-    if (tz === 'Asia/Makassar') return 'WITA';
+    if (tz === 'Asia/Makassar' || tz === 'Asia/Ujung_Pandang') return 'WITA';
     if (tz === 'Asia/Jayapura') return 'WIT';
     if (tz === 'Asia/Jakarta' || tz === 'Asia/Pontianak' || !tz) return 'WIB';
     try {
@@ -386,15 +385,9 @@ async function initTvPlayer() {
         clockHour: document.getElementById('tvClockHour'),
         clockMinute: document.getElementById('tvClockMinute'),
         clockSecond: document.getElementById('tvClockSecond'),
+        clockTimezone: document.getElementById('tvClockTimezone'),
         gregorianDate: document.getElementById('tvGregorianDate'),
         hijriDate: document.getElementById('tvHijriDate'),
-        cashWidget: document.getElementById('tvCashWidget'),
-        cashTitle: document.getElementById('tvCashTitle'),
-        cashAmount: document.getElementById('tvCashAmount'),
-        cashIncomeLabel: document.getElementById('tvCashIncomeLabel'),
-        cashIncome: document.getElementById('tvCashIncome'),
-        cashExpenseLabel: document.getElementById('tvCashExpenseLabel'),
-        cashExpense: document.getElementById('tvCashExpense'),
         quoteBlock: document.getElementById('tvQuoteBlock'),
         quoteStage: document.getElementById('tvQuoteStage'),
         quoteText: document.getElementById('tvQuoteText'),
@@ -721,56 +714,17 @@ async function initTvPlayer() {
     window.addEventListener('resize', () => {
         syncViewportUnit();
         measureTickerMetrics();
+        fitMosqueName();
     });
     window.addEventListener('orientationchange', () => {
         syncViewportUnit();
         measureTickerMetrics();
+        fitMosqueName();
     });
-
-    function renderCashWidget() {
-        if (!els.cashWidget) return;
-        const showCash = snapshot.display_settings?.show_cash_widget !== false;
-        const cash = snapshot.cash_widget || {};
-
-        if (!showCash) {
-            els.cashWidget.classList.add('hidden');
-            return;
-        }
-
-        els.cashWidget.classList.remove('hidden');
-        if (els.cashTitle) {
-            els.cashTitle.textContent = tvLabel('cash_balance_title');
-        }
-        if (els.cashIncomeLabel) {
-            els.cashIncomeLabel.textContent = tvLabel('cash_income_period');
-        }
-        if (els.cashExpenseLabel) {
-            els.cashExpenseLabel.textContent = tvLabel('expense');
-        }
-
-        if (!cash.available) {
-            if (els.cashAmount) {
-                els.cashAmount.textContent = 'Rp 0';
-                els.cashAmount.classList.remove('tv-cash-amount-md', 'tv-cash-amount-sm');
-            }
-            if (els.cashIncome) els.cashIncome.textContent = '+0';
-            if (els.cashExpense) els.cashExpense.textContent = '−0';
-            return;
-        }
-
-        const amountText = String(cash.closing_balance || 'Rp 0');
-        if (els.cashAmount) {
-            els.cashAmount.textContent = amountText;
-            els.cashAmount.classList.toggle('tv-cash-amount-md', amountText.length >= 14 && amountText.length < 17);
-            els.cashAmount.classList.toggle('tv-cash-amount-sm', amountText.length >= 17);
-        }
-
-        if (els.cashIncome) {
-            els.cashIncome.textContent = String(cash.income_formatted || '+0');
-        }
-        if (els.cashExpense) {
-            els.cashExpense.textContent = String(cash.expense_formatted || '−0');
-        }
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+        document.fonts.ready.then(() => {
+            fitMosqueName();
+        });
     }
 
     function getActiveQuotes() {
@@ -895,6 +849,41 @@ async function initTvPlayer() {
         return escapeHtml(clean);
     }
 
+    function fitMosqueName() {
+        if (!els.mosqueName) return;
+        els.mosqueName.style.fontSize = '';
+
+        const container = els.mosqueName.parentElement;
+        if (!container || container.clientWidth <= 0) return;
+
+        const brCount = els.mosqueName.querySelectorAll('br').length;
+        const plainLen = String(els.mosqueName.textContent || '').trim().length;
+        const maxLines = brCount > 0 ? brCount + 1 : (plainLen > 24 ? 3 : 2);
+        const computed = window.getComputedStyle(els.mosqueName);
+        const baseSize = parseFloat(computed.fontSize);
+        if (!Number.isFinite(baseSize) || baseSize <= 0) return;
+
+        const parsedLineHeight = parseFloat(computed.lineHeight);
+        const lineHeightRatio = Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
+            ? parsedLineHeight / baseSize
+            : 1.16;
+        const minFontSize = Math.max(14, baseSize * 0.62);
+        let currentSize = baseSize;
+
+        const fitsCleanly = () => {
+            const maxExpectedHeight = maxLines * currentSize * lineHeightRatio + currentSize * 0.45;
+            return els.mosqueName.scrollWidth <= container.clientWidth + 1
+                && els.mosqueName.scrollHeight <= maxExpectedHeight;
+        };
+
+        let guard = 0;
+        while (!fitsCleanly() && currentSize > minFontSize && guard < 24) {
+            currentSize = Math.max(minFontSize, currentSize - 1.5);
+            els.mosqueName.style.fontSize = `${currentSize.toFixed(2)}px`;
+            guard += 1;
+        }
+    }
+
     function applyMosqueHeader() {
         applyThemeAndTimeMode();
         const m = snapshot.mosque || {};
@@ -904,6 +893,7 @@ async function initTvPlayer() {
             els.mosqueName.innerHTML = formatMosqueNameHtml(mosqueName);
             els.mosqueName.classList.toggle('tv-mosque-name-compact', mosqueName.length > 18 && mosqueName.length <= 30);
             els.mosqueName.classList.toggle('tv-mosque-name-xs', mosqueName.length > 30);
+            fitMosqueName();
         }
 
         if (els.prayerScheduleTitle) {
@@ -935,14 +925,12 @@ async function initTvPlayer() {
             els.footer.classList.add(`tv-footer-${fontScale === 'sm' || fontScale === 'lg' ? fontScale : 'normal'}`);
         }
 
-        renderCashWidget();
         renderQuoteBlock();
     }
 
     function renderPrayerRows(resolvedState) {
         const times = snapshot.prayer_schedule?.times || {};
         const utcObligatory = snapshot.prayer_schedule?.utc_obligatory || {};
-        const iqamahRules = snapshot.prayer_schedule?.rules?.iqamah_minutes || {};
         const verified = snapshot.prayer_schedule?.verification_status === 'verified';
         const nowMs = clock.nowMs();
         const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
@@ -956,7 +944,6 @@ async function initTvPlayer() {
             const timeEl = document.querySelector(`[data-prayer-time="${key}"]`);
             const badgeEl = document.querySelector(`[data-prayer-badge="${key}"]`);
             const statusEl = document.querySelector(`[data-prayer-status="${key}"]`);
-            const iqamahEl = document.querySelector(`[data-prayer-iqamah="${key}"]`);
             if (!row || !timeEl) return;
 
             timeEl.textContent = verified && times[key] ? times[key] : '--:--';
@@ -987,21 +974,6 @@ async function initTvPlayer() {
                 statusEl.textContent = isCurrent
                     ? tvLabel('current_badge')
                     : (isNext ? tvLabel('towards') : '');
-            }
-
-            if (iqamahEl) {
-                if (key === 'isya') {
-                    iqamahEl.textContent = '';
-                    iqamahEl.classList.add('hidden');
-                } else {
-                    const iqamahMin = Number(iqamahRules[key] ?? 0);
-                    const iqamahTime = verified && times[key] && iqamahMin > 0
-                        ? addMinutesToTimeString(times[key], iqamahMin)
-                        : null;
-                    iqamahEl.textContent = iqamahTime ? `${tvLabel('iqamah_label')} ${iqamahTime}` : '';
-                    const shouldShowIqamah = Boolean(iqamahTime) && (isCurrent || isNext);
-                    iqamahEl.classList.toggle('hidden', !shouldShowIqamah);
-                }
             }
 
             if (badgeEl) {
@@ -2204,6 +2176,7 @@ async function initTvPlayer() {
         const nowMs = clock.nowMs();
         applyThemeAndTimeMode(nowMs);
         const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
+        const tzAbbr = resolveTimezoneAbbr(tz);
         const locale = (snapshot.display_settings?.display_language || 'id') === 'en' ? 'en-GB' : 'id-ID';
         const dateObj = new Date(nowMs);
 
@@ -2236,6 +2209,10 @@ async function initTvPlayer() {
             currentFormattedClock = dateObj.toTimeString().slice(0, 5);
         }
 
+        if (els.clock) {
+            els.clock.classList.toggle('tv-clock-tz-wide', tzAbbr.length >= 4);
+        }
+
         const [hh, mm] = currentFormattedClock.split(':');
         if (els.clockHour && els.clockMinute && hh && mm) {
             els.clockHour.textContent = hh;
@@ -2243,8 +2220,11 @@ async function initTvPlayer() {
             if (els.clockSecond) {
                 els.clockSecond.textContent = `:${rawSec}`;
             }
+            if (els.clockTimezone) {
+                els.clockTimezone.textContent = tzAbbr;
+            }
         } else if (els.clock) {
-            els.clock.textContent = `${currentFormattedClock}:${rawSec}`;
+            els.clock.textContent = `${currentFormattedClock}:${rawSec} ${tzAbbr}`;
         }
 
         const cal = snapshot.calendar || {};

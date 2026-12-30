@@ -186,6 +186,9 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertSee('data-time-mode="', false)
             ->assertSee('tv-clock-colon', false)
             ->assertSee('tv-clock-seconds', false)
+            ->assertSee('id="tvClockTimezone"', false)
+            ->assertSee('tv-clock-tz', false)
+            ->assertSee('>WIB</span>', false)
             ->assertSee('tv-logo-wrap', false)
             ->assertSee('id="tvLogoSvg"', false)
             ->assertSee('tv-logo-svg', false)
@@ -193,7 +196,11 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertDontSee('id="tvMosqueContact"', false)
             ->assertDontSee('id="tvArchStage"', false)
             ->assertDontSee('id="tvArchImg"', false)
-            ->assertSee('id="tvCashWidget"', false)
+            ->assertDontSee('id="tvLeftRotator"', false)
+            ->assertDontSee('id="tvCashWidget"', false)
+            ->assertSee('id="tvCountdownCard"', false)
+            ->assertDontSee('id="tvNextPrayerTimePill"', false)
+            ->assertDontSee('id="tvLeftRotatorDots"', false)
             ->assertDontSee('id="tvCashAsOf"', false)
             ->assertDontSee('id="tvWeatherWidget"', false)
             ->assertSee('Dhuha')
@@ -217,22 +224,22 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertSee('tv-prayer-tone-maghrib', false)
             ->assertSee('tv-ticker-badge', false)
             ->assertSee('data-prayer-status="ashar"', false)
-            ->assertSee('data-prayer-iqamah="subuh"', false)
-            ->assertSee('data-prayer-iqamah="dzuhur"', false)
-            ->assertSee('data-prayer-iqamah="ashar"', false)
-            ->assertSee('data-prayer-iqamah="maghrib"', false)
-            ->assertDontSee('data-prayer-iqamah="isya"', false)
+            ->assertDontSee('data-prayer-iqamah=', false)
+            ->assertDontSee('tv-prayer-row-iqamah', false)
             ->assertDontSee('✓ SELESAI')
             ->assertDontSee('✓ DONE')
             ->getContent();
 
         $posIdentity = strpos((string) $tvHtml, 'tv-col-identity');
+        $posCountdown = strpos((string) $tvHtml, 'id="tvCountdownCard"');
         $posMain = strpos((string) $tvHtml, 'id="tvMain"');
         $posPrayer = strpos((string) $tvHtml, 'tv-col-prayer');
         $this->assertNotFalse($posIdentity);
+        $this->assertNotFalse($posCountdown);
         $this->assertNotFalse($posMain);
         $this->assertNotFalse($posPrayer);
-        $this->assertLessThan($posMain, $posIdentity);
+        $this->assertLessThan($posCountdown, $posIdentity);
+        $this->assertLessThan($posMain, $posCountdown);
         $this->assertLessThan($posPrayer, $posMain);
 
         $snap = $this->getJson('/display/snapshot')
@@ -398,7 +405,9 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertSee('data-mode="public"', false)
             ->assertSee('id="tvLogoSvg"', false)
             ->assertSee('tv-logo-svg', false)
+            ->assertSee('class="tv-mosque-name font-extrabold tv-mosque-name-compact"', false)
             ->assertSee('Masjid Ad-Da&#039;wah<br>Pepe Tegal', false)
+            ->assertSee('id="tvClockTimezone" class="tv-clock-tz">WIB</span>', false)
             ->assertDontSee('id="tvPrayerLocation"', false)
             ->assertDontSee('id="tvWeatherWidget"', false)
             ->assertDontSee('id="tvMosqueContact"', false)
@@ -609,8 +618,43 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertStringContainsString('590fr', $tvCss);
         $this->assertStringContainsString('670fr', $tvCss);
         $this->assertStringContainsString('540fr', $tvCss);
-        $this->assertStringContainsString('822fr', $tvCss);
+        $this->assertStringNotContainsString('822fr', $tvCss);
+        $this->assertStringNotContainsString('136fr', $tvCss);
+        $this->assertStringContainsString('.tv-clock-tz{', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock\{[^}]*font-size:calc\(112 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock-seconds\{[^}]*font-size:calc\(52 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock-tz\{[^}]*font-size:calc\(54 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-label\{[^}]*font-size:calc\(44 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertStringContainsString('.tv-countdown-prayer-name{', $tvCss);
+        $this->assertStringContainsString('.tv-countdown-divider{', $tvCss);
+        $this->assertStringNotContainsString('.tv-countdown-time-pill{', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-num\{[^}]*font-size:calc\(74 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tv-countdown-num\{[^}]*border-radius:/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-part\{[^}]*gap:calc\(14 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-digits\{[^}]*gap:calc\(30 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-size:calc\(48 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-weight:600/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-prayer-heading\{[^}]*font-size:calc\(52 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-prayer-row-name\{[^}]*font-size:calc\(62 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-prayer-row-time\{[^}]*font-size:calc\(80 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-prayer-row-next \.tv-prayer-row-name[^{]*\{[^}]*font-size:calc\(64 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-prayer-row-next \.tv-prayer-row-time[^{]*\{[^}]*font-size:calc\(80 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertStringNotContainsString('.tv-prayer-row-sub{', $tvCss);
+        $this->assertStringNotContainsString('.tv-left-rotator-panel{', $tvCss);
+        $this->assertStringNotContainsString('.tv-cash-card{', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-info-header-title\{[^}]*font-size:calc\(48 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-mosque-name\{[^}]*overflow:visible/', $tvCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tv-mosque-name\{[^}]*-webkit-line-clamp/', $tvCss);
         $this->assertStringContainsString('.tv-prayer-header:after', $tvCss);
+
+        $tvJsPath = public_path('build/'.$manifest['resources/js/tv-player.js']['file']);
+        $this->assertFileExists($tvJsPath);
+        $tvJs = (string) file_get_contents($tvJsPath);
+        $this->assertStringContainsString('tvClockTimezone', $tvJs);
+        $this->assertStringContainsString('tv-clock-tz-wide', $tvJs);
+        $this->assertStringNotContainsString('tvNextPrayerTimePill', $tvJs);
+        $this->assertStringNotContainsString('tvLeftRotator', $tvJs);
+        $this->assertStringNotContainsString('tvCashWidget', $tvJs);
         $this->assertStringNotContainsString('.tv-cash-asof{', $tvCss);
         $this->assertStringNotContainsString('.tv-adab-card{', $tvCss);
         $this->assertStringNotContainsString('.tv-weather-bar{', $tvCss);
