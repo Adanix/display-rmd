@@ -66,26 +66,38 @@ class SyncPrayerSchedules implements ShouldQueue
                 $shouldPublish = false;
 
                 if ($source !== 'manual') {
-                    try {
-                        $scheduleService->syncFromKhgt($mosque, days: $this->days);
-                        $dailySync->markSyncedToday($mosque);
-                        $shouldPublish = true;
-                    } catch (Throwable $e) {
-                        $dailySync->markSyncFailed($mosque);
-                        Log::warning('Scheduled KHGT prayer sync failed; retaining last verified schedule.', [
-                            'mosque_id' => $mosque->id,
-                            'error' => $e->getMessage(),
-                        ]);
+                    $scheduleOk = $this->onlyIfDue && $dailySync->isScheduleSyncedToday($mosque);
+                    if (! $scheduleOk) {
+                        try {
+                            $scheduleService->syncFromKhgt($mosque, days: $this->days);
+                            $scheduleOk = true;
+                            $shouldPublish = true;
+                        } catch (Throwable $e) {
+                            Log::warning('Scheduled KHGT prayer sync failed; retaining last verified schedule.', [
+                                'mosque_id' => $mosque->id,
+                                'error' => $e->getMessage(),
+                            ]);
+                        }
                     }
 
+                    $calendarOk = false;
                     try {
-                        $calendarService->syncTodayFromKhgt($mosque);
-                        $shouldPublish = true;
+                        $syncedCalendar = $calendarService->syncTodayFromKhgt($mosque);
+                        $calendarOk = $syncedCalendar !== null;
+                        if ($calendarOk) {
+                            $shouldPublish = true;
+                        }
                     } catch (Throwable $e) {
                         Log::warning('Scheduled KHGT calendar sync failed.', [
                             'mosque_id' => $mosque->id,
                             'error' => $e->getMessage(),
                         ]);
+                    }
+
+                    if ($scheduleOk && $calendarOk) {
+                        $dailySync->markSyncedToday($mosque);
+                    } else {
+                        $dailySync->markSyncFailed($mosque);
                     }
                 }
 

@@ -176,22 +176,22 @@ class DummyTestingDataSeeder extends Seeder
         $definitions = [
             'super_admin' => [
                 'name' => 'H. Ahmad Fauzi (Super Admin)',
-                'email' => 'admin@masjid-alikhlas.test',
+                'email' => 'admin@ad-dawah.test',
                 'password' => 'MasjidTesting#2026',
             ],
             'admin_takmir' => [
                 'name' => 'Budi Santoso (Takmir)',
-                'email' => 'takmir@masjid-alikhlas.test',
+                'email' => 'takmir@ad-dawah.test',
                 'password' => 'TakmirTesting#2026',
             ],
             'treasurer' => [
                 'name' => 'H. Hendra Gunawan (Bendahara)',
-                'email' => 'bendahara@masjid-alikhlas.test',
+                'email' => 'bendahara@ad-dawah.test',
                 'password' => 'BendaharaTest#2026',
             ],
             'content_editor' => [
                 'name' => 'Siti Aminah (Editor Konten)',
-                'email' => 'editor@masjid-alikhlas.test',
+                'email' => 'editor@ad-dawah.test',
                 'password' => 'EditorTesting#2026',
             ],
         ];

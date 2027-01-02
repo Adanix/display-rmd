@@ -226,6 +226,82 @@ class KhgtDailyAutoSyncTest extends TestCase
         $this->assertSame(2, $scheduleCalls);
     }
 
+    public function test_calendar_failure_does_not_lock_out_retry_when_schedules_succeed(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 08:00:00', 'Asia/Jakarta'));
+
+        config()->set('masjid.khgt.auto_sync_enabled', true);
+        config()->set('masjid.khgt.auto_sync_retry_minutes', 15);
+        config()->set('masjid.khgt.max_retries', 1);
+
+        $mosque = $this->createKhgtMosque();
+        app(DisplaySnapshotService::class)->publish($mosque);
+
+        $schedulesFixture = $this->loadJsonFixture('khgt_schedules_sample.json');
+        $scheduleCalls = 0;
+        $calendarShouldFail = true;
+
+        Http::fake(function (Request $request) use ($schedulesFixture, &$scheduleCalls, &$calendarShouldFail) {
+            if (str_contains($request->url(), '/api/schedules')) {
+                $scheduleCalls++;
+
+                return Http::response($schedulesFixture, 200);
+            }
+
+            if ($calendarShouldFail) {
+                return Http::response(['success' => false, 'message' => 'Data untuk tanggal tersebut tidak tersedia'], 404);
+            }
+
+            if (str_ends_with($request->url(), '/api/calendar/2026')) {
+                return Http::response([
+                    'success' => true,
+                    'data' => [
+                        [
+                            'hijri_month' => 'Rajab',
+                            'hijri_month_name' => 'Rajab',
+                            'hijri_year' => 1448,
+                            'calendar_mode' => 'khgt_default',
+                            'source' => 'official_database',
+                            'days' => [
+                                ['gregorian_date' => 2, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 24, 'pasaran' => 'Wage'],
+                                ['gregorian_date' => 3, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 25, 'pasaran' => 'Kliwon'],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['success' => true, 'data' => []], 200);
+        });
+
+        // First poll: schedules succeed, calendar fails -> cooldown set, NOT locked out for 24h
+        $this->getJson('/display/snapshot')->assertOk();
+        $this->assertSame(1, $scheduleCalls);
+        $this->assertDatabaseMissing('calendar_days', [
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2027-01-02 00:00:00',
+        ]);
+
+        // After cooldown expires (16 minutes later): retries calendar ONLY without re-fetching schedules
+        $calendarShouldFail = false;
+        $this->travel(16)->minutes();
+        $this->getJson('/display/version')->assertOk();
+
+        $this->assertSame(1, $scheduleCalls);
+        $this->assertDatabaseHas('calendar_days', [
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2027-01-02 00:00:00',
+            'hijri_date' => '24 Rajab 1448 H',
+        ]);
+
+        // Once both schedule & calendar succeeded, further polls do not re-sync today
+        $this->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('calendar.hijri_date', '24 Rajab 1448 H')
+            ->assertJsonPath('calendar.hijri_date_after_maghrib', '25 Rajab 1448 H');
+        $this->assertSame(1, $scheduleCalls);
+    }
+
     private function createKhgtMosque(string $source = 'khgt'): Mosque
     {
         $mosque = Mosque::factory()->create([

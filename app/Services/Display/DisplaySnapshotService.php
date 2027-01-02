@@ -590,6 +590,9 @@ class DisplaySnapshotService
                     ] : null,
                 ],
                 'mosque_id' => $mosque->id,
+                'tomorrow_local_date' => $tomorrowSchedule !== null ? $tomorrowStr : null,
+                'tomorrow_schedule_version' => $tomorrowSchedule?->id,
+                'tomorrow_times' => $tomorrowSchedule?->orderedTimesArray(),
                 'tomorrow_subuh_at_utc' => $tomorrowSchedule?->subuh_at_utc?->utc()->toIso8601String(),
             ]
             : [
@@ -607,6 +610,9 @@ class DisplaySnapshotService
                     'maghrib' => null,
                     'isya' => null,
                 ],
+                'tomorrow_local_date' => $tomorrowSchedule !== null ? $tomorrowStr : null,
+                'tomorrow_schedule_version' => $tomorrowSchedule?->id,
+                'tomorrow_times' => $tomorrowSchedule?->orderedTimesArray(),
                 'utc_obligatory' => [],
                 'rules' => [
                     'show_dim_clock' => $rule->show_dim_clock,

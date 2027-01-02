@@ -3,15 +3,19 @@
 namespace Tests\Feature;
 
 use App\Enums\NoticeSeverity;
+use App\Models\CalendarDay;
 use App\Models\DisplayOverride;
 use App\Models\DisplaySetting;
 use App\Models\MediaAsset;
 use App\Models\Mosque;
+use App\Models\PrayerRule;
+use App\Models\PrayerSchedule;
 use App\Models\Role;
 use App\Models\RunningText;
 use App\Models\User;
 use App\Services\Display\DisplaySnapshotService;
 use App\Services\Media\MediaProcessingService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DummyTestingDataSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,7 +116,7 @@ class PublicDisplayAndRealtimeTest extends TestCase
 
         $mosque = Mosque::query()->where('slug', 'masjid-ad-dawah-pepe-tegal')->firstOrFail();
         $this->assertSame("Masjid Ad-Da'wah Pepe Tegal", $mosque->name);
-        $this->assertDatabaseHas('users', ['email' => 'admin@masjid-alikhlas.test']);
+        $this->assertDatabaseHas('users', ['email' => 'admin@ad-dawah.test']);
 
         $payload = $this->getJson('/display/snapshot')
             ->assertOk()
@@ -184,8 +188,11 @@ class PublicDisplayAndRealtimeTest extends TestCase
             ->assertOk()
             ->assertSee('data-theme="sky"', false)
             ->assertSee('data-time-mode="', false)
+            ->assertSee('id="tvClockHour"', false)
             ->assertSee('tv-clock-colon', false)
-            ->assertSee('tv-clock-seconds', false)
+            ->assertSee('id="tvClockMinute"', false)
+            ->assertDontSee('tv-clock-seconds', false)
+            ->assertDontSee('id="tvClockSecond"', false)
             ->assertSee('id="tvClockTimezone"', false)
             ->assertSee('tv-clock-tz', false)
             ->assertSee('>WIB</span>', false)
@@ -621,19 +628,23 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertStringNotContainsString('822fr', $tvCss);
         $this->assertStringNotContainsString('136fr', $tvCss);
         $this->assertStringContainsString('.tv-clock-tz{', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-clock\{[^}]*font-size:calc\(112 \* var\(--tv-px\)\)/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-clock-seconds\{[^}]*font-size:calc\(52 \* var\(--tv-px\)\)/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-clock-tz\{[^}]*font-size:calc\(54 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock\{[^}]*font-size:calc\(144 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock\.tv-clock-tz-wide\{[^}]*font-size:calc\(132 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertStringNotContainsString('.tv-clock-seconds{', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-clock-tz\{[^}]*font-size:calc\(56 \* var\(--tv-px\)\)/', $tvCss);
         $this->assertMatchesRegularExpression('/\.tv-countdown-label\{[^}]*font-size:calc\(44 \* var\(--tv-px\)\)/', $tvCss);
         $this->assertStringContainsString('.tv-countdown-prayer-name{', $tvCss);
         $this->assertStringContainsString('.tv-countdown-divider{', $tvCss);
         $this->assertStringNotContainsString('.tv-countdown-time-pill{', $tvCss);
         $this->assertMatchesRegularExpression('/\.tv-countdown-num\{[^}]*font-size:calc\(74 \* var\(--tv-px\)\)/', $tvCss);
         $this->assertDoesNotMatchRegularExpression('/\.tv-countdown-num\{[^}]*border-radius:/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-countdown-part\{[^}]*gap:calc\(14 \* var\(--tv-px\)\)/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-countdown-digits\{[^}]*gap:calc\(30 \* var\(--tv-px\)\)/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-size:calc\(48 \* var\(--tv-px\)\)/', $tvCss);
-        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-weight:600/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-part\{[^}]*gap:calc\(10 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-digits\{[^}]*gap:calc\(24 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-size:calc\(54 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*font-weight:700/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-unit\{[^}]*color:var\(--color-ink-primary\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-countdown-card\.tv-countdown-urgent \.tv-countdown-num[^{]*\{[^}]*color:var\(--color-ink-primary\)/', $tvCss);
+        $this->assertStringNotContainsString('.tv-prayer-row-passed{', $tvCss);
         $this->assertMatchesRegularExpression('/\.tv-prayer-heading\{[^}]*font-size:calc\(52 \* var\(--tv-px\)\)/', $tvCss);
         $this->assertMatchesRegularExpression('/\.tv-prayer-row-name\{[^}]*font-size:calc\(62 \* var\(--tv-px\)\)/', $tvCss);
         $this->assertMatchesRegularExpression('/\.tv-prayer-row-time\{[^}]*font-size:calc\(80 \* var\(--tv-px\)\)/', $tvCss);
@@ -647,11 +658,27 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\.tv-mosque-name\{[^}]*-webkit-line-clamp/', $tvCss);
         $this->assertStringContainsString('.tv-prayer-header:after', $tvCss);
 
+        $this->assertStringContainsString('.tv-fin-balance-tile-income{', $tvCss);
+        $this->assertStringContainsString('.tv-fin-balance-tile-expense{', $tvCss);
+        $this->assertStringContainsString('.tv-fin-balance-head-row{', $tvCss);
+        $this->assertStringNotContainsString('.tv-fin-balance-note{', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-fin-balance-val-closing\{[^}]*font-size:calc\(66 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-fin-balance-val\{[^}]*font-size:calc\(56 \* var\(--tv-px\)\)/', $tvCss);
+        $this->assertMatchesRegularExpression('/\.tv-fin-balance-lbl\{[^}]*font-size:calc\(28 \* var\(--tv-px\)\)/', $tvCss);
+
         $tvJsPath = public_path('build/'.$manifest['resources/js/tv-player.js']['file']);
         $this->assertFileExists($tvJsPath);
         $tvJs = (string) file_get_contents($tvJsPath);
         $this->assertStringContainsString('tvClockTimezone', $tvJs);
         $this->assertStringContainsString('tv-clock-tz-wide', $tvJs);
+        $this->assertStringNotContainsString('tvClockSecond', $tvJs);
+        $this->assertStringContainsString('tv-fin-balance-shell', $tvJs);
+        $this->assertStringContainsString('tv-fin-balance-tile-income', $tvJs);
+        $this->assertStringContainsString('tv-fin-balance-tile-expense', $tvJs);
+        $this->assertStringNotContainsString('data-countup-idr', $tvJs);
+        $this->assertStringNotContainsString('tv-fin-balance-note', $tvJs);
+        $this->assertStringContainsString('tomorrow_times', $tvJs);
+        $this->assertStringNotContainsString('tv-prayer-row-passed', $tvJs);
         $this->assertStringNotContainsString('tvNextPrayerTimePill', $tvJs);
         $this->assertStringNotContainsString('tvLeftRotator', $tvJs);
         $this->assertStringNotContainsString('tvCashWidget', $tvJs);
@@ -694,5 +721,227 @@ class PublicDisplayAndRealtimeTest extends TestCase
         $this->assertStringContainsString('PRE_ADHAN_10S', $tvJs);
         $this->assertStringContainsString('Tes Bunyi Pra-Adzan (10 dtk)', $tvJs);
         $this->assertStringNotContainsString('Tes Bunyi Adzan (30 dtk)', $tvJs);
+    }
+
+    public function test_tv_player_ssr_renders_hijri_date_and_snapshot_etag_changes_after_maghrib_rollover(): void
+    {
+        config()->set('masjid.khgt.auto_sync_enabled', false);
+
+        $mosque = Mosque::factory()->create([
+            'is_active' => true,
+            'name' => "Masjid Ad-Da'wah Pepe Tegal",
+            'timezone' => 'Asia/Jakarta',
+            'calendar_policy' => 'khgt',
+        ]);
+
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        CalendarDay::query()->create([
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2027-01-02',
+            'hijri_date' => '24 Rajab 1448 H',
+            'hijri_day' => 24,
+            'hijri_month' => 7,
+            'hijri_month_name' => 'Rajab',
+            'hijri_year' => 1448,
+            'source' => 'khgt',
+            'source_payload' => ['source' => 'official_database'],
+            'verified_at' => now()->utc(),
+        ]);
+
+        CalendarDay::query()->create([
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2027-01-03',
+            'hijri_date' => '25 Rajab 1448 H',
+            'hijri_day' => 25,
+            'hijri_month' => 7,
+            'hijri_month_name' => 'Rajab',
+            'hijri_year' => 1448,
+            'source' => 'khgt',
+            'source_payload' => ['source' => 'official_database'],
+            'verified_at' => now()->utc(),
+        ]);
+
+        PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-02',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '03:58',
+            'subuh_time' => '04:08',
+            'syuruq_time' => '05:23',
+            'dhuha_time' => '05:50',
+            'dzuhur_time' => '11:44',
+            'ashar_time' => '15:11',
+            'maghrib_time' => '18:02',
+            'isya_time' => '19:18',
+            'subuh_at_utc' => CarbonImmutable::parse('2027-01-02 04:08:00', 'Asia/Jakarta')->utc(),
+            'dzuhur_at_utc' => CarbonImmutable::parse('2027-01-02 11:44:00', 'Asia/Jakarta')->utc(),
+            'ashar_at_utc' => CarbonImmutable::parse('2027-01-02 15:11:00', 'Asia/Jakarta')->utc(),
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-02 18:02:00', 'Asia/Jakarta')->utc(),
+            'isya_at_utc' => CarbonImmutable::parse('2027-01-02 19:18:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan2-ssr-test',
+            'fetched_at' => now()->utc(),
+            'verified_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        app(DisplaySnapshotService::class)->publish($mosque);
+
+        // Before Maghrib (18:01 WIB = 11:01 UTC): SSR renders 24 Rajab 1448 H
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 18:01:00', 'Asia/Jakarta'));
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="tvHijriDate" class="tv-hijri truncate font-bold">24 Rajab 1448 H</div>', false);
+
+        $beforeSnap = $this->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('calendar.hijri_date', '24 Rajab 1448 H')
+            ->assertJsonPath('calendar.hijri_date_after_maghrib', '25 Rajab 1448 H');
+        $etagBefore = (string) $beforeSnap->headers->get('ETag');
+        $this->assertNotSame('', $etagBefore);
+
+        // After Maghrib within the SAME UTC hour (18:03 WIB = 11:03 UTC): ETag MUST change (200 OK, not 304) and roll to 25 Rajab 1448 H
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 18:03:00', 'Asia/Jakarta'));
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="tvHijriDate" class="tv-hijri truncate font-bold">25 Rajab 1448 H</div>', false);
+
+        $afterSnap = $this->withHeader('If-None-Match', $etagBefore)
+            ->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('calendar.hijri_date', '25 Rajab 1448 H');
+        $this->assertNotSame($etagBefore, (string) $afterSnap->headers->get('ETag'));
+    }
+
+    public function test_snapshot_includes_tomorrow_prayer_times_and_updates_etag_when_tomorrow_schedule_changes(): void
+    {
+        config()->set('masjid.khgt.auto_sync_enabled', false);
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 17:45:00', 'Asia/Jakarta'));
+
+        $mosque = Mosque::factory()->create([
+            'is_active' => true,
+            'name' => "Masjid Ad-Da'wah Pepe Tegal",
+            'timezone' => 'Asia/Jakarta',
+        ]);
+
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+        ]));
+
+        PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-02',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '04:00',
+            'subuh_time' => '04:10',
+            'syuruq_time' => '05:25',
+            'dhuha_time' => '05:51',
+            'dzuhur_time' => '11:44',
+            'ashar_time' => '15:11',
+            'maghrib_time' => '18:02',
+            'isya_time' => '19:18',
+            'subuh_at_utc' => CarbonImmutable::parse('2027-01-02 04:10:00', 'Asia/Jakarta')->utc(),
+            'dzuhur_at_utc' => CarbonImmutable::parse('2027-01-02 11:44:00', 'Asia/Jakarta')->utc(),
+            'ashar_at_utc' => CarbonImmutable::parse('2027-01-02 15:11:00', 'Asia/Jakarta')->utc(),
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-02 18:02:00', 'Asia/Jakarta')->utc(),
+            'isya_at_utc' => CarbonImmutable::parse('2027-01-02 19:18:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan2-sched',
+            'fetched_at' => now()->utc(),
+            'verified_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $tomorrowV1 = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-03',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'source_version' => 1,
+            'imsak_time' => '04:01',
+            'subuh_time' => '04:11',
+            'syuruq_time' => '05:26',
+            'dhuha_time' => '05:52',
+            'dzuhur_time' => '11:45',
+            'ashar_time' => '15:12',
+            'maghrib_time' => '18:03',
+            'isya_time' => '19:19',
+            'subuh_at_utc' => CarbonImmutable::parse('2027-01-03 04:11:00', 'Asia/Jakarta')->utc(),
+            'dzuhur_at_utc' => CarbonImmutable::parse('2027-01-03 11:45:00', 'Asia/Jakarta')->utc(),
+            'ashar_at_utc' => CarbonImmutable::parse('2027-01-03 15:12:00', 'Asia/Jakarta')->utc(),
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-03 18:03:00', 'Asia/Jakarta')->utc(),
+            'isya_at_utc' => CarbonImmutable::parse('2027-01-03 19:19:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan3-sched-v1',
+            'fetched_at' => now()->utc(),
+            'verified_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        app(DisplaySnapshotService::class)->publish($mosque);
+
+        $snap1 = $this->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('prayer_schedule.times.subuh', '04:10')
+            ->assertJsonPath('prayer_schedule.tomorrow_local_date', '2027-01-03')
+            ->assertJsonPath('prayer_schedule.tomorrow_schedule_version', $tomorrowV1->id)
+            ->assertJsonPath('prayer_schedule.tomorrow_times.imsak', '04:01')
+            ->assertJsonPath('prayer_schedule.tomorrow_times.subuh', '04:11')
+            ->assertJsonPath('prayer_schedule.tomorrow_times.maghrib', '18:03');
+
+        $etag1 = (string) $snap1->headers->get('ETag');
+        $this->assertNotSame('', $etag1);
+
+        // Updating tomorrow's schedule busts ETag immediately even without republishing snapshot
+        $tomorrowV1->update(['is_current' => false]);
+        $tomorrowV2 = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-03',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'manual_override',
+            'source_version' => 2,
+            'imsak_time' => '04:02',
+            'subuh_time' => '04:12',
+            'syuruq_time' => '05:26',
+            'dhuha_time' => '05:52',
+            'dzuhur_time' => '11:45',
+            'ashar_time' => '15:12',
+            'maghrib_time' => '18:04',
+            'isya_time' => '19:20',
+            'subuh_at_utc' => CarbonImmutable::parse('2027-01-03 04:12:00', 'Asia/Jakarta')->utc(),
+            'dzuhur_at_utc' => CarbonImmutable::parse('2027-01-03 11:45:00', 'Asia/Jakarta')->utc(),
+            'ashar_at_utc' => CarbonImmutable::parse('2027-01-03 15:12:00', 'Asia/Jakarta')->utc(),
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-03 18:04:00', 'Asia/Jakarta')->utc(),
+            'isya_at_utc' => CarbonImmutable::parse('2027-01-03 19:20:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan3-sched-v2',
+            'fetched_at' => now()->utc(),
+            'verified_at' => now()->utc(),
+            'is_manual_override' => true,
+            'is_current' => true,
+        ]);
+
+        $snap2 = $this->withHeader('If-None-Match', $etag1)
+            ->getJson('/display/snapshot')
+            ->assertOk()
+            ->assertJsonPath('prayer_schedule.tomorrow_schedule_version', $tomorrowV2->id)
+            ->assertJsonPath('prayer_schedule.tomorrow_times.subuh', '04:12')
+            ->assertJsonPath('prayer_schedule.tomorrow_times.maghrib', '18:04');
+
+        $this->assertNotSame($etag1, (string) $snap2->headers->get('ETag'));
     }
 }

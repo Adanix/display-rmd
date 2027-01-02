@@ -24,7 +24,9 @@
             <h3>Integrasi KHGT</h3>
             <ul class="space-y-2 text-[15px]">
                 <li class="flex justify-between"><span>Jadwal Hari Ini</span><x-ui.badge :status="$health['khgt']['today_verified'] ? 'verified' : 'warning'" /></li>
-                <li class="flex justify-between"><span>Cakupan s.d.</span><strong class="tabular-nums">{{ $health['khgt']['coverage_until'] ?? '-' }}</strong></li>
+                <li class="flex justify-between"><span>Cakupan Jadwal s.d.</span><strong class="tabular-nums">{{ $health['khgt']['coverage_until'] ?? '-' }}</strong></li>
+                <li class="flex justify-between"><span>Kalender Hijriah</span><x-ui.badge :status="($health['khgt']['calendar_today_verified'] ?? false) ? 'verified' : 'warning'" :label="($health['khgt']['calendar_today_verified'] ?? false) ? 'KHGT Resmi' : 'Cadangan'" /></li>
+                <li class="flex justify-between"><span>Cakupan Hijriah s.d.</span><strong class="tabular-nums">{{ $health['khgt']['calendar_coverage_until'] ?? '-' }}</strong></li>
                 <li class="flex justify-between"><span>Koreksi Manual Aktif</span><strong class="tabular-nums">{{ $health['khgt']['active_overrides'] }}</strong></li>
                 <li class="flex justify-between"><span>Sukses Terakhir</span><span class="text-sm">{{ $health['khgt']['last_success_at']?->setTimezone($currentMosque->timezone)->format('d M H:i') ?? '-' }}</span></li>
             </ul>

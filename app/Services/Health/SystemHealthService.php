@@ -3,10 +3,12 @@
 namespace App\Services\Health;
 
 use App\Enums\DeviceStatus;
+use App\Models\CalendarDay;
 use App\Models\IntegrationSyncLog;
 use App\Models\Mosque;
 use App\Models\PrayerSchedule;
 use App\Models\TvDevice;
+use App\Services\Prayer\CalendarService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -16,6 +18,8 @@ use Throwable;
 
 class SystemHealthService
 {
+    public function __construct(private readonly CalendarService $calendarService) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -56,6 +60,8 @@ class SystemHealthService
         $lastFailedSync = null;
         $todayVerified = false;
         $coverageEnd = null;
+        $calendarTodayVerified = false;
+        $calendarCoverageEnd = null;
         $activeOverrides = 0;
         $deviceCounts = [
             'online' => 0,
@@ -84,7 +90,9 @@ class SystemHealthService
                 ->first();
 
             $tz = $mosque->prayerRule?->timezone ?: ($mosque->timezone ?: 'Asia/Jakarta');
-            $todayLocal = now($tz)->format('Y-m-d');
+            $localNow = now($tz);
+            $todayLocal = $localNow->format('Y-m-d');
+            $tomorrowLocal = $localNow->copy()->addDay()->format('Y-m-d');
 
             $todayVerified = PrayerSchedule::query()
                 ->forMosque($mosque->id)
@@ -97,6 +105,13 @@ class SystemHealthService
                 ->currentVerified()
                 ->whereDate('local_date', '>=', $todayLocal)
                 ->max('local_date');
+
+            $calendarTodayVerified = $this->calendarService->hasOfficialCoverage($mosque, $todayLocal, $tomorrowLocal);
+
+            $calendarCoverageEnd = CalendarDay::query()
+                ->forMosque($mosque->id)
+                ->whereDate('gregorian_date', '>=', $todayLocal)
+                ->max('gregorian_date');
 
             $activeOverrides = PrayerSchedule::query()
                 ->forMosque($mosque->id)
@@ -134,6 +149,9 @@ class SystemHealthService
         if ($dbHealthy && ! $todayVerified) {
             $issues[] = __('masjid.messages.stale_schedule');
         }
+        if ($dbHealthy && ! $calendarTodayVerified && ($mosque->prayerRule?->source ?? $mosque->calendar_policy ?? 'khgt') !== 'manual') {
+            $issues[] = 'Data kalender Hijriah resmi KHGT untuk hari ini/besok belum tersinkron; layar TV sementara memakai perhitungan cadangan.';
+        }
         if ($failedJobs > 0) {
             $issues[] = "Terdapat {$failedJobs} antrean pekerjaan gagal.";
         }
@@ -160,6 +178,8 @@ class SystemHealthService
                 'last_error_code' => $lastFailedSync?->error_code,
                 'today_verified' => $todayVerified,
                 'coverage_until' => $coverageEnd,
+                'calendar_today_verified' => $calendarTodayVerified,
+                'calendar_coverage_until' => $calendarCoverageEnd,
                 'active_overrides' => $activeOverrides,
             ],
             'devices' => $deviceCounts,

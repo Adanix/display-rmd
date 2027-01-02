@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Cache;
 
 class KhgtDailySyncService
 {
+    public function __construct(private readonly CalendarService $calendarService) {}
+
     public function isDueToday(Mosque $mosque, ?CarbonInterface $nowUtc = null, bool $ignoreAutoFlag = false): bool
     {
         if (! $ignoreAutoFlag && ! (bool) config('masjid.khgt.auto_sync_enabled', true)) {
@@ -48,22 +50,50 @@ class KhgtDailySyncService
             return false;
         }
 
-        $localDayStartUtc = $localNow->startOfDay()->utc();
-        $alreadySyncedToday = IntegrationSyncLog::query()
-            ->where('mosque_id', $mosque->id)
-            ->where('provider', 'khgt')
-            ->where('operation', 'schedules.range')
-            ->where('status', 'success')
-            ->where('completed_at', '>=', $localDayStartUtc)
-            ->exists();
-
-        if ($alreadySyncedToday) {
+        if ($this->isScheduleSyncedToday($mosque, $now) && $this->isCalendarReadyForToday($mosque, $now)) {
             $this->markSyncedToday($mosque, $now);
 
             return false;
         }
 
         return true;
+    }
+
+    public function isScheduleSyncedToday(Mosque $mosque, ?CarbonInterface $nowUtc = null): bool
+    {
+        $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : CarbonImmutable::now('UTC');
+        $localNow = $now->setTimezone($this->resolveTimezone($mosque));
+        $localDayStartUtc = $localNow->startOfDay()->utc();
+
+        return IntegrationSyncLog::query()
+            ->where('mosque_id', $mosque->id)
+            ->where('provider', 'khgt')
+            ->where('operation', 'schedules.range')
+            ->where('status', 'success')
+            ->where('completed_at', '>=', $localDayStartUtc)
+            ->exists();
+    }
+
+    public function isCalendarReadyForToday(Mosque $mosque, ?CarbonInterface $nowUtc = null): bool
+    {
+        $now = $nowUtc !== null ? CarbonImmutable::instance($nowUtc)->utc() : CarbonImmutable::now('UTC');
+        $localNow = $now->setTimezone($this->resolveTimezone($mosque));
+        $todayLocal = $localNow->format('Y-m-d');
+        $tomorrowLocal = $localNow->addDay()->format('Y-m-d');
+
+        if ($this->calendarService->hasOfficialCoverage($mosque, $todayLocal, $tomorrowLocal)) {
+            return true;
+        }
+
+        $localDayStartUtc = $localNow->startOfDay()->utc();
+
+        return IntegrationSyncLog::query()
+            ->where('mosque_id', $mosque->id)
+            ->where('provider', 'khgt')
+            ->where('operation', 'calendar.today')
+            ->where('status', 'success')
+            ->where('completed_at', '>=', $localDayStartUtc)
+            ->exists();
     }
 
     public function triggerAfterResponseIfDue(Mosque $mosque, ?CarbonInterface $nowUtc = null): bool

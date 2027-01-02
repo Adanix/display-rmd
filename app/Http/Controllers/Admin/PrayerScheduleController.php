@@ -67,18 +67,24 @@ class PrayerScheduleController extends Controller
 
         try {
             $result = $this->scheduleService->syncFromKhgt($mosque, days: min(366, max(1, $days)), actor: $user);
-            $this->dailySync->markSyncedToday($mosque);
         } catch (Throwable) {
             return back()->with('warning', __('masjid.messages.prayer_sync_failed'));
         }
 
+        $calendarOk = false;
         try {
-            $this->calendarService->syncTodayFromKhgt($mosque);
+            $calendarOk = $this->calendarService->syncTodayFromKhgt($mosque) !== null;
         } catch (Throwable $e) {
             Log::warning('Calendar sync failed after prayer schedule sync.', [
                 'mosque_id' => $mosque->id,
                 'error' => $e->getMessage(),
             ]);
+        }
+
+        if ($calendarOk) {
+            $this->dailySync->markSyncedToday($mosque);
+        } else {
+            $this->dailySync->markSyncFailed($mosque);
         }
 
         $this->snapshotService->publish($mosque, $user);

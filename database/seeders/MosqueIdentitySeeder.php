@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Mosque;
+use App\Models\PrayerRule;
 use Illuminate\Database\Seeder;
 
 /**
@@ -35,6 +36,16 @@ class MosqueIdentitySeeder extends Seeder
                 'calendar_policy' => $data['calendar_policy'],
                 'is_active' => $data['is_active'],
             ]
+        );
+
+        PrayerRule::query()->firstOrCreate(
+            ['mosque_id' => $mosque->id],
+            array_merge(PrayerRule::defaultAttributes(), [
+                'timezone' => $mosque->timezone,
+                'latitude' => $mosque->latitude ?? config('masjid.khgt.default_latitude'),
+                'longitude' => $mosque->longitude ?? config('masjid.khgt.default_longitude'),
+                'hijri_rollover_policy' => 'after_maghrib',
+            ])
         );
 
         $this->command?->info("Mosque identity ready: {$mosque->name} ({$mosque->id})");

@@ -772,15 +772,15 @@
 }
 
 .tv-clock {
-    font-size: calc(112 * var(--tv-px));
+    font-size: calc(144 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.08;
+    line-height: 1.04;
     letter-spacing: -0.025em;
     color: var(--color-ink-primary);
 }
 
 .tv-clock.tv-clock-tz-wide {
-    font-size: calc(100 * var(--tv-px));
+    font-size: calc(132 * var(--tv-px));
 }
 
 .tv-clock-colon {
@@ -788,19 +788,17 @@
     animation: tv-colon-blink 2s ease-in-out infinite;
 }
 
-.tv-clock-seconds {
-    font-size: calc(52 * var(--tv-px));
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    vertical-align: baseline;
-}
-
 .tv-clock-tz {
-    font-size: calc(54 * var(--tv-px));
+    font-size: calc(56 * var(--tv-px));
     font-weight: 800;
     letter-spacing: 0.01em;
     color: inherit;
     vertical-align: baseline;
+    margin-left: calc(12 * var(--tv-px));
+}
+
+.tv-clock.tv-clock-tz-wide .tv-clock-tz {
+    font-size: calc(50 * var(--tv-px));
     margin-left: calc(10 * var(--tv-px));
 }
 
@@ -927,10 +925,6 @@
     letter-spacing: -0.025em;
 }
 
-.tv-prayer-row-passed {
-    opacity: 0.68;
-}
-
 .tv-prayer-rows .tv-prayer-row-next,
 .tv-prayer-rows .tv-prayer-row-current {
     flex: 1.18 1 0%;
@@ -1032,7 +1026,7 @@
     justify-content: center;
     flex-wrap: nowrap;
     white-space: nowrap;
-    gap: calc(30 * var(--tv-px));
+    gap: calc(24 * var(--tv-px));
     font-size: calc(74 * var(--tv-px));
     font-weight: 800;
     line-height: 1.04;
@@ -1043,7 +1037,7 @@
 .tv-countdown-part {
     display: inline-flex;
     align-items: baseline;
-    gap: calc(14 * var(--tv-px));
+    gap: calc(10 * var(--tv-px));
 }
 
 .tv-countdown-num {
@@ -1054,21 +1048,21 @@
 }
 
 .tv-countdown-unit {
-    font-size: calc(48 * var(--tv-px));
-    font-weight: 600;
+    font-size: calc(54 * var(--tv-px));
+    font-weight: 700;
     line-height: 1.05;
-    letter-spacing: -0.01em;
-    color: var(--color-countdown-label);
+    letter-spacing: -0.015em;
+    color: var(--color-ink-primary);
 }
 
 .tv-countdown-card.tv-countdown-urgent .tv-countdown-digits {
     animation: tv-urgent-pulse 1.8s ease-in-out infinite;
-    color: var(--color-brand-primary);
+    color: var(--color-ink-primary);
 }
 
 .tv-countdown-card.tv-countdown-urgent .tv-countdown-num,
 .tv-countdown-card.tv-countdown-urgent .tv-countdown-unit {
-    color: var(--color-brand-primary);
+    color: var(--color-ink-primary);
 }
 
 /* ======================== COLUMN 2 (CENTER): MAIN PANEL (INFORMASI & POSTER 3:4) ======================== */
@@ -1653,7 +1647,7 @@
     white-space: nowrap;
 }
 
-/* Portrait Finance Balance & Finance Summary (stacked clean rows for 624x808) */
+/* Portrait Finance Balance (elder-friendly high-contrast cards) & Finance Summary */
 .tv-fin-stack {
     display: flex;
     flex: 1 1 0%;
@@ -1662,41 +1656,130 @@
     gap: calc(14 * var(--tv-px));
 }
 
+.tv-fin-balance-shell {
+    gap: calc(20 * var(--tv-px));
+}
+
+.tv-fin-balance-shell .tv-info-slide-title {
+    font-size: calc(36 * var(--tv-px));
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.tv-fin-balance-shell .tv-info-pill {
+    font-size: calc(23 * var(--tv-px));
+    font-weight: 800;
+    padding: calc(8 * var(--tv-px)) calc(20 * var(--tv-px));
+}
+
+.tv-fin-balance-stack {
+    gap: calc(20 * var(--tv-px));
+}
+
 .tv-fin-balance-tile {
     flex: 1 1 0%;
     min-height: 0;
-    border-radius: calc(18 * var(--tv-px));
-    padding: calc(18 * var(--tv-px)) calc(24 * var(--tv-px));
+    border-radius: calc(22 * var(--tv-px));
+    padding: calc(24 * var(--tv-px)) calc(28 * var(--tv-px));
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: calc(4 * var(--tv-px));
-    background-image: var(--cash-gradient);
+    gap: calc(12 * var(--tv-px));
+    background-color: rgba(255, 255, 255, 0.96);
+    border: calc(1.5 * var(--tv-px)) solid var(--color-divider);
     color: var(--color-ink-primary);
+    box-shadow: 0 6px 18px rgba(15, 53, 87, 0.08);
 }
 
 .tv-fin-balance-tile-closing {
-    flex: 1.25 1 0%;
+    flex: 1.28 1 0%;
+    background-color: var(--color-brand-primary);
     background-image: var(--accent-gradient);
+    border: calc(2 * var(--tv-px)) solid rgba(255, 255, 255, 0.42);
     color: #FFFFFF;
-    box-shadow: 0 8px 22px rgba(31, 109, 176, 0.22);
+    box-shadow: 0 10px 26px rgba(31, 109, 176, 0.24);
+}
+
+.tv-fin-balance-tile-income {
+    border-left: calc(8 * var(--tv-px)) solid var(--color-success-fg);
+}
+
+.tv-fin-balance-tile-expense {
+    border-left: calc(8 * var(--tv-px)) solid var(--color-danger-fg);
+}
+
+.tv-fin-balance-head-row {
+    display: flex;
+    align-items: center;
+    gap: calc(14 * var(--tv-px));
+}
+
+.tv-fin-balance-icon {
+    width: calc(44 * var(--tv-px));
+    height: calc(44 * var(--tv-px));
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tv-fin-balance-icon svg {
+    width: calc(26 * var(--tv-px));
+    height: calc(26 * var(--tv-px));
+    display: block;
+}
+
+.tv-fin-balance-icon-closing {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+}
+
+.tv-fin-balance-icon-income {
+    background-color: rgba(13, 122, 77, 0.14);
+    color: var(--color-success-fg);
+}
+
+.tv-fin-balance-icon-expense {
+    background-color: rgba(184, 41, 37, 0.13);
+    color: var(--color-danger-fg);
 }
 
 .tv-fin-balance-lbl {
-    font-size: calc(20 * var(--tv-px));
-    font-weight: 700;
-    color: var(--color-brand-accent);
+    font-size: calc(28 * var(--tv-px));
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--color-ink-primary);
 }
 
 .tv-fin-balance-tile-closing .tv-fin-balance-lbl {
-    color: rgba(255, 255, 255, 0.9);
+    font-size: calc(30 * var(--tv-px));
+    color: #FFFFFF;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
 }
 
 .tv-fin-balance-val {
-    font-size: calc(46 * var(--tv-px));
+    font-size: calc(56 * var(--tv-px));
     font-weight: 800;
-    line-height: 1.1;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tv-fin-balance-val-closing {
+    font-size: calc(66 * var(--tv-px));
+    color: #FFFFFF;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+
+.tv-fin-balance-val.tv-fin-balance-val-compact {
+    font-size: calc(46 * var(--tv-px));
+}
+
+.tv-fin-balance-val-closing.tv-fin-balance-val-compact {
+    font-size: calc(54 * var(--tv-px));
 }
 
 .tv-fin-balance-val-income {
@@ -1705,13 +1788,6 @@
 
 .tv-fin-balance-val-expense {
     color: var(--color-danger-fg);
-}
-
-.tv-fin-balance-note {
-    font-size: calc(17 * var(--tv-px));
-    font-weight: 500;
-    color: var(--color-ink-secondary);
-    line-height: 1.35;
 }
 
 .tv-fin-ledger-group {
@@ -1980,12 +2056,16 @@
         margin-left: calc(14 * var(--tv-px));
     }
 
+    .tv-fin-balance-head-row > * + * {
+        margin-left: calc(14 * var(--tv-px));
+    }
+
     .tv-countdown-digits > * + * {
-        margin-left: calc(30 * var(--tv-px));
+        margin-left: calc(24 * var(--tv-px));
     }
 
     .tv-countdown-part > * + * {
-        margin-left: calc(14 * var(--tv-px));
+        margin-left: calc(10 * var(--tv-px));
     }
 
     .tv-slide-dots > * + * {

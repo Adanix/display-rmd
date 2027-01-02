@@ -511,4 +511,303 @@ class PrayerModeResolverTest extends TestCase
         $dim = $resolver->resolve($mosque, $rule, $fridayDay, $nextDay, $fridayWithoutTimes, CarbonImmutable::parse('2026-12-18 12:05:00', 'Asia/Jakarta')->utc());
         $this->assertSame(PrayerDisplayState::JumuahDim->value, $dim['state']);
     }
+
+    public function test_sync_today_from_khgt_fetches_previous_year_in_early_january_when_current_year_starts_later(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-02 10:00:00', 'Asia/Jakarta'));
+        config()->set('masjid.khgt.max_retries', 1);
+
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        $todayCalls = 0;
+        Http::fake(function (HttpClientRequest $request) use (&$todayCalls) {
+            if (str_ends_with($request->url(), '/api/calendar/2026')) {
+                return Http::response([
+                    'success' => true,
+                    'data' => [
+                        [
+                            'hijri_month' => 'Rajab',
+                            'hijri_month_name' => 'Rajab',
+                            'hijri_year' => 1448,
+                            'calendar_mode' => 'khgt_default',
+                            'source' => 'official_database',
+                            'days' => [
+                                ['gregorian_date' => 1, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 23, 'pasaran' => 'Pon'],
+                                ['gregorian_date' => 2, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 24, 'pasaran' => 'Wage'],
+                                ['gregorian_date' => 3, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 25, 'pasaran' => 'Kliwon'],
+                                ['gregorian_date' => 8, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 30, 'pasaran' => 'Kliwon'],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            if (str_ends_with($request->url(), '/api/calendar/2027')) {
+                return Http::response([
+                    'success' => true,
+                    'data' => [
+                        [
+                            'hijri_month' => 'Syaban',
+                            'hijri_month_name' => 'Syaban',
+                            'hijri_year' => 1448,
+                            'calendar_mode' => 'khgt_default',
+                            'source' => 'official_database',
+                            'days' => [
+                                ['gregorian_date' => 9, 'gregorian_month' => 0, 'gregorian_year' => 2027, 'hijri_date' => 1, 'pasaran' => 'Legi'],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            if (str_contains($request->url(), '/api/calendar/today')) {
+                $todayCalls++;
+
+                return Http::response(['success' => false, 'message' => 'Data untuk tanggal tersebut tidak tersedia'], 404);
+            }
+
+            return Http::response(['success' => false], 404);
+        });
+
+        $service = app(CalendarService::class);
+        $mosque->load('prayerRule');
+
+        $syncedToday = $service->syncTodayFromKhgt($mosque);
+        $this->assertNotNull($syncedToday);
+        $this->assertSame('24 Rajab 1448 H', $syncedToday->hijri_date);
+        $this->assertSame(0, $todayCalls);
+
+        $schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-01-02',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '03:58',
+            'subuh_time' => '04:08',
+            'syuruq_time' => '05:23',
+            'dhuha_time' => '05:50',
+            'dzuhur_time' => '11:44',
+            'ashar_time' => '15:11',
+            'maghrib_time' => '18:02',
+            'isya_time' => '19:18',
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-01-02 18:02:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jan2-2027',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $before = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-01-02 17:59:59', 'Asia/Jakarta')->utc(), $schedule);
+        $this->assertSame('24 Rajab 1448 H', $before['hijri_date']);
+        $this->assertSame('25 Rajab 1448 H', $before['hijri_date_after_maghrib']);
+
+        $after = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-01-02 18:02:00', 'Asia/Jakarta')->utc(), $schedule);
+        $this->assertSame('25 Rajab 1448 H', $after['hijri_date']);
+    }
+
+    public function test_sync_today_from_khgt_covers_late_december_and_next_year_transition(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-12-28 10:00:00', 'Asia/Jakarta'));
+        config()->set('masjid.khgt.max_retries', 1);
+
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        Http::fake([
+            '*/api/calendar/2027' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'hijri_month' => 'Rajab',
+                        'hijri_month_name' => 'Rajab',
+                        'hijri_year' => 1449,
+                        'calendar_mode' => 'khgt_default',
+                        'source' => 'official_database',
+                        'days' => [
+                            ['gregorian_date' => 28, 'gregorian_month' => 11, 'gregorian_year' => 2027, 'hijri_date' => 30, 'pasaran' => 'Wage'],
+                        ],
+                    ],
+                ],
+            ], 200),
+            '*/api/calendar/2028' => Http::response([
+                'success' => true,
+                'data' => [
+                    [
+                        'hijri_month' => 'Syaban',
+                        'hijri_month_name' => 'Syaban',
+                        'hijri_year' => 1449,
+                        'calendar_mode' => 'khgt_default',
+                        'source' => 'official_database',
+                        'days' => [
+                            ['gregorian_date' => 29, 'gregorian_month' => 11, 'gregorian_year' => 2027, 'hijri_date' => 1, 'pasaran' => 'Kliwon'],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $service = app(CalendarService::class);
+        $mosque->load('prayerRule');
+
+        $synced = $service->syncTodayFromKhgt($mosque);
+        $this->assertNotNull($synced);
+        $this->assertSame('30 Rajab 1449 H', $synced->hijri_date);
+
+        $dec28Schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-12-28',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '03:56',
+            'subuh_time' => '04:06',
+            'syuruq_time' => '05:21',
+            'dhuha_time' => '05:48',
+            'dzuhur_time' => '11:42',
+            'ashar_time' => '15:09',
+            'maghrib_time' => '18:00',
+            'isya_time' => '19:16',
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-12-28 18:00:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'dec28-2027',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $before = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-12-28 17:59:00', 'Asia/Jakarta')->utc(), $dec28Schedule);
+        $this->assertSame('30 Rajab 1449 H', $before['hijri_date']);
+        $this->assertSame('1 Syaban 1449 H', $before['hijri_date_after_maghrib']);
+
+        $after = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-12-28 18:01:00', 'Asia/Jakarta')->utc(), $dec28Schedule);
+        $this->assertSame('1 Syaban 1449 H', $after['hijri_date']);
+    }
+
+    public function test_calendar_rolls_hijri_year_after_maghrib_and_handles_leap_year_advancement(): void
+    {
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        $service = app(CalendarService::class);
+        $service->persistAnnualPayload($mosque, [
+            'success' => true,
+            'data' => [
+                [
+                    'hijri_month' => 'Zulhijah',
+                    'hijri_month_name' => 'Zulhijah',
+                    'hijri_year' => 1448,
+                    'days' => [
+                        ['gregorian_date' => 5, 'gregorian_month' => 5, 'gregorian_year' => 2027, 'hijri_date' => 30, 'pasaran' => 'Wage'],
+                    ],
+                ],
+                [
+                    'hijri_month' => 'Muharam',
+                    'hijri_month_name' => 'Muharam',
+                    'hijri_year' => 1449,
+                    'days' => [
+                        ['gregorian_date' => 6, 'gregorian_month' => 5, 'gregorian_year' => 2027, 'hijri_date' => 1, 'pasaran' => 'Kliwon'],
+                        ['gregorian_date' => 7, 'gregorian_month' => 5, 'gregorian_year' => 2027, 'hijri_date' => 2, 'pasaran' => 'Legi'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $jun5Schedule = PrayerSchedule::query()->create([
+            'mosque_id' => $mosque->id,
+            'local_date' => '2027-06-05',
+            'timezone' => 'Asia/Jakarta',
+            'source' => 'khgt',
+            'imsak_time' => '04:15',
+            'subuh_time' => '04:25',
+            'syuruq_time' => '05:45',
+            'dhuha_time' => '06:10',
+            'dzuhur_time' => '11:40',
+            'ashar_time' => '15:00',
+            'maghrib_time' => '17:35',
+            'isya_time' => '18:50',
+            'maghrib_at_utc' => CarbonImmutable::parse('2027-06-05 17:35:00', 'Asia/Jakarta')->utc(),
+            'verification_status' => 'verified',
+            'raw_payload' => [],
+            'checksum' => 'jun5-2027',
+            'fetched_at' => now()->utc(),
+            'is_current' => true,
+        ]);
+
+        $mosque->load('prayerRule');
+
+        $beforeMaghrib = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-06-05 17:34:00', 'Asia/Jakarta')->utc(), $jun5Schedule);
+        $this->assertSame('30 Zulhijah 1448 H', $beforeMaghrib['hijri_date']);
+
+        $afterMaghrib = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-06-05 17:35:00', 'Asia/Jakarta')->utc(), $jun5Schedule);
+        $this->assertSame('1 Muharam 1449 H', $afterMaghrib['hijri_date']);
+
+        $nextMorning = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2027-06-06 00:05:00', 'Asia/Jakarta')->utc(), null);
+        $this->assertSame('1 Muharam 1449 H', $nextMorning['hijri_date']);
+        $this->assertSame('2 Muharam 1449 H', $nextMorning['hijri_date_after_maghrib']);
+
+        // Leap year tabular advancement test: 1450 H is a leap year ((11*1450+14)%30 = 4 < 11 -> Zulhijah has 30 days)
+        CalendarDay::query()->create([
+            'mosque_id' => $mosque->id,
+            'gregorian_date' => '2029-05-12',
+            'hijri_date' => '29 Zulhijah 1450 H',
+            'hijri_day' => 29,
+            'hijri_month' => 12,
+            'hijri_month_name' => 'Zulhijah',
+            'hijri_year' => 1450,
+            'source' => 'khgt',
+            'source_payload' => ['source' => 'official_database'],
+            'verified_at' => now()->utc(),
+        ]);
+
+        $leapDay30 = $service->resolveForDisplay($mosque, CarbonImmutable::parse('2029-05-13 10:00:00', 'Asia/Jakarta')->utc(), null);
+        $this->assertSame('30 Zulhijah 1450 H', $leapDay30['hijri_date']);
+        $this->assertSame('1 Muharam 1451 H', $leapDay30['hijri_date_after_maghrib']);
+    }
+
+    public function test_calendar_falls_back_cleanly_when_calendar_days_table_is_empty_and_still_rolls_after_maghrib(): void
+    {
+        $mosque = Mosque::factory()->create(['timezone' => 'Asia/Jakarta', 'calendar_policy' => 'khgt']);
+        PrayerRule::query()->create(array_merge(PrayerRule::defaultAttributes(), [
+            'mosque_id' => $mosque->id,
+            'timezone' => 'Asia/Jakarta',
+            'hijri_rollover_policy' => 'after_maghrib',
+        ]));
+
+        $service = app(CalendarService::class);
+        $mosque->load('prayerRule');
+
+        $beforeFallbackMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2027-01-02 15:00:00', 'Asia/Jakarta')->utc(),
+            null,
+        );
+
+        $this->assertNotNull($beforeFallbackMaghrib['hijri_date']);
+        $this->assertStringEndsWith(' H', $beforeFallbackMaghrib['hijri_date']);
+        $this->assertStringStartsWith('fallback_', $beforeFallbackMaghrib['calendar_source']);
+        $this->assertNull($beforeFallbackMaghrib['verified_at']);
+        $this->assertNotNull($beforeFallbackMaghrib['maghrib_at_utc']);
+        $this->assertNotSame($beforeFallbackMaghrib['hijri_date_before_maghrib'], $beforeFallbackMaghrib['hijri_date_after_maghrib']);
+
+        $afterFallbackMaghrib = $service->resolveForDisplay(
+            $mosque,
+            CarbonImmutable::parse('2027-01-02 18:05:00', 'Asia/Jakarta')->utc(),
+            null,
+        );
+
+        $this->assertSame($beforeFallbackMaghrib['hijri_date_after_maghrib'], $afterFallbackMaghrib['hijri_date']);
+    }
 }

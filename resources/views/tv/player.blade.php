@@ -63,6 +63,8 @@
         ? 'tv-mosque-name-xs'
         : ($mosqueNameLength > 18 ? 'tv-mosque-name-compact' : '');
     $mosqueNameLines = $formatMosqueNameLines($mosqueNameClean);
+    $rawInitialHijri = (string) ($initialSnapshot['calendar']['hijri_date'] ?? '');
+    $initialHijriDate = trim((string) preg_replace('/\s{2,}/', ' ', (string) preg_replace('/\s*\bKHGT\b\s*/i', ' ', $rawInitialHijri)));
 @endphp
 
 @section('title', $mosque->name.' — Layar Informasi Masjid')
@@ -111,14 +113,14 @@
                     <div class="tv-clock-block text-center">
                         <div class="tv-date-stack flex flex-col items-center">
                             <div id="tvGregorianDate" class="tv-date truncate font-bold"></div>
-                            <div class="tv-hijri-pill inline-flex max-w-full items-center justify-center">
+                            <div id="tvHijriPill" class="tv-hijri-pill inline-flex max-w-full items-center justify-center">
                                 <svg class="tv-hijri-icon shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                     <path d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646Z"/>
                                 </svg>
-                                <div id="tvHijriDate" class="tv-hijri truncate font-bold"></div>
+                                <div id="tvHijriDate" class="tv-hijri truncate font-bold">{{ $initialHijriDate }}</div>
                             </div>
                         </div>
-                        <div id="tvClock" class="{{ trim('tv-clock whitespace-nowrap font-extrabold tabular-nums '.(strlen($clockTimezoneAbbr) >= 4 ? 'tv-clock-tz-wide' : '')) }}" aria-live="off"><span id="tvClockHour">--</span><span class="tv-clock-colon" aria-hidden="true">:</span><span id="tvClockMinute">--</span><span id="tvClockSecond" class="tv-clock-seconds">:--</span><span id="tvClockTimezone" class="tv-clock-tz">{{ $clockTimezoneAbbr }}</span></div>
+                        <div id="tvClock" class="{{ trim('tv-clock whitespace-nowrap font-extrabold tabular-nums '.(strlen($clockTimezoneAbbr) >= 4 ? 'tv-clock-tz-wide' : '')) }}" aria-live="off"><span id="tvClockHour">--</span><span class="tv-clock-colon" aria-hidden="true">:</span><span id="tvClockMinute">--</span><span id="tvClockTimezone" class="tv-clock-tz">{{ $clockTimezoneAbbr }}</span></div>
                     </div>
 
                     <div id="tvCountdownCard" class="tv-countdown-card relative flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden text-center">

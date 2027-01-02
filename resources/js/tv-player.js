@@ -220,11 +220,191 @@ function normalizeIndonesianWeekday(formatted, localeTag) {
     return String(formatted ?? '');
 }
 
+const HIJRI_MONTH_NAMES_ID = {
+    1: 'Muharam',
+    2: 'Safar',
+    3: 'Rabiul Awal',
+    4: 'Rabiul Akhir',
+    5: 'Jumadil Awal',
+    6: 'Jumadil Akhir',
+    7: 'Rajab',
+    8: 'Syaban',
+    9: 'Ramadhan',
+    10: 'Syawal',
+    11: 'Zulkaidah',
+    12: 'Zulhijah',
+};
+
 function sanitizeHijriDateText(raw) {
     return String(raw ?? '')
         .replace(/\s*\bKHGT\b\s*/gi, ' ')
         .replace(/\s{2,}/g, ' ')
         .trim();
+}
+
+function diffIsoDays(fromIso, toIso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fromIso || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(toIso || ''))) {
+        return NaN;
+    }
+    const [fy, fm, fd] = String(fromIso).split('-').map(Number);
+    const [ty, tm, td] = String(toIso).split('-').map(Number);
+    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+}
+
+function addIsoDays(isoDate, days) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) {
+        return String(isoDate || '');
+    }
+    const [y, m, d] = String(isoDate).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days, 12, 0, 0));
+    return dt.toISOString().slice(0, 10);
+}
+
+function gregorianIsoToTabularHijri(isoDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) {
+        return '';
+    }
+    const [gYear, gMonth, gDay] = String(isoDate).split('-').map(Number);
+    const a = Math.floor((14 - gMonth) / 12);
+    const y = gYear + 4800 - a;
+    const m = gMonth + 12 * a - 3;
+    const jd = gDay
+        + Math.floor((153 * m + 2) / 5)
+        + 365 * y
+        + Math.floor(y / 4)
+        - Math.floor(y / 100)
+        + Math.floor(y / 400)
+        - 32045;
+
+    let l = jd - 1948440 + 10632;
+    const n = Math.floor((l - 1) / 10631);
+    l = l - 10631 * n + 354;
+    const j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719)
+        + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+    l = l
+        - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50)
+        - Math.floor(j / 16) * Math.floor((15238 * j) / 43)
+        + 29;
+    const hMonth = Math.floor((24 * l) / 709);
+    const hDay = l - Math.floor((709 * hMonth) / 24);
+    const hYear = 30 * n + j - 30;
+    const monthName = HIJRI_MONTH_NAMES_ID[hMonth] || 'Muharam';
+    return `${hDay} ${monthName} ${hYear} H`;
+}
+
+function formatClientFallbackHijri(isoDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) {
+        return '';
+    }
+    try {
+        const [y, m, d] = String(isoDate).split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const parts = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
+            timeZone: 'UTC',
+            day: 'numeric',
+            month: 'numeric',
+            year: 'numeric',
+        }).formatToParts(dt);
+        const hDay = Number(parts.find((p) => p.type === 'day')?.value);
+        const hMonth = Number(parts.find((p) => p.type === 'month')?.value);
+        const hYear = Number(parts.find((p) => p.type === 'year')?.value);
+        const monthName = HIJRI_MONTH_NAMES_ID[hMonth];
+        if (Number.isInteger(hDay) && hDay >= 1 && hDay <= 30 && monthName && Number.isInteger(hYear) && hYear >= 1300) {
+            return `${hDay} ${monthName} ${hYear} H`;
+        }
+    } catch {
+        // Fallback to pure-JS tabular Hijri below
+    }
+    return gregorianIsoToTabularHijri(isoDate);
+}
+
+function resolveClientHijriDate(snap, nowMs, tz) {
+    const cal = snap?.calendar || {};
+    const policy = cal.hijri_rollover_policy || 'after_maghrib';
+    const localIsoToday = getLocalIsoDate(nowMs, tz);
+    const calGregorian = String(cal.gregorian_date || '');
+    const dayDiff = calGregorian ? diffIsoDays(calGregorian, localIsoToday) : 0;
+
+    const maghribIso = cal.maghrib_at_utc || snap?.prayer_schedule?.utc_obligatory?.maghrib || null;
+    const maghribMs = maghribIso ? Date.parse(maghribIso) : NaN;
+    const maghribFallbackMin = parseTimeMinutes(snap?.prayer_schedule?.times?.maghrib, 18 * 60);
+    const nowLocalMin = getLocalMinutesOfDay(nowMs, tz);
+
+    const isPastMaghribSameDay = !Number.isNaN(maghribMs)
+        ? nowMs >= maghribMs
+        : nowLocalMin >= maghribFallbackMin;
+    const isPastMaghribAnyDay = dayDiff === 0
+        ? isPastMaghribSameDay
+        : nowLocalMin >= maghribFallbackMin;
+
+    let resolved = '';
+
+    if (policy === 'after_maghrib') {
+        if (calGregorian && dayDiff === 0) {
+            resolved = isPastMaghribSameDay
+                ? (cal.hijri_date_after_maghrib || cal.hijri_date || '')
+                : (cal.hijri_date_before_maghrib || cal.hijri_date || '');
+        } else if (calGregorian && dayDiff === 1 && !isPastMaghribAnyDay) {
+            resolved = cal.hijri_date_after_maghrib || cal.hijri_date || '';
+        } else if (!calGregorian) {
+            resolved = isPastMaghribSameDay
+                ? (cal.hijri_date_after_maghrib || cal.hijri_date || '')
+                : (cal.hijri_date_before_maghrib || cal.hijri_date || '');
+        }
+    } else if (!calGregorian || dayDiff === 0) {
+        resolved = cal.hijri_date || cal.hijri_date_before_maghrib || '';
+    }
+
+    const cleaned = sanitizeHijriDateText(resolved);
+    if (cleaned !== '') {
+        return cleaned;
+    }
+
+    const targetIso = (policy === 'after_maghrib' && isPastMaghribAnyDay)
+        ? addIsoDays(localIsoToday, 1)
+        : localIsoToday;
+
+    return formatClientFallbackHijri(targetIso);
+}
+
+const OBLIGATORY_PRAYER_KEYS = new Set(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+
+function resolvePrayerRowDisplayTime(key, snap, nowMs, tz, nowLocalMin) {
+    const schedule = snap?.prayer_schedule || {};
+    const verified = schedule.verification_status === 'verified';
+    const todayTimes = schedule.times || {};
+    const tomorrowTimes = schedule.tomorrow_times || {};
+
+    if (!verified) {
+        return '--:--';
+    }
+
+    const scheduleLocalDate = String(schedule.local_date || '');
+    const localIsoToday = getLocalIsoDate(nowMs, tz);
+    const isNextLocalDay = Boolean(scheduleLocalDate && localIsoToday !== scheduleLocalDate);
+
+    let hasStartedToday = isNextLocalDay;
+    if (!hasStartedToday) {
+        if (OBLIGATORY_PRAYER_KEYS.has(key)) {
+            const prayerIso = schedule.utc_obligatory?.[key];
+            const prayerAtMs = prayerIso ? Date.parse(prayerIso) : NaN;
+            if (!Number.isNaN(prayerAtMs)) {
+                hasStartedToday = nowMs >= prayerAtMs;
+            } else {
+                const refMin = parseTimeMinutes(todayTimes[key], null);
+                hasStartedToday = refMin !== null && nowLocalMin >= refMin;
+            }
+        } else {
+            const refMin = parseTimeMinutes(todayTimes[key], null);
+            hasStartedToday = refMin !== null && nowLocalMin >= refMin;
+        }
+    }
+
+    if (hasStartedToday && tomorrowTimes[key]) {
+        return tomorrowTimes[key];
+    }
+
+    return todayTimes[key] || '--:--';
 }
 
 function formatDayDateForLocale(isoDate, localeTag) {
@@ -327,7 +507,7 @@ async function initTvPlayer() {
     };
 
     if (!isPreviewMode) {
-        await saveSnapshot(snapshot);
+        saveSnapshot(snapshot).catch(() => { });
     }
 
     const client = new SnapshotClient({
@@ -344,7 +524,7 @@ async function initTvPlayer() {
     let lastSkipNonce = Number(snapshot.display_settings?.skip_nonce ?? 0);
     let lastChecksum = String(snapshot.checksum ?? '');
     let lastEmergencyKey = snapshot.emergency_override ? `${snapshot.emergency_override.id}` : '';
-    let lastLocalDate = String(snapshot.prayer_schedule?.local_date ?? '');
+    let lastLocalDate = String(snapshot.calendar?.gregorian_date || snapshot.prayer_schedule?.local_date || '');
     let lastDebugPlaylistSig = isDebugMode
         ? JSON.stringify((snapshot.playlist || []).map((s) => `${s.slide_key}:${s.debug_hidden ? 1 : 0}`))
         : '';
@@ -384,9 +564,9 @@ async function initTvPlayer() {
         clock: document.getElementById('tvClock'),
         clockHour: document.getElementById('tvClockHour'),
         clockMinute: document.getElementById('tvClockMinute'),
-        clockSecond: document.getElementById('tvClockSecond'),
         clockTimezone: document.getElementById('tvClockTimezone'),
         gregorianDate: document.getElementById('tvGregorianDate'),
+        hijriPill: document.getElementById('tvHijriPill'),
         hijriDate: document.getElementById('tvHijriDate'),
         quoteBlock: document.getElementById('tvQuoteBlock'),
         quoteStage: document.getElementById('tvQuoteStage'),
@@ -929,13 +1109,10 @@ async function initTvPlayer() {
     }
 
     function renderPrayerRows(resolvedState) {
-        const times = snapshot.prayer_schedule?.times || {};
-        const utcObligatory = snapshot.prayer_schedule?.utc_obligatory || {};
         const verified = snapshot.prayer_schedule?.verification_status === 'verified';
         const nowMs = clock.nowMs();
         const tz = snapshot.calendar?.timezone || 'Asia/Jakarta';
         const nowLocalMin = getLocalMinutesOfDay(nowMs, tz);
-        const obligatoryKeys = new Set(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
 
         let activeRowIndex = -1;
 
@@ -946,25 +1123,19 @@ async function initTvPlayer() {
             const statusEl = document.querySelector(`[data-prayer-status="${key}"]`);
             if (!row || !timeEl) return;
 
-            timeEl.textContent = verified && times[key] ? times[key] : '--:--';
+            timeEl.textContent = resolvePrayerRowDisplayTime(key, snapshot, nowMs, tz, nowLocalMin);
             row.classList.remove('tv-prayer-row-before-active');
 
-            if (!obligatoryKeys.has(key)) {
-                const refMin = verified ? parseTimeMinutes(times[key], null) : null;
-                const refPassed = refMin !== null && refMin <= nowLocalMin;
-                row.classList.toggle('tv-prayer-row-passed', refPassed);
+            if (!OBLIGATORY_PRAYER_KEYS.has(key)) {
                 row.classList.remove('tv-prayer-row-current', 'tv-prayer-row-next');
                 return;
             }
 
             const isCurrent = resolvedState.activePrayer === key && resolvedState.mode !== 'NORMAL';
             const isNext = !isCurrent && resolvedState.nextPrayer === key;
-            const prayerAtMs = utcObligatory[key] ? Date.parse(utcObligatory[key]) : NaN;
-            const isPassed = verified && !isCurrent && !isNext && !Number.isNaN(prayerAtMs) && prayerAtMs <= nowMs;
 
             row.classList.toggle('tv-prayer-row-current', isCurrent);
             row.classList.toggle('tv-prayer-row-next', isNext);
-            row.classList.toggle('tv-prayer-row-passed', isPassed);
 
             if (isCurrent || isNext) {
                 activeRowIndex = idx;
@@ -981,8 +1152,6 @@ async function initTvPlayer() {
                     badgeEl.textContent = tvLabel('current_badge');
                 } else if (isNext) {
                     badgeEl.textContent = tvLabel('next_badge');
-                } else if (isPassed) {
-                    badgeEl.textContent = tvLabel('passed_badge');
                 } else {
                     badgeEl.textContent = tvLabel('schedule_badge');
                 }
@@ -1159,7 +1328,7 @@ async function initTvPlayer() {
             `;
         }
 
-        // SLIDE: Rekap Saldo (Portrait Stacked Tiles)
+        // SLIDE: Rekap Saldo (Elder-Friendly High-Contrast Stacked Cards)
         if (slide.type === 'finance_balance') {
             const primary = d.primary || null;
             if (!primary) return renderFallbackArchHero();
@@ -1167,30 +1336,57 @@ async function initTvPlayer() {
             const badgeText = primary.is_current_month
                 ? `${tvLabel('current_month_badge')} · ${periodLabel}`
                 : periodLabel;
+            const closingText = String(primary.formatted_closing_balance || 'Rp 0');
+            const incomeText = String(primary.formatted_income || 'Rp 0');
+            const expenseText = String(primary.formatted_expense || 'Rp 0');
+            const closingCompactClass = closingText.length >= 15 ? ' tv-fin-balance-val-compact' : '';
+            const incomeCompactClass = incomeText.length >= 15 ? ' tv-fin-balance-val-compact' : '';
+            const expenseCompactClass = expenseText.length >= 15 ? ' tv-fin-balance-val-compact' : '';
 
             return `
-                <div class="tv-info-shell">
+                <div class="tv-info-shell tv-fin-balance-shell">
                     <div class="tv-info-head">
                         <h3 class="tv-info-slide-title">${escapeHtml(slide.title)}</h3>
                         <span class="tv-info-pill">${escapeHtml(badgeText)}</span>
                     </div>
 
-                    <div class="tv-fin-stack">
+                    <div class="tv-fin-stack tv-fin-balance-stack">
                         <div class="tv-fin-balance-tile tv-fin-balance-tile-closing">
-                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('closing_balance'))}</div>
-                            <div class="tv-fin-balance-val" data-countup-idr="${escapeHtml(primary.closing_balance || '0')}">${escapeHtml(primary.formatted_closing_balance || 'Rp 0')}</div>
+                            <div class="tv-fin-balance-head-row">
+                                <span class="tv-fin-balance-icon tv-fin-balance-icon-closing" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+                                        <path d="M16 12h4"/>
+                                        <circle cx="16.5" cy="12" r="0.8" fill="currentColor" stroke="none"/>
+                                    </svg>
+                                </span>
+                                <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('closing_balance'))}</div>
+                            </div>
+                            <div class="tv-fin-balance-val tv-fin-balance-val-closing${closingCompactClass}">${escapeHtml(closingText)}</div>
                         </div>
-                        <div class="tv-fin-balance-tile">
-                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_income_label'))} · ${escapeHtml(periodLabel)}</div>
-                            <div class="tv-fin-balance-val tv-fin-balance-val-income" data-countup-idr="${escapeHtml(primary.total_income || '0')}">${escapeHtml(primary.formatted_income || 'Rp 0')}</div>
+                        <div class="tv-fin-balance-tile tv-fin-balance-tile-income">
+                            <div class="tv-fin-balance-head-row">
+                                <span class="tv-fin-balance-icon tv-fin-balance-icon-income" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 5v14M5 12h14"/>
+                                    </svg>
+                                </span>
+                                <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_income_label'))}</div>
+                            </div>
+                            <div class="tv-fin-balance-val tv-fin-balance-val-income${incomeCompactClass}">${escapeHtml(incomeText)}</div>
                         </div>
-                        <div class="tv-fin-balance-tile">
-                            <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_expense_label'))} · ${escapeHtml(periodLabel)}</div>
-                            <div class="tv-fin-balance-val tv-fin-balance-val-expense" data-countup-idr="${escapeHtml(primary.total_expense || '0')}">${escapeHtml(primary.formatted_expense || 'Rp 0')}</div>
+                        <div class="tv-fin-balance-tile tv-fin-balance-tile-expense">
+                            <div class="tv-fin-balance-head-row">
+                                <span class="tv-fin-balance-icon tv-fin-balance-icon-expense" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M5 12h14"/>
+                                    </svg>
+                                </span>
+                                <div class="tv-fin-balance-lbl">${escapeHtml(tvLabel('total_expense_label'))}</div>
+                            </div>
+                            <div class="tv-fin-balance-val tv-fin-balance-val-expense${expenseCompactClass}">${escapeHtml(expenseText)}</div>
                         </div>
                     </div>
-
-                    ${primary.notes ? `<p class="tv-fin-balance-note">${escapeHtml(primary.notes)}</p>` : ''}
                 </div>
             `;
         }
@@ -1797,49 +1993,6 @@ async function initTvPlayer() {
         return pool[slideTransitionCount % pool.length];
     }
 
-    function animateBalanceCounters(container) {
-        if (!container || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            return;
-        }
-        const nodes = container.querySelectorAll('[data-countup-idr]');
-        if (!nodes.length) return;
-
-        const formatIdrWhole = (num) => {
-            const neg = num < 0;
-            const rounded = Math.round(Math.abs(num));
-            return `${neg ? '-Rp ' : 'Rp '}${rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
-        };
-
-        nodes.forEach((node, idx) => {
-            const target = Number(node.dataset.countupIdr);
-            const finalText = node.textContent || 'Rp 0';
-            if (!Number.isFinite(target) || target === 0) return;
-
-            const startVal = target * 0.55;
-            const durationMs = 680;
-            const delayMs = 150 + idx * 90;
-            const startTime = performance.now() + delayMs;
-
-            const step = (now) => {
-                if (!node.isConnected) return;
-                if (now < startTime) {
-                    window.requestAnimationFrame(step);
-                    return;
-                }
-                const t = Math.min(1, (now - startTime) / durationMs);
-                const eased = 1 - ((1 - t) ** 3);
-                if (t >= 1) {
-                    node.textContent = finalText;
-                    return;
-                }
-                node.textContent = formatIdrWhole(startVal + (target - startVal) * eased);
-                window.requestAnimationFrame(step);
-            };
-
-            window.requestAnimationFrame(step);
-        });
-    }
-
     function cleanupSlideVideos(container) {
         if (!container) {
             return;
@@ -1934,8 +2087,6 @@ async function initTvPlayer() {
             els.slideContent.innerHTML = '';
             els.slideContent.appendChild(nextLayer);
         }
-
-        animateBalanceCounters(nextLayer);
     }
 
     function renderCurrentSlide() {
@@ -2180,19 +2331,16 @@ async function initTvPlayer() {
         const locale = (snapshot.display_settings?.display_language || 'id') === 'en' ? 'en-GB' : 'id-ID';
         const dateObj = new Date(nowMs);
 
-        let rawSec = String(dateObj.getSeconds()).padStart(2, '0');
         try {
-            const hmsParts = new Intl.DateTimeFormat('en-GB', {
+            const hmParts = new Intl.DateTimeFormat('en-GB', {
                 timeZone: tz,
                 hour: '2-digit',
                 minute: '2-digit',
-                second: '2-digit',
                 hour12: false,
             }).formatToParts(dateObj);
-            const rawHour = hmsParts.find((p) => p.type === 'hour')?.value ?? '00';
+            const rawHour = hmParts.find((p) => p.type === 'hour')?.value ?? '00';
             const normHour = rawHour === '24' ? '00' : rawHour;
-            const rawMin = hmsParts.find((p) => p.type === 'minute')?.value ?? '00';
-            rawSec = hmsParts.find((p) => p.type === 'second')?.value ?? rawSec;
+            const rawMin = hmParts.find((p) => p.type === 'minute')?.value ?? '00';
             currentFormattedClock = `${normHour}:${rawMin}`;
 
             const rawGregorian = new Intl.DateTimeFormat(locale, {
@@ -2217,31 +2365,19 @@ async function initTvPlayer() {
         if (els.clockHour && els.clockMinute && hh && mm) {
             els.clockHour.textContent = hh;
             els.clockMinute.textContent = mm;
-            if (els.clockSecond) {
-                els.clockSecond.textContent = `:${rawSec}`;
-            }
             if (els.clockTimezone) {
                 els.clockTimezone.textContent = tzAbbr;
             }
         } else if (els.clock) {
-            els.clock.textContent = `${currentFormattedClock}:${rawSec} ${tzAbbr}`;
+            els.clock.textContent = `${currentFormattedClock} ${tzAbbr}`;
         }
 
-        const cal = snapshot.calendar || {};
-        let resolvedHijri = cal.hijri_date || '';
-        if (cal.hijri_rollover_policy === 'after_maghrib') {
-            const localIsoToday = getLocalIsoDate(nowMs, tz);
-            const maghribMs = cal.maghrib_at_utc ? Date.parse(cal.maghrib_at_utc) : NaN;
-            if (cal.gregorian_date && localIsoToday !== cal.gregorian_date) {
-                resolvedHijri = cal.hijri_date_after_maghrib || cal.hijri_date || '';
-            } else if (!Number.isNaN(maghribMs) && nowMs >= maghribMs && cal.hijri_date_after_maghrib) {
-                resolvedHijri = cal.hijri_date_after_maghrib;
-            } else if (cal.hijri_date_before_maghrib) {
-                resolvedHijri = cal.hijri_date_before_maghrib;
-            }
-        }
+        const resolvedHijri = resolveClientHijriDate(snapshot, nowMs, tz);
         if (els.hijriDate) {
-            els.hijriDate.textContent = sanitizeHijriDateText(resolvedHijri);
+            els.hijriDate.textContent = resolvedHijri;
+        }
+        if (els.hijriPill) {
+            els.hijriPill.classList.toggle('hidden', resolvedHijri === '');
         }
 
         const rawResolved = resolveClientPrayerState(snapshot, nowMs);
@@ -2375,7 +2511,7 @@ async function initTvPlayer() {
             const emergencyChanged = newEmergencyKey !== lastEmergencyKey;
             const newSkipNonce = Number(latest.display_settings?.skip_nonce ?? 0);
             const skipTriggered = newSkipNonce > lastSkipNonce;
-            const newLocalDate = String(latest.prayer_schedule?.local_date ?? '');
+            const newLocalDate = String(latest.calendar?.gregorian_date || latest.prayer_schedule?.local_date || '');
             const newDebugPlaylistSig = isDebugMode
                 ? JSON.stringify((latest.playlist || []).map((s) => `${s.slide_key}:${s.debug_hidden ? 1 : 0}`))
                 : '';
